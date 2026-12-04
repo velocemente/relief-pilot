@@ -71,6 +71,7 @@ function clearOFPPanel() {
   // Must be called whenever a new flight is loaded or a new PDF is imported.
   _pdfDocProxy = null;
   _ofpViewSeq++;
+  _ofpViewDrop();
   const c = document.getElementById('ofpViewerContainer');
   if (c) c.innerHTML = '';
   const ctr = document.getElementById('ofpPageCounter');

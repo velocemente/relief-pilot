@@ -103,10 +103,11 @@ async function rig() {
       getOutline: () => { d.getOutline++; return d.outline.promise; },
       getPageIndex: ref => { d.getPageIndex++; return hold.index ? d.index.promise.then(() => ref.i) : Promise.resolve(ref.i); },
       getDestination: () => { d.getPageIndex++; return Promise.resolve(null); },
-      getPage: n => { d.getPage.push(n); return d.pages[n].promise.then(() => ({ getViewport: ({ scale }) => ({ width: 100 * scale, height: 125 * scale }), render() {} })); } };
+      getPage: n => { d.getPage.push(n); return d.pages[n].promise.then(() => ({ getViewport: ({ scale }) => ({ width: 100 * scale, height: 125 * scale }), render: () => ({ promise: Promise.resolve() }) })); } };
     if (!hold.doc) d.open.resolve(d.pdf);
     docs.push(d);
-    return { promise: d.open.promise };
+    // a pdf.js loading task: its document, and destroy() (Sprint 1v PR-2 destroys a superseded render's)
+    return { promise: d.open.promise, destroy: () => Promise.resolve() };
   } };
 
   const set = (flight, text) => {
