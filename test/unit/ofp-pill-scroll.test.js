@@ -142,8 +142,9 @@ async function rig() {
     const d = { outline: defer(), pages: {} };
     for (let n = 1; n <= TOTAL; n++) d.pages[n] = defer();
     d.pdf = { numPages: TOTAL, getOutline: () => d.outline.promise, getPageIndex: ref => Promise.resolve(ref.i),
-      getPage: n => d.pages[n].promise.then(() => ({ getViewport: ({ scale }) => ({ width: 100 * scale, height: 125 * scale }), render() {} })) };
-    docs.push(d); return { promise: Promise.resolve(d.pdf) };
+      getPage: n => d.pages[n].promise.then(() => ({ getViewport: ({ scale }) => ({ width: 100 * scale, height: 125 * scale }), render: () => ({ promise: Promise.resolve() }) })) };
+    // a pdf.js loading task: its document, and destroy() (Sprint 1v PR-2 destroys a superseded render's)
+    docs.push(d); return { promise: Promise.resolve(d.pdf), destroy: () => Promise.resolve() };
   } };
   vm.runInContext('pdfArrayBuffer = new ArrayBuffer(8)', sb);
   const r = {

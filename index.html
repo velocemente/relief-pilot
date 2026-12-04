@@ -7139,6 +7139,7 @@ function push(screenId) {
   if (screenId === 'screen-flight') {
     // Clear OFP panel so loadOFPPanel re-renders for the new flight
     _ofpViewSeq++;
+    _ofpViewDrop();
     const ofpC = document.getElementById('ofpViewerContainer');
     if (ofpC) ofpC.innerHTML = '';
     const ofpCtr = document.getElementById('ofpPageCounter');
@@ -7269,6 +7270,16 @@ function _ofpPillScrollTop(scrollTop, containerTop, targetTop, barH, maxScroll, 
 // a render (pdf.js load, the document, the outline, each page, a bookmark tap) first checks that its
 // number is still the current one, and otherwise writes nothing and requests no further page.
 let _ofpViewSeq = 0;
+// The pdf.js document of the render that owns the viewer (its loading task), from the moment the render asks
+// for it. Every place that moves _ofpViewSeq on calls _ofpViewDrop() in the same task, so the document of a
+// render that is superseded is destroyed once: still loading, mid-chain or finished (O-TBD-1v-5). Only the
+// viewer's own documents; the owning render's document is never dropped.
+let _ofpViewTask = null;
+function _ofpViewDrop() {
+  const task = _ofpViewTask;
+  _ofpViewTask = null;
+  if (task) task.destroy().catch(() => {});
+}
 
 // Populate the OFP viewer panel (was openOFPView)
 function loadOFPPanel() {
@@ -7280,6 +7291,7 @@ function loadOFPPanel() {
   // not block a fresh render — so check for an actual <canvas>, not just any child.
   if (container.querySelector('canvas')) return;
   const renderSeq = ++_ofpViewSeq;
+  _ofpViewDrop();
   const owns = () => renderSeq === _ofpViewSeq;
   // The PDF and its text as they are when this render starts: a later step never reads the globals.
   const pdfBuf = pdfArrayBuffer, rawText = pdfRawText;
@@ -7291,7 +7303,8 @@ function loadOFPPanel() {
     container.innerHTML = '<div style="color:var(--label2);text-align:center;padding:32px;font-size:15px">Loading PDF…</div>';
     loadPdfJs().then(() => {
       if (!owns()) return;
-      pdfjsLib.getDocument({data: new Uint8Array(pdfBuf.slice(0))}).promise.then(pdf => {
+      _ofpViewTask = pdfjsLib.getDocument({data: new Uint8Array(pdfBuf.slice(0))});
+      _ofpViewTask.promise.then(pdf => {
         if (!owns()) return;
         _pdfDocProxy = pdf;
         container.innerHTML = '';
@@ -7385,7 +7398,40 @@ function loadOFPPanel() {
           });
         }).catch(function() {}); // outline extraction non-fatal
 
+        // A page now has its place in the viewer: a waiting tap may be able to scroll to it.
+        const pageAdded = (n) => {
+          pagesAdded = n;
+          if (pendingPage !== null) {
+            // A wipe or a new render since this one began: the tap belongs to a viewer that is gone.
+            if (renderSeq !== _ofpViewSeq) pendingPage = null;
+            else if (scrollToPage(pendingPage)) pendingPage = null;
+          }
+        };
+        // A page that cannot be drawn (DEF-TBD-1a-2) keeps its place, holding one line in the style of the
+        // PDF render error. A page already in the viewer loses its canvas and label first, so nothing drawn
+        // only in part stays on screen. The other pages are drawn as usual.
+        const pageFailed = (n, wrap) => {
+          const msg = document.createElement('div');
+          msg.className = 'ofp-raw';
+          msg.style.cssText = 'color:var(--sys-red);padding:var(--sp4)';
+          msg.textContent = `Page ${n} could not be displayed.`;
+          if (wrap) {
+            while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+            wrap.appendChild(msg);
+            return;
+          }
+          wrap = document.createElement('div');
+          wrap.setAttribute('data-page', String(n));
+          wrap.style.cssText = 'position:relative;margin:0 auto 16px;max-width:100%';
+          wrap.appendChild(msg);
+          container.appendChild(wrap);
+          pageAdded(n);
+        };
+
+        // Each page leads to the next one once, whether it was drawn or failed; a superseded render
+        // requests no further page and writes nothing, not even the message.
         const renderPage = (n) => {
+          let added = null;   // this page's wrapper, once it is in the viewer
           pdf.getPage(n).then(pg => {
             if (!owns()) return;   // superseded: no page is added and no further page is requested
             const viewerW = container.clientWidth || (window.innerWidth - 32);
@@ -7404,14 +7450,18 @@ function loadOFPPanel() {
             lbl.style.cssText = 'position:absolute;bottom:8px;right:10px;font-size:11px;font-family:var(--font-mono);color:rgba(120,120,128,0.9);pointer-events:none;background:var(--sys-bg2);padding:2px 6px;border-radius:4px;';
             wrap.appendChild(lbl);
             container.appendChild(wrap);
-            pagesAdded = n;
-            if (pendingPage !== null) {
-              // A wipe or a new render since this one began: the tap belongs to a viewer that is gone.
-              if (renderSeq !== _ofpViewSeq) pendingPage = null;
-              else if (scrollToPage(pendingPage)) pendingPage = null;
-            }
-            pg.render({canvasContext: canvas.getContext('2d'), viewport: vp});
-            if (n < total) renderPage(n + 1);
+            added = wrap;
+            pageAdded(n);
+            // A browser out of canvas memory gives no context: that page fails here, before pdf.js is asked.
+            const ctx = canvas.getContext('2d');
+            if (!ctx) throw new Error('no canvas context');
+            pg.render({canvasContext: ctx, viewport: vp}).promise.catch(() => {
+              if (owns()) pageFailed(n, wrap);
+            });
+          }).catch(() => {
+            if (owns()) pageFailed(n, added);
+          }).then(() => {
+            if (owns() && n < total) renderPage(n + 1);
           });
         };
         // Defer one animation frame so the panel (display:flex applied by
@@ -8029,6 +8079,7 @@ function clearOFPPanel() {
   // Must be called whenever a new flight is loaded or a new PDF is imported.
   _pdfDocProxy = null;
   _ofpViewSeq++;
+  _ofpViewDrop();
   const c = document.getElementById('ofpViewerContainer');
   if (c) c.innerHTML = '';
   const ctr = document.getElementById('ofpPageCounter');
