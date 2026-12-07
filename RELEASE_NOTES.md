@@ -1,3 +1,30 @@
+# PilotBrief 1.11.0-hf1 Release Notes
+
+## What's New
+
+This release fixes the OFP tab and importing. Nothing else looks or behaves differently from 1.11.0.
+
+- **Bookmark pills.** Tapping a bookmark pill on the OFP tab shows that page from its top edge, just under the pill row. A tap made while the pages are still loading now works.
+- **Opening another flight.** Opening another flight while the first flight's OFP is still loading no longer shows the first flight's pages, page count or pills. The new flight's own OFP is shown, complete and in order. Going to another tab and straight back no longer shows every page twice.
+- **Importing.** Importing a new OFP right after opening or leaving another flight no longer mixes the two flights' data. If you start an import and, before it finishes, open a saved flight, that flight stays open and the unfinished import is dropped without a message.
+- **A page that cannot be drawn** shows "Page N could not be displayed." in red in its place, and every other page still appears.
+
+---
+
+## Known Limits
+
+- A suggestion to contact Dispatch (for example "with questions") leaves the OFP Remarks group closed; open it to see the row.
+- A North Atlantic advisory can show on a flight that isn't on a track.
+- ETOPS alternate details (hours, contacts, fire category) are not shown in the app; refer to the Company NOTAMs in the package. NavBlue airport cards do not show the Suitable Airport line.
+- Some curfew and take-off or landing prohibition remarks in Company Remarks show blue instead of the alert colour. Read every Company Remarks line.
+- Obstacle NOTAMs cited in the Takeoff and Landing Report are hidden like other obstacle NOTAMs when they affect no procedure - check the report's NOTAM list.
+- NOTAMs printed with the year after the time are flagged "DATE NOT READABLE – CHECK NOTAM" although they are valid.
+- Pasted FlightKeys text has no briefing NOTAMs or weather; a warning shows on the Preflight card.
+- If the stored PDF is missing, the OFP tab is empty after a reload.
+- En-route obstacle NOTAMs (MEA / MOCA) are treated inconsistently.
+
+---
+
 # PilotBrief 1.11.0 Release Notes
 
 ## What's New
