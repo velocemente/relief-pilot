@@ -9,11 +9,37 @@
 //
 // Usage: node tools/extract/extract.js <file.pdf> [outDir]
 // Writes <name>.raw.txt and <name>.items.json into outDir (default: cwd).
+//
+// items.json: { meta: { file, pageCount, outline }, pages: [{ n, width, height,
+// items: [{ str, x, y, w, h, font }], hasImage? }] }. Since Sprint 1b PR-1
+// (contract 2.6, ADR-005 Appendix B addendum 7) a page with NO positioned text
+// items carries hasImage: true when its drawing operations paint at least one
+// image (pdf.js operator list, IMAGE_OPS below); every other page carries no
+// hasImage key. The FlightKeys parser (v1.2.0) reads the flag for the SigWx
+// chart pages. The app's reader (src/pdf.html) does not produce the flag yet:
+// that is the integration PR, which adds the same pageHasImage() call there.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 
 const PDFJS_VERSION = '3.11.174';
+
+// The pdf.js 3.11.174 operators that paint an image (an image XObject, an inline
+// image or an image mask). A page "holds an image" when its operator list has one.
+const IMAGE_OPS = [
+  'paintImageXObject', 'paintImageXObjectRepeat', 'paintInlineImageXObject', 'paintInlineImageXObjectGroup',
+  'paintImageMaskXObject', 'paintImageMaskXObjectGroup', 'paintImageMaskXObjectRepeat', 'paintSolidColorImageMask',
+];
+
+// true when the page's drawing operations include at least one image. Called only
+// for pages with no positioned text items; the page's resources are released after.
+async function pageHasImage(pdfjs, pg) {
+  const ops = new Set(IMAGE_OPS.map(k => pdfjs.OPS[k]));
+  const ol = await pg.getOperatorList();
+  const hit = ol.fnArray.some(f => ops.has(f));
+  pg.cleanup();
+  return hit;
+}
 
 async function loadPdfjs() {
   const pdfjs = require('pdfjs-dist/legacy/build/pdf.js');
@@ -92,6 +118,9 @@ async function extractPdf(buf, fileName) {
       })),
     });
     // ── end copy ────────────────────────────────────────────────────
+    // Sprint 1b PR-1 (contract 2.6): the image flag, text-free pages only.
+    const last = pages[pages.length - 1];
+    if (!last.items.length && await pageHasImage(pdfjs, pg)) last.hasImage = true;
   }
 
   let outline = [];
