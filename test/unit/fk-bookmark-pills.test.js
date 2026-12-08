@@ -32,6 +32,8 @@
  *   TC-188-018  SYNTHETIC reopen, NEGATIVE: a save with neither marker (as NavBlue) → the outline row at once, kept after
  *               the re-read (F-48: cannot see how a FlightKeys save gets there); an old FlightKeys save whose re-parse
  *               fails → no pills, no row, the screens redrawn as on main
+ *   TC-188-019  SYNTHETIC viewer: a tap before its page is drawn waits (no scroll), then scrolls once when the page is
+ *               added, the heading 16 px below the row; pasted text → no PDF opened, no row
  *   TC-188-020  the 26 through the app path: 184 pills, per pill the close-out §3 page and headingTop (3 decimals);
  *               INTAMS = today's outline INTAMS page (re-derived here); no null heading; NavBlue: none
  *
@@ -219,7 +221,7 @@ function headingBelowRow(container, n, f) {
 // The app's document is swapped for the fake viewer; pdfjsLib is a stand-in built from an items document (the
 // re-read reads its text, the viewer draws its pages), each getDocument() held until the test releases it when
 // hold is set. outline: what getOutline() gives (NavBlue). Every getOutline() call is counted.
-function rig(app, itemsDoc, { outline = [], hold = false } = {}) {
+function rig(app, itemsDoc, { outline = [], hold = false, holdPages = false } = {}) {
   const sb = app.sandbox;
   const container = makeContainer(), counter = makeEl('div');
   const realDoc = sb.document;
@@ -233,13 +235,15 @@ function rig(app, itemsDoc, { outline = [], hold = false } = {}) {
   const base = fakePdfjs(itemsDoc);
   const docs = [];
   sb.pdfjsLib = { GlobalWorkerOptions: {}, OPS: base.OPS, getDocument() {
-    const d = { gate: defer(), getOutline: 0 };
+    const d = { gate: defer(), getOutline: 0, pageGates: {} };
+    const pageGate = n => (d.pageGates[n] = d.pageGates[n] || defer());
+    if (!holdPages) for (let n = 1; n <= itemsDoc.pages.length; n++) pageGate(n).resolve();
     d.pdf = base.getDocument().promise.then(inner => ({
       numPages: inner.numPages,
       getOutline: () => { d.getOutline++; return Promise.resolve(outline); },
       getPageIndex: ref => Promise.resolve(ref.i),
       getDestination: () => Promise.resolve(null),
-      getPage: n => inner.getPage(n).then(pg => Object.assign(pg, {
+      getPage: n => pageGate(n).promise.then(() => inner.getPage(n)).then(pg => Object.assign(pg, {
         getViewport: ({ scale = 1 } = {}) => ({ width: itemsDoc.pages[n - 1].width * scale, height: itemsDoc.pages[n - 1].height * scale }),
         render: () => ({ promise: Promise.resolve() }),
       })),
@@ -458,6 +462,31 @@ test('TC-188-018 SYNTHETIC reopen, NEGATIVE: neither marker → the outline row 
   assert.equal(run(w.app, '_rawViews'), null, 'NEGATIVE: not the "stored PDF missing" state');
 });
 
+test('TC-188-019 SYNTHETIC viewer: a tap before its page is drawn waits, then lands the heading 16 px below the row; pasted text → no row', async () => {
+  const a = await imp(DOC());
+  const v = rig(a.app, DOC(), { holdPages: true });
+  a.app.loadOFPPanel(); await flush(20);
+  assert.deepEqual(v.labels(), ['OFP', 'INTAMS'], 'the row is there before any page');
+  const pages = v.docs[0];
+  pages.pageGates[1].resolve(); await flush(10);
+  v.tap('INTAMS');                                   // page 6 not drawn yet
+  assert.equal(v.container.querySelector('[data-page="6"]'), null);
+  assert.deepEqual(v.container.scrolls, [], 'NEGATIVE: no scroll while the page is not drawn');
+  for (let n = 2; n <= DOC().pages.length; n++) { pages.pageGates[n].resolve(); await flush(10); }
+  assert.equal(v.container.scrolls.length, 1, 'one scroll, when the page could be reached');
+  const p = plain(peek(a.app, '_ofpPills')).find(x => x.label === 'INTAMS');
+  const d = headingBelowRow(v.container, 6, p.headingTop);
+  assert.ok(d >= 16 && d < 17, `the waiting tap kept the heading: ${d} px below the row`);
+  // pasted text: no stored PDF, so the viewer opens no document and draws no row
+  const p2 = loadApp(), doc2 = p2.sandbox.document;
+  p2.sandbox.document = new Proxy(doc2, { get: (t, k) => (k === 'getElementById' ? (id => (id === 'manualText' ? { value: a.rawText } : t.getElementById(id))) : t[k]) });
+  p2.importManual();
+  const w = rig(p2, DOC());
+  p2.loadOFPPanel(); await flush(20);
+  assert.equal(w.docs.length, 0, 'no PDF opened');
+  assert.equal(w.row(), null, 'NEGATIVE: pasted text → no row');
+});
+
 // ══ TC-188-020 the 26 through the app path ════════════════════════════════════════════════════════
 
 const FIX = findFixtures(process.env.PB_FIXTURES || null);
@@ -550,9 +579,21 @@ fixtureTest('TC-188-020 the 26 through the app path: 184 pills = close-out §3 (
   assert.ok(second > 0, 'pages with a second airport block exist (the negative is exercised)');
   // NEGATIVE: NavBlue / eOFP imports build no pills and are not taken for FlightKeys, also right after a FlightKeys
   // import in the same session (the new flight drops the last one's pills)
-  for (const fx of man.fixtures.filter(f => f.format !== 'flightkeys').slice(0, 3)) {
+  const nb = man.fixtures.filter(f => f.format !== 'flightkeys');
+  assert.equal(nb.length, 30);
+  for (const fx of nb) {
     const r = await importFixture(fx, FIX, { app: last });
     assert.equal(peek(r.app, '_ofpPills'), null, `${fx.format}: no generated pills`);
-    assert.equal(r.app._ofpIsFlightKeys(), false);
+    assert.equal(r.app._ofpIsFlightKeys(), false, `${fx.format}: not taken for FlightKeys (no ofpFormat, no findings list)`);
+    last = r.app;
   }
+  // a real NavBlue import in the viewer: the outline read once, its pills (the _bmMap labels), page-top landing
+  const fx = nb[0], items = JSON.parse(fs.readFileSync(path.join(FIX, fx.files.items), 'utf8'));
+  const r = await importFixture(fx, FIX);
+  const v = rig(r.app, items, { outline: [{ title: 'ROOT', items: [{ title: 'Flight Plan', dest: [{ i: 0 }] }, { title: 'TLR', dest: [{ i: 2 }] }] }] });
+  r.app.loadOFPPanel(); await flush(20);
+  assert.equal(v.outlineReads(), 1, 'NavBlue: the outline is read');
+  assert.deepEqual(v.labels(), ['OFP', 'TLR'], 'NavBlue: the outline pills');
+  v.tap('TLR');
+  assert.equal(v.container.querySelector('[data-page="3"]').getBoundingClientRect().top, BAR, 'NavBlue: the page top just below the row');
 });
