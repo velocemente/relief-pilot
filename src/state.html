@@ -187,6 +187,44 @@ function _ofpPillScrollTop(scrollTop, containerTop, targetTop, barH, maxScroll, 
   return top;
 }
 
+// Sprint 1b PR-2 (25 Nov / Q17): where a FlightKeys pill lands. The top edge on screen that _ofpPillScrollTop()
+// puts just below the pill row: the heading line (headingTop: a fraction of the page height from the page top)
+// less a fixed 16 CSS px, so the heading sits 16 px below the row. No heading (null: a chart page, a heading
+// not found) → the page top, with the same 16 px. pageTop and pageHeight: the page's place and height as drawn.
+function _ofpPillTargetTop(pageTop, pageHeight, headingTop) {
+  if (typeof pageTop !== 'number' || !isFinite(pageTop)) return null;
+  const f = typeof headingTop === 'number' && isFinite(headingTop) ? headingTop : 0;
+  const h = typeof pageHeight === 'number' && isFinite(pageHeight) ? pageHeight : 0;
+  return pageTop + f * h - 16;
+}
+
+// Sprint 1b PR-2 (D-TBD-1b-1, E-11 = A): the FlightKeys bookmark pills, in this fixed order whatever the page order,
+// each from the parser's section of that id (ADR-005 §2.6.2), never from the PDF outline. A section the package does
+// not have gives no pill. hscn and pacots get none (Q18). VA only when the volcanic ash page lists an advisory.
+const _OFP_BOOKMARKS = [
+  ['OFP', 'ofp'], ['NOTAMS', 'notamBriefing'], ['WX', 'weatherBriefing'], ['NAT', 'nat'], ['WX Charts', 'wxCharts'],
+  ['TLR', 'tlr'], ['VA', 'va'], ['Jepp', 'charts'], ['INTAMS', 'companyNotams'], ['SIGMET', 'hazardBriefing'],
+];
+// sections[] and volcanicAsh of the parse result → [{ label, pageNum, headingTop }]. Of two sections with one id
+// (the WX Charts runs) the first in page order. headingTop: the section's, or null.
+function _ofpBookmarkPills(sections, volcanicAsh) {
+  const list = Array.isArray(sections) ? sections : [];
+  const pills = [];
+  _OFP_BOOKMARKS.forEach(([label, id]) => {
+    if (id === 'va' && !(volcanicAsh && volcanicAsh.state === 'ADVISORY')) return;
+    let first = null;
+    list.forEach(sec => {
+      if (sec && sec.id === id && Number.isInteger(sec.startPage) && sec.startPage > 0 && (!first || sec.startPage < first.startPage)) first = sec;
+    });
+    if (first) pills.push({ label, pageNum: first.startPage,
+      headingTop: typeof first.headingTop === 'number' && isFinite(first.headingTop) ? first.headingTop : null });
+  });
+  return pills;
+}
+// A FlightKeys flight, from what is saved with it: S.ofpFormat (step 5e-2 on), or the parser findings list, which
+// every FlightKeys import has had since step 5e-1 and no NavBlue flight has (O-76, D118). Never the outline then.
+const _ofpIsFlightKeys = () => S.ofpFormat === 'flightkeys' || Array.isArray(S.ofpFindings);
+
 // Which render owns the OFP viewer. A render takes the next number when it starts; every place that
 // wipes the viewer (clearOFPPanel, push('screen-flight'), a new render) moves it on. Each later step of
 // a render (pdf.js load, the document, the outline, each page, a bookmark tap) first checks that its
@@ -197,9 +235,13 @@ let _ofpViewSeq = 0;
 // render that is superseded is destroyed once: still loading, mid-chain or finished (O-TBD-1v-5). Only the
 // viewer's own documents; the owning render's document is never dropped.
 let _ofpViewTask = null;
+// Sprint 1b PR-2: the owning render's way to draw the FlightKeys pill row once the re-read of a saved flight has
+// the sections (_ofpRederive). Dropped with the render's document.
+let _ofpViewBar = null;
 function _ofpViewDrop() {
   const task = _ofpViewTask;
   _ofpViewTask = null;
+  _ofpViewBar = null;
   if (task) task.destroy().catch(() => {});
 }
 
@@ -217,6 +259,9 @@ function loadOFPPanel() {
   const owns = () => renderSeq === _ofpViewSeq;
   // The PDF and its text as they are when this render starts: a later step never reads the globals.
   const pdfBuf = pdfArrayBuffer, rawText = pdfRawText;
+  // Sprint 1b PR-2: a FlightKeys flight gets the generated pills (_ofpPills), never the outline's; every other
+  // flight (NavBlue) the outline pills, as before.
+  const fk = _ofpIsFlightKeys();
   container.innerHTML = '';
   if (counter) counter.textContent = '';
 
@@ -235,64 +280,25 @@ function loadOFPPanel() {
         const dpr = window.devicePixelRatio || 1;
 
         // Bookmark pill taps: the page the crew asked for, kept until it can be shown from its top.
+        // Sprint 1b PR-2: a FlightKeys pill (headingTop a number or null) lands on its heading, 16 px below the
+        // row (_ofpPillTargetTop); an outline pill (headingTop undefined) on its page top, as before.
         let pendingPage = null, pagesAdded = 0;
-        const scrollToPage = (n) => {
+        const scrollToPage = (n, headingTop) => {
           const target = container.querySelector('[data-page="' + n + '"]');
           const bar    = container.querySelector('.pb-bookmark-pills');
+          const box    = target ? target.getBoundingClientRect() : null;
           const top = _ofpPillScrollTop(container.scrollTop, container.getBoundingClientRect().top,
-            target ? target.getBoundingClientRect().top : null, bar ? bar.offsetHeight : 0,
+            !box ? null : headingTop === undefined ? box.top : _ofpPillTargetTop(box.top, box.height, headingTop),
+            bar ? bar.offsetHeight : 0,
             container.scrollHeight - container.clientHeight, pagesAdded >= total);
           if (top === null) return false;
           container.scrollTo({ top: top, behavior: 'smooth' });
           return true;
         };
 
-        // ── PDF Bookmark Subcards (S-OFP-01) ──────────────────────────
-        // Atlas/Polar OFPs nest section bookmarks under a root entry:
-        //   outline[0] = { title: "NNF/GTI/...", items: [sections...] }
-        const _bmMap = [
-          { re: /^Flight Plan$/i,             label: 'OFP' },
-          { re: /^TLR$/i,                     label: 'TLR' },
-          { re: /Company\s*Notam/i,           label: 'INTAMS' },
-          { re: /Weather|^Wx/i,               label: 'WX/NOTAMS' },
-          { re: /Maps|Charts|Company\s*Docs/i,label: 'CHARTS' },
-        ];
-        pdf.getOutline().then(function(outline) {
-          if (!owns()) return;
-          if (!outline || !outline.length) return;
-          // Flatten: collect items from root and all top-level children
-          var items = [];
-          outline.forEach(function(entry) {
-            if (entry.items && entry.items.length) {
-              items = items.concat(entry.items);
-            }
-          });
-          if (!items.length) return;
-          // Resolve destinations to page numbers
-          var pending = items.map(function(item) {
-            var dest = item.dest;
-            var p = (typeof dest === 'string')
-              ? pdf.getDestination(dest).then(function(d) { return d ? pdf.getPageIndex(d[0]) : -1; })
-              : (Array.isArray(dest) && dest[0])
-                ? pdf.getPageIndex(dest[0])
-                : Promise.resolve(-1);
-            return p.then(function(pageIdx) {
-              return { title: item.title, pageNum: pageIdx + 1 }; // 1-based
-            }).catch(function() { return null; });
-          });
-          Promise.all(pending).then(function(resolved) {
-            if (!owns()) return;
-            var pills = [];
-            resolved.forEach(function(r) {
-              if (!r) return;
-              for (var i = 0; i < _bmMap.length; i++) {
-                if (_bmMap[i].re.test(r.title)) {
-                  pills.push({ label: _bmMap[i].label, pageNum: r.pageNum });
-                  break;
-                }
-              }
-            });
-            if (!pills.length) return;
+        // The pill row, at the top of the viewer: [{ label, pageNum, headingTop }] (outline pills: no headingTop).
+        // Shared by the outline pills (NavBlue) and the generated pills (FlightKeys, Sprint 1b PR-2).
+        const drawRow = function(pills) {
             // Render scrollable pill row at top of container
             var row = document.createElement('div');
             row.className = 'pb-bookmark-pills';
@@ -305,7 +311,7 @@ function loadOFPPanel() {
                 if (!owns()) return;
                 // The page may not be drawn yet: the scroll then runs when renderPage adds it.
                 // A later tap replaces an earlier one that is still waiting.
-                pendingPage = scrollToPage(pill.pageNum) ? null : pill.pageNum;
+                pendingPage = scrollToPage(pill.pageNum, pill.headingTop) ? null : { n: pill.pageNum, headingTop: pill.headingTop };
                 // Highlight active pill
                 row.querySelectorAll('button').forEach(function(b) {
                   b.style.background = 'transparent';
@@ -317,8 +323,68 @@ function loadOFPPanel() {
               row.appendChild(btn);
             });
             container.insertBefore(row, container.firstChild);
-          });
-        }).catch(function() {}); // outline extraction non-fatal
+        };
+
+        if (fk) {
+          // Sprint 1b PR-2: FlightKeys — the generated pills (the open flight's sections, never saved), drawn now if
+          // the sections are there, else when the re-read of a saved flight brings them (_ofpRederive). No
+          // sections (no stored PDF, not yet re-read): no row. The outline is never read.
+          _ofpViewBar = function() {
+            if (!owns() || container.querySelector('.pb-bookmark-pills')) return;
+            if (Array.isArray(_ofpPills) && _ofpPills.length) drawRow(_ofpPills);
+          };
+          _ofpViewBar();
+        } else {
+          // ── PDF Bookmark Subcards (S-OFP-01) ──────────────────────────
+          // Atlas/Polar OFPs nest section bookmarks under a root entry:
+          //   outline[0] = { title: "NNF/GTI/...", items: [sections...] }
+          const _bmMap = [
+            { re: /^Flight Plan$/i,             label: 'OFP' },
+            { re: /^TLR$/i,                     label: 'TLR' },
+            { re: /Company\s*Notam/i,           label: 'INTAMS' },
+            { re: /Weather|^Wx/i,               label: 'WX/NOTAMS' },
+            { re: /Maps|Charts|Company\s*Docs/i,label: 'CHARTS' },
+          ];
+          pdf.getOutline().then(function(outline) {
+            if (!owns()) return;
+            if (!outline || !outline.length) return;
+            // Flatten: collect items from root and all top-level children
+            var items = [];
+            outline.forEach(function(entry) {
+              if (entry.items && entry.items.length) {
+                items = items.concat(entry.items);
+              }
+            });
+            if (!items.length) return;
+            // Resolve destinations to page numbers
+            var pending = items.map(function(item) {
+              var dest = item.dest;
+              var p = (typeof dest === 'string')
+                ? pdf.getDestination(dest).then(function(d) { return d ? pdf.getPageIndex(d[0]) : -1; })
+                : (Array.isArray(dest) && dest[0])
+                  ? pdf.getPageIndex(dest[0])
+                  : Promise.resolve(-1);
+              return p.then(function(pageIdx) {
+                return { title: item.title, pageNum: pageIdx + 1 }; // 1-based
+              }).catch(function() { return null; });
+            });
+            Promise.all(pending).then(function(resolved) {
+              if (!owns()) return;
+              var pills = [];
+              resolved.forEach(function(r) {
+                if (!r) return;
+                for (var i = 0; i < _bmMap.length; i++) {
+                  if (_bmMap[i].re.test(r.title)) {
+                    pills.push({ label: _bmMap[i].label, pageNum: r.pageNum });
+                    break;
+                  }
+                }
+              });
+              if (!pills.length) return;
+              drawRow(pills);
+            });
+          }).catch(function() {}); // outline extraction non-fatal
+        }
 
         // A page now has its place in the viewer: a waiting tap may be able to scroll to it.
         const pageAdded = (n) => {
@@ -326,7 +392,7 @@ function loadOFPPanel() {
           if (pendingPage !== null) {
             // A wipe or a new render since this one began: the tap belongs to a viewer that is gone.
             if (renderSeq !== _ofpViewSeq) pendingPage = null;
-            else if (scrollToPage(pendingPage)) pendingPage = null;
+            else if (scrollToPage(pendingPage.n, pendingPage.headingTop)) pendingPage = null;
           }
         };
         // A page that cannot be drawn (DEF-TBD-1a-2) keeps its place, holding one line in the style of the
@@ -518,6 +584,10 @@ let _rawViews     = null;
 // PDF when a flight is opened. null = none (NavBlue, not yet re-derived); { missing: true } = they cannot
 // be rebuilt (no stored PDF, pasted text: O-184).
 let _ofpTexts     = null;
+// Sprint 1b PR-2: the open FlightKeys flight's bookmark pills (_ofpBookmarkPills of the parser's sections[] and
+// volcanicAsh). Never saved: built at import from the PDF just read, re-derived from the stored PDF when a flight is
+// opened. null = none (NavBlue, pasted text, not yet re-derived, stored PDF missing).
+let _ofpPills     = null;
 let _pdfDocProxy  = null;    // active PDFDocumentProxy — nulled before each new load (M3)
 
 // Recalculate DEST ETA and all alt ETAs from current outZ
@@ -572,6 +642,7 @@ function resetStateForNewFlight() {
   pdfArrayBuffer = null;
   _rawViews = null;
   _ofpTexts = null;
+  _ofpPills = null;
   _pdfDocProxy = null;
   _fcirActive = false;
   window._flightDateISO = '';

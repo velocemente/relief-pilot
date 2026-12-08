@@ -37,14 +37,37 @@ function readManifest(dir) {
   return JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
 }
 
-// A pdf.js document stand-in built from <id>.items.json.
+// pdf.js 3.11.174's operator numbers (pdfjsLib.OPS): the 8 that paint an image and a few others.
+const FAKE_OPS = Object.freeze({
+  paintImageXObject: 85, paintImageXObjectRepeat: 88, paintInlineImageXObject: 86, paintInlineImageXObjectGroup: 87,
+  paintImageMaskXObject: 83, paintImageMaskXObjectGroup: 84, paintImageMaskXObjectRepeat: 89, paintSolidColorImageMask: 90,
+  constructPath: 91, fill: 22, stroke: 20, beginText: 31, showText: 44, endText: 32, save: 10, restore: 11, transform: 12,
+});
+// Sprint 1b PR-2: the operator list of a stand-in page, driven by the items' hasImage flag (contract 2.6): an
+// image-painting operator when the page's record has hasImage === true, vector drawing only otherwise; a record
+// with opListError === true (a synthetic test page) makes the read fail as a damaged page would.
+// calls (optional) records every getOperatorList / cleanup by page number, so a test can see which pages were asked.
+function fakeOperatorPage(pg, n, calls) {
+  return {
+    getOperatorList: async () => {
+      if (calls) calls.operatorList.push(n);
+      if (pg.opListError === true) throw new Error('stand-in: the operator list cannot be read');
+      return { fnArray: pg.hasImage === true ? [FAKE_OPS.save, FAKE_OPS.transform, FAKE_OPS.paintImageXObject, FAKE_OPS.restore]
+                                             : [FAKE_OPS.save, FAKE_OPS.constructPath, FAKE_OPS.fill, FAKE_OPS.restore] };
+    },
+    cleanup: () => { if (calls) calls.cleanup.push(n); },
+  };
+}
+
+// A pdf.js document stand-in built from <id>.items.json. fake.calls lists the pages whose operator list was read.
 function fakePdfjs(itemsDoc) {
   const pages = itemsDoc.pages;
+  const calls = { operatorList: [], cleanup: [] };
   const doc = {
     numPages: pages.length,
     getPage: async n => {
       const pg = pages[n - 1];
-      return {
+      return Object.assign({
         getViewport: () => ({ width: pg.width, height: pg.height }),
         getTextContent: async () => ({
           items: pg.items.map(it => ({
@@ -55,10 +78,10 @@ function fakePdfjs(itemsDoc) {
             fontName: it.font,
           })),
         }),
-      };
+      }, fakeOperatorPage(pg, n, calls));
     },
   };
-  return { GlobalWorkerOptions: {}, getDocument: () => ({ promise: Promise.resolve(doc) }) };
+  return { GlobalWorkerOptions: {}, OPS: FAKE_OPS, calls, getDocument: () => ({ promise: Promise.resolve(doc) }) };
 }
 
 // Read a top-level variable of the app script (let/const are not sandbox properties).
@@ -92,6 +115,7 @@ async function importItems(itemsDoc, fileName, opts = {}) {
   parse[0].fn();   // parseOFP(); push('screen-flight')
   return {
     app,
+    pdfjs: app.sandbox.pdfjsLib,
     rawText: peek(app, 'pdfRawText'),
     airportData: peek(app, 'airportData'),
     S: app.S,
@@ -118,5 +142,5 @@ function isFkHeadingPiece(piece) {
   return lines.some(l => l.trim()) && lines.every(l => !l.trim() || NOTAM_RULES._fkTypeHeading(l));
 }
 
-module.exports = { findFixtures, requireFixtures, readManifest, importFixture, importItems, fakePdfjs, peek, notamKey, NOTAM_ID_RE, isFkHeadingPiece,
+module.exports = { findFixtures, requireFixtures, readManifest, importFixture, importItems, fakePdfjs, fakeOperatorPage, FAKE_OPS, peek, notamKey, NOTAM_ID_RE, isFkHeadingPiece,
                    isLiveFlightKeys, snapshotFixtures };

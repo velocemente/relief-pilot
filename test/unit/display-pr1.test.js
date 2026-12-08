@@ -106,13 +106,15 @@ function itemsDoc(lines) {
 
 // ══ TC-176-001 O-116 ════════════════════════════════════════════════════════════
 
-test('TC-176-001 O-116: ofp-flightkeys built in once (DEF-013 integration: v1.1.1), v1.0.0, v1.0.1 and v1.1.0 not; no *-next key or folder; a *-next key is refused', () => {
+test('TC-176-001 O-116: ofp-flightkeys built in once (Sprint 1b PR-2: v1.2.0), v1.0.0, v1.0.1, v1.1.0 and v1.1.1 not; no *-next key or folder; a *-next key is refused', () => {
   const built = fs.readFileSync(path.join(RULES, MANIFEST['ofp-flightkeys'].file), 'utf8');
   const v100 = fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.0.0.js'), 'utf8');
   const v101 = fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.0.1.js'), 'utf8');
   const v110 = fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.1.0.js'), 'utf8');
-  assert.equal(MANIFEST['ofp-flightkeys'].version, '1.1.1');
-  assert.equal(HTML.split(built).length, 2, 'v1.1.1 once, byte for byte');
+  const v111 = fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.1.1.js'), 'utf8');
+  assert.equal(MANIFEST['ofp-flightkeys'].version, '1.2.0');
+  assert.equal(HTML.split(built).length, 2, 'v1.2.0 once, byte for byte');
+  assert.ok(!HTML.includes(v111), 'v1.1.1 not in index.html (Sprint 1b PR-2)');
   assert.ok(!HTML.includes(v110), 'v1.1.0 not in index.html (DEF-013 integration)');
   assert.ok(!HTML.includes(v100), 'v1.0.0 not in index.html');
   assert.ok(!HTML.includes(v101), 'v1.0.1 not in index.html (step 5f display)');

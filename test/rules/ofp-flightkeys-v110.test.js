@@ -88,7 +88,7 @@ const RULES    = path.join(ROOT, 'rules');
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(RULES, 'manifest.json'), 'utf8'));
 // DEF-013 integration: v1.1.1 replaced v1.1.0 under the key ofp-flightkeys; v1.1.0 is frozen in test/oracle.
 const NEW_FILE = path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.1.0.js');
-const BUILT_FILE = path.join(RULES, MANIFEST['ofp-flightkeys'].file);   // v1.1.1, built in
+const BUILT_FILE = path.join(RULES, MANIFEST['ofp-flightkeys'].file);   // v1.2.0, built in (Sprint 1b PR-2; v1.1.1 at DEF-013 integration)
 const BUILT_SRC  = fs.readFileSync(BUILT_FILE, 'utf8');
 const OLD_FILE = path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.0.1.js');
 const NEW_SRC  = fs.readFileSync(NEW_FILE, 'utf8');
@@ -113,18 +113,17 @@ const warnsOf  = r => r.findings.filter(x => x.level === 'WARN');
 
 // ══ TC-180-001 … 005 module ══════════════════════════════════════════════════════════════════════
 
-test('TC-180-001 identity: v1.1.0, contract 2.5, frozen in test/oracle (replaced by v1.1.1 under ofp-flightkeys); v1.0.1 frozen; others as pinned; a changed byte is caught', () => {
+test('TC-180-001 identity: v1.1.0, contract 2.5, frozen in test/oracle (replaced by v1.1.1, then v1.2.0, under ofp-flightkeys); v1.0.1 frozen; others as pinned; a changed byte is caught', () => {
   assert.deepEqual([mod.RULESET_TYPE, mod.OFP_FORMAT, mod.RULESET_VERSION, mod.SCHEMA_VERSION, mod.CONTRACT_VERSION], ['ofp', 'flightkeys', '1.1.0', 2, '2.5']);
   const e = MANIFEST['ofp-flightkeys'];
   assert.deepEqual(Object.keys(e), ['version', 'file', 'sha256']);
   assert.equal(sha(fs.readFileSync(NEW_FILE)), 'd2e1d7a17eea2badec40c599cd2ee5d459e9172e0b54b76b841fb6fad0691ff9', 'test/oracle/ofp-flightkeys-v1.1.0.js = the v1.1.0 bytes of the module PR (#77) = the Drive master');
-  assert.deepEqual([e.version, e.file], ['1.1.1', 'ofp-flightkeys/ofp-flightkeys-v1.1.1.js'], 'DEF-013 integration: v1.1.1 replaced v1.1.0 under ofp-flightkeys');
+  assert.deepEqual([e.version, e.file], ['1.2.0', 'ofp-flightkeys/ofp-flightkeys-v1.2.0.js'], 'DEF-013 integration: v1.1.1 replaced v1.1.0 under ofp-flightkeys; Sprint 1b PR-2: v1.2.0 replaced v1.1.1');
   assert.equal(sha(fs.readFileSync(BUILT_FILE)), e.sha256, 'the module file = the manifest SHA-256');
-  assert.deepEqual(fs.readdirSync(path.join(RULES, 'ofp-flightkeys')).filter(f => f.endsWith('.js')), ['ofp-flightkeys-v1.1.1.js'], 'one module file in rules/ofp-flightkeys (v1.1.0 and v1.0.1 out)');
-  // Sprint 1b PR-1 module PR: v1.2.0 waits under ofp-flightkeys-next (declared); the built-in v1.1.1 is unchanged
-  assert.deepEqual(NOT_BUILT_IN, ['ofp-flightkeys-next'], 'Sprint 1b PR-1 module PR: the one declared *-next key (D96): ofp-flightkeys v1.2.0');
-  assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), NOT_BUILT_IN, 'no *-next key but the declared one');
-  assert.deepEqual(fs.readdirSync(path.join(RULES, 'ofp-flightkeys-next')).filter(f => f.endsWith('.js')), ['ofp-flightkeys-v1.2.0.js']);
+  assert.deepEqual(fs.readdirSync(path.join(RULES, 'ofp-flightkeys')).filter(f => f.endsWith('.js')), ['ofp-flightkeys-v1.2.0.js'], 'one module file in rules/ofp-flightkeys (v1.1.1, v1.1.0 and v1.0.1 out)');
+  assert.deepEqual(NOT_BUILT_IN, [], 'no *-next key declared (Sprint 1b PR-2 integration)');
+  assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), [], 'no *-next key');
+  assert.ok(!fs.existsSync(path.join(RULES, 'ofp-flightkeys-next')), 'no rules/ofp-flightkeys-next');
   // v1.0.1: out of rules/, its frozen copy byte for byte
   assert.equal(sha(fs.readFileSync(OLD_FILE)), 'a307b18558a43da53c2e8bf2648a2c921facc699610951fde77bd24cc607750d', 'test/oracle/ofp-flightkeys-v1.0.1.js = the v1.0.1 bytes');
   assert.equal(v101.RULESET_VERSION, '1.0.1');

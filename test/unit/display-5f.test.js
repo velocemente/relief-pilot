@@ -649,13 +649,14 @@ test('TC-182-060 labels are 1.11.0-hf1 (release); no *-next key; rules/ holds on
   assert.match(HTML, /const APP_VERSION = '1\.11\.0-hf1';/);
   assert.match(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), /const CACHE_NAME\s*=\s*'pb-v1\.11\.0-hf1';/);
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8')).version, '1.11.0-hf1');
-  assert.deepEqual(NOT_BUILT_IN, ['ofp-flightkeys-next'], 'Sprint 1b PR-1 module PR: the one declared *-next key (D96): ofp-flightkeys v1.2.0');
-  assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), NOT_BUILT_IN, 'no *-next key but the declared one');
-  assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)), NOT_BUILT_IN, 'no *-next folder but the declared one');
+  assert.deepEqual(NOT_BUILT_IN, [], 'Sprint 1b PR-2 integration: no *-next key declared (D96)');
+  assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), [], 'no *-next key');
+  assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)), [], 'no *-next folder');
   const js = d => fs.readdirSync(path.join(RULES, d)).filter(f => f.endsWith('.js'));
-  assert.deepEqual(js('ofp-flightkeys'), ['ofp-flightkeys-v1.1.1.js'], 'the v1.1.0 and v1.0.1 copies are out of rules/');
+  assert.deepEqual(js('ofp-flightkeys'), ['ofp-flightkeys-v1.2.0.js'], 'the v1.1.1, v1.1.0 and v1.0.1 copies are out of rules/');
   assert.deepEqual(js('advisory-rules'), ['advisory-rules-v1.0.0.js']);
-  assert.ok(fs.existsSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.0.1.js')) && fs.existsSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.1.0.js')), 'the frozen oracles stay in test/oracle');
+  assert.ok(fs.existsSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.0.1.js')) && fs.existsSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.1.0.js'))
+    && fs.existsSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.1.1.js')), 'the frozen oracles stay in test/oracle');
 });
 
 test('TC-182-090 fixtures missing → the fixture tests FAIL, never skip', () => {

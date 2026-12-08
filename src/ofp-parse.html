@@ -364,6 +364,8 @@ function parseOFP() {
     // O-107: the RAW views from the PDF just read; pasted text has no RAW (D95). O-180: volcanic groups open.
     _rawViews = pdfPages ? _ofpRawViews(result) : null;
     if (_rawViews) S.rawIndex = _ofpRawIndex(_rawViews, _ofpVolcanicOpen(_adv));
+    // Sprint 1b PR-2: the bookmark pills from the PDF just read (not saved); pasted text has none.
+    _ofpPills = pdfPages ? _ofpBookmarkPills(result.sections, result.volcanicAsh) : null;
   }
   if (result.zfwIncrFactor != null)
     S.zfwIncrFactor = result.zfwIncrFactor;

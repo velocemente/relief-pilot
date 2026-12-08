@@ -121,3 +121,16 @@ Same 26 parts. FlightKeys RAW views, hazards, FIR labels, FIR-keyed Company item
 | `src/ofp-parse.html` | `_ofpRemarkTexts` | `{ dispatch, dispatchCategory, raim }`: the remark exactly as the module gives it, held in `_ofpTexts`, never saved (D107) |
 | `src/render-preflight.html` | `renderOfpRemarksGroup()` | the row "Dispatch contact \| remark" (no `dispatchContact` → no row); "Review OFP Remarks" when the stored PDF cannot be read and a Dispatch contact was flagged; the group opens on category REQUIRED (D123) or a Security message, SUGGESTION does not |
 | `src/storage.html` | `_dispatchFlagged`, `_ofpRederive` | a save of 1.10.0 (`{ label }`, old shape) counts as flagged and is re-read from its stored PDF on open; the old shape is never read |
+
+## Sprint 1b PR-2 integration (bookmark pills, ofp-flightkeys v1.2.0)
+
+`rules/ofp-flightkeys` **v1.2.0** (contract 2.6) replaces v1.1.1 (frozen in `test/oracle/ofp-flightkeys-v1.1.1.js`); the `ofp-flightkeys-next` key and folder are gone. Same 27 parts and build order. The module adds `headingTop` to every `sections[]` entry and the `wxCharts` sections (text-free pages flagged `hasImage`). A FlightKeys flight's OFP viewer shows the generated pills; NavBlue keeps its outline pills. Where it lives:
+
+| Part | Function | What |
+|---|---|---|
+| `src/pdf.html` | `_PDF_IMAGE_OPS`, `_pdfPageHasImage`, the reader loop | a text-free page whose operator list paints an image gets `hasImage: true` in `pdfPages` (as `tools/extract` writes it); a read that fails leaves the page without the flag and never fails the import or the re-read |
+| `src/state.html` | `_ofpBookmarkPills`, `_OFP_BOOKMARKS` | `sections[]` + `volcanicAsh` → `[{ label, pageNum, headingTop }]` in the fixed order OFP · NOTAMS · WX · NAT · WX Charts · TLR · VA · Jepp · INTAMS · SIGMET; VA only on `ADVISORY`; no `hscn` / `pacots` pill; the first WX Charts run |
+| `src/state.html` | `_ofpPillTargetTop` | where a pill lands: page top + `headingTop` × page height − 16 px (`null` → the page top − 16 px), then `_ofpPillScrollTop` as before |
+| `src/state.html` | `_ofpPills`, `_ofpIsFlightKeys`, `_ofpViewBar`, `loadOFPPanel` | the open flight's pills (never saved; cleared with the flight); FlightKeys = `S.ofpFormat` or the findings list; the FlightKeys viewer draws its row from `_ofpPills` and never reads the outline; `_ofpViewBar` draws it later for the owning render only (dropped with it) |
+| `src/ofp-parse.html` | `parseOFP` | `_ofpPills` from the PDF just read; pasted text: none |
+| `src/storage.html` | `_ofpRederive`, `_ofpTextIsFlightKeys` | on open, a FlightKeys package (also a save without `rawIndex`) is parsed again for its pills and the row is drawn when that finishes; nothing saved is written |

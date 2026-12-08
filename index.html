@@ -7265,6 +7265,44 @@ function _ofpPillScrollTop(scrollTop, containerTop, targetTop, barH, maxScroll, 
   return top;
 }
 
+// Sprint 1b PR-2 (25 Nov / Q17): where a FlightKeys pill lands. The top edge on screen that _ofpPillScrollTop()
+// puts just below the pill row: the heading line (headingTop: a fraction of the page height from the page top)
+// less a fixed 16 CSS px, so the heading sits 16 px below the row. No heading (null: a chart page, a heading
+// not found) → the page top, with the same 16 px. pageTop and pageHeight: the page's place and height as drawn.
+function _ofpPillTargetTop(pageTop, pageHeight, headingTop) {
+  if (typeof pageTop !== 'number' || !isFinite(pageTop)) return null;
+  const f = typeof headingTop === 'number' && isFinite(headingTop) ? headingTop : 0;
+  const h = typeof pageHeight === 'number' && isFinite(pageHeight) ? pageHeight : 0;
+  return pageTop + f * h - 16;
+}
+
+// Sprint 1b PR-2 (D-TBD-1b-1, E-11 = A): the FlightKeys bookmark pills, in this fixed order whatever the page order,
+// each from the parser's section of that id (ADR-005 §2.6.2), never from the PDF outline. A section the package does
+// not have gives no pill. hscn and pacots get none (Q18). VA only when the volcanic ash page lists an advisory.
+const _OFP_BOOKMARKS = [
+  ['OFP', 'ofp'], ['NOTAMS', 'notamBriefing'], ['WX', 'weatherBriefing'], ['NAT', 'nat'], ['WX Charts', 'wxCharts'],
+  ['TLR', 'tlr'], ['VA', 'va'], ['Jepp', 'charts'], ['INTAMS', 'companyNotams'], ['SIGMET', 'hazardBriefing'],
+];
+// sections[] and volcanicAsh of the parse result → [{ label, pageNum, headingTop }]. Of two sections with one id
+// (the WX Charts runs) the first in page order. headingTop: the section's, or null.
+function _ofpBookmarkPills(sections, volcanicAsh) {
+  const list = Array.isArray(sections) ? sections : [];
+  const pills = [];
+  _OFP_BOOKMARKS.forEach(([label, id]) => {
+    if (id === 'va' && !(volcanicAsh && volcanicAsh.state === 'ADVISORY')) return;
+    let first = null;
+    list.forEach(sec => {
+      if (sec && sec.id === id && Number.isInteger(sec.startPage) && sec.startPage > 0 && (!first || sec.startPage < first.startPage)) first = sec;
+    });
+    if (first) pills.push({ label, pageNum: first.startPage,
+      headingTop: typeof first.headingTop === 'number' && isFinite(first.headingTop) ? first.headingTop : null });
+  });
+  return pills;
+}
+// A FlightKeys flight, from what is saved with it: S.ofpFormat (step 5e-2 on), or the parser findings list, which
+// every FlightKeys import has had since step 5e-1 and no NavBlue flight has (O-76, D118). Never the outline then.
+const _ofpIsFlightKeys = () => S.ofpFormat === 'flightkeys' || Array.isArray(S.ofpFindings);
+
 // Which render owns the OFP viewer. A render takes the next number when it starts; every place that
 // wipes the viewer (clearOFPPanel, push('screen-flight'), a new render) moves it on. Each later step of
 // a render (pdf.js load, the document, the outline, each page, a bookmark tap) first checks that its
@@ -7275,9 +7313,13 @@ let _ofpViewSeq = 0;
 // render that is superseded is destroyed once: still loading, mid-chain or finished (O-TBD-1v-5). Only the
 // viewer's own documents; the owning render's document is never dropped.
 let _ofpViewTask = null;
+// Sprint 1b PR-2: the owning render's way to draw the FlightKeys pill row once the re-read of a saved flight has
+// the sections (_ofpRederive). Dropped with the render's document.
+let _ofpViewBar = null;
 function _ofpViewDrop() {
   const task = _ofpViewTask;
   _ofpViewTask = null;
+  _ofpViewBar = null;
   if (task) task.destroy().catch(() => {});
 }
 
@@ -7295,6 +7337,9 @@ function loadOFPPanel() {
   const owns = () => renderSeq === _ofpViewSeq;
   // The PDF and its text as they are when this render starts: a later step never reads the globals.
   const pdfBuf = pdfArrayBuffer, rawText = pdfRawText;
+  // Sprint 1b PR-2: a FlightKeys flight gets the generated pills (_ofpPills), never the outline's; every other
+  // flight (NavBlue) the outline pills, as before.
+  const fk = _ofpIsFlightKeys();
   container.innerHTML = '';
   if (counter) counter.textContent = '';
 
@@ -7313,64 +7358,25 @@ function loadOFPPanel() {
         const dpr = window.devicePixelRatio || 1;
 
         // Bookmark pill taps: the page the crew asked for, kept until it can be shown from its top.
+        // Sprint 1b PR-2: a FlightKeys pill (headingTop a number or null) lands on its heading, 16 px below the
+        // row (_ofpPillTargetTop); an outline pill (headingTop undefined) on its page top, as before.
         let pendingPage = null, pagesAdded = 0;
-        const scrollToPage = (n) => {
+        const scrollToPage = (n, headingTop) => {
           const target = container.querySelector('[data-page="' + n + '"]');
           const bar    = container.querySelector('.pb-bookmark-pills');
+          const box    = target ? target.getBoundingClientRect() : null;
           const top = _ofpPillScrollTop(container.scrollTop, container.getBoundingClientRect().top,
-            target ? target.getBoundingClientRect().top : null, bar ? bar.offsetHeight : 0,
+            !box ? null : headingTop === undefined ? box.top : _ofpPillTargetTop(box.top, box.height, headingTop),
+            bar ? bar.offsetHeight : 0,
             container.scrollHeight - container.clientHeight, pagesAdded >= total);
           if (top === null) return false;
           container.scrollTo({ top: top, behavior: 'smooth' });
           return true;
         };
 
-        // ── PDF Bookmark Subcards (S-OFP-01) ──────────────────────────
-        // Atlas/Polar OFPs nest section bookmarks under a root entry:
-        //   outline[0] = { title: "NNF/GTI/...", items: [sections...] }
-        const _bmMap = [
-          { re: /^Flight Plan$/i,             label: 'OFP' },
-          { re: /^TLR$/i,                     label: 'TLR' },
-          { re: /Company\s*Notam/i,           label: 'INTAMS' },
-          { re: /Weather|^Wx/i,               label: 'WX/NOTAMS' },
-          { re: /Maps|Charts|Company\s*Docs/i,label: 'CHARTS' },
-        ];
-        pdf.getOutline().then(function(outline) {
-          if (!owns()) return;
-          if (!outline || !outline.length) return;
-          // Flatten: collect items from root and all top-level children
-          var items = [];
-          outline.forEach(function(entry) {
-            if (entry.items && entry.items.length) {
-              items = items.concat(entry.items);
-            }
-          });
-          if (!items.length) return;
-          // Resolve destinations to page numbers
-          var pending = items.map(function(item) {
-            var dest = item.dest;
-            var p = (typeof dest === 'string')
-              ? pdf.getDestination(dest).then(function(d) { return d ? pdf.getPageIndex(d[0]) : -1; })
-              : (Array.isArray(dest) && dest[0])
-                ? pdf.getPageIndex(dest[0])
-                : Promise.resolve(-1);
-            return p.then(function(pageIdx) {
-              return { title: item.title, pageNum: pageIdx + 1 }; // 1-based
-            }).catch(function() { return null; });
-          });
-          Promise.all(pending).then(function(resolved) {
-            if (!owns()) return;
-            var pills = [];
-            resolved.forEach(function(r) {
-              if (!r) return;
-              for (var i = 0; i < _bmMap.length; i++) {
-                if (_bmMap[i].re.test(r.title)) {
-                  pills.push({ label: _bmMap[i].label, pageNum: r.pageNum });
-                  break;
-                }
-              }
-            });
-            if (!pills.length) return;
+        // The pill row, at the top of the viewer: [{ label, pageNum, headingTop }] (outline pills: no headingTop).
+        // Shared by the outline pills (NavBlue) and the generated pills (FlightKeys, Sprint 1b PR-2).
+        const drawRow = function(pills) {
             // Render scrollable pill row at top of container
             var row = document.createElement('div');
             row.className = 'pb-bookmark-pills';
@@ -7383,7 +7389,7 @@ function loadOFPPanel() {
                 if (!owns()) return;
                 // The page may not be drawn yet: the scroll then runs when renderPage adds it.
                 // A later tap replaces an earlier one that is still waiting.
-                pendingPage = scrollToPage(pill.pageNum) ? null : pill.pageNum;
+                pendingPage = scrollToPage(pill.pageNum, pill.headingTop) ? null : { n: pill.pageNum, headingTop: pill.headingTop };
                 // Highlight active pill
                 row.querySelectorAll('button').forEach(function(b) {
                   b.style.background = 'transparent';
@@ -7395,8 +7401,68 @@ function loadOFPPanel() {
               row.appendChild(btn);
             });
             container.insertBefore(row, container.firstChild);
-          });
-        }).catch(function() {}); // outline extraction non-fatal
+        };
+
+        if (fk) {
+          // Sprint 1b PR-2: FlightKeys — the generated pills (the open flight's sections, never saved), drawn now if
+          // the sections are there, else when the re-read of a saved flight brings them (_ofpRederive). No
+          // sections (no stored PDF, not yet re-read): no row. The outline is never read.
+          _ofpViewBar = function() {
+            if (!owns() || container.querySelector('.pb-bookmark-pills')) return;
+            if (Array.isArray(_ofpPills) && _ofpPills.length) drawRow(_ofpPills);
+          };
+          _ofpViewBar();
+        } else {
+          // ── PDF Bookmark Subcards (S-OFP-01) ──────────────────────────
+          // Atlas/Polar OFPs nest section bookmarks under a root entry:
+          //   outline[0] = { title: "NNF/GTI/...", items: [sections...] }
+          const _bmMap = [
+            { re: /^Flight Plan$/i,             label: 'OFP' },
+            { re: /^TLR$/i,                     label: 'TLR' },
+            { re: /Company\s*Notam/i,           label: 'INTAMS' },
+            { re: /Weather|^Wx/i,               label: 'WX/NOTAMS' },
+            { re: /Maps|Charts|Company\s*Docs/i,label: 'CHARTS' },
+          ];
+          pdf.getOutline().then(function(outline) {
+            if (!owns()) return;
+            if (!outline || !outline.length) return;
+            // Flatten: collect items from root and all top-level children
+            var items = [];
+            outline.forEach(function(entry) {
+              if (entry.items && entry.items.length) {
+                items = items.concat(entry.items);
+              }
+            });
+            if (!items.length) return;
+            // Resolve destinations to page numbers
+            var pending = items.map(function(item) {
+              var dest = item.dest;
+              var p = (typeof dest === 'string')
+                ? pdf.getDestination(dest).then(function(d) { return d ? pdf.getPageIndex(d[0]) : -1; })
+                : (Array.isArray(dest) && dest[0])
+                  ? pdf.getPageIndex(dest[0])
+                  : Promise.resolve(-1);
+              return p.then(function(pageIdx) {
+                return { title: item.title, pageNum: pageIdx + 1 }; // 1-based
+              }).catch(function() { return null; });
+            });
+            Promise.all(pending).then(function(resolved) {
+              if (!owns()) return;
+              var pills = [];
+              resolved.forEach(function(r) {
+                if (!r) return;
+                for (var i = 0; i < _bmMap.length; i++) {
+                  if (_bmMap[i].re.test(r.title)) {
+                    pills.push({ label: _bmMap[i].label, pageNum: r.pageNum });
+                    break;
+                  }
+                }
+              });
+              if (!pills.length) return;
+              drawRow(pills);
+            });
+          }).catch(function() {}); // outline extraction non-fatal
+        }
 
         // A page now has its place in the viewer: a waiting tap may be able to scroll to it.
         const pageAdded = (n) => {
@@ -7404,7 +7470,7 @@ function loadOFPPanel() {
           if (pendingPage !== null) {
             // A wipe or a new render since this one began: the tap belongs to a viewer that is gone.
             if (renderSeq !== _ofpViewSeq) pendingPage = null;
-            else if (scrollToPage(pendingPage)) pendingPage = null;
+            else if (scrollToPage(pendingPage.n, pendingPage.headingTop)) pendingPage = null;
           }
         };
         // A page that cannot be drawn (DEF-TBD-1a-2) keeps its place, holding one line in the style of the
@@ -7596,6 +7662,10 @@ let _rawViews     = null;
 // PDF when a flight is opened. null = none (NavBlue, not yet re-derived); { missing: true } = they cannot
 // be rebuilt (no stored PDF, pasted text: O-184).
 let _ofpTexts     = null;
+// Sprint 1b PR-2: the open FlightKeys flight's bookmark pills (_ofpBookmarkPills of the parser's sections[] and
+// volcanicAsh). Never saved: built at import from the PDF just read, re-derived from the stored PDF when a flight is
+// opened. null = none (NavBlue, pasted text, not yet re-derived, stored PDF missing).
+let _ofpPills     = null;
 let _pdfDocProxy  = null;    // active PDFDocumentProxy — nulled before each new load (M3)
 
 // Recalculate DEST ETA and all alt ETAs from current outZ
@@ -7650,6 +7720,7 @@ function resetStateForNewFlight() {
   pdfArrayBuffer = null;
   _rawViews = null;
   _ofpTexts = null;
+  _ofpPills = null;
   _pdfDocProxy = null;
   _fcirActive = false;
   window._flightDateISO = '';
@@ -8171,17 +8242,28 @@ function _ofpRederive(buf, seq) {
       pdfRawText = fullText;
       pdfPages = pages;
       S.rawOFP = fullText;   // the parsers' rawOFP is the text itself (both formats)
+      // Sprint 1b PR-2: a FlightKeys package is parsed again for its bookmark pills too, also when the save
+      // predates S.rawIndex (a parse that fails there gives no pills; the rest goes on as before); a NavBlue one
+      // is not (its pills come from the PDF outline). Nothing saved changes.
+      let r = null;
+      if (S.rawIndex) r = _ofpParse(fullText, pages);
+      else if (_ofpTextIsFlightKeys(fullText)) { try { r = _ofpParse(fullText, pages); } catch (e) { r = null; } }
       if (S.rawIndex) {
-        const r = _ofpParse(fullText, pages);
         _rawViews = r && Array.isArray(r.firRaw) ? _ofpRawViews(r) : { missing: true };
         _ofpTexts = r && Array.isArray(r.firRaw) ? _ofpRemarkTexts(r, _ofpAdvisories(r)) : { missing: true };
       } else if (_ofpTextsFlagged()) _ofpTexts = { missing: true };   // O-184: nothing to rebuild them from
+      _ofpPills = r && Array.isArray(r.firRaw) ? _ofpBookmarkPills(r.sections, r.volcanicAsh) : null;
       _rerenderOpen();
+      if (_ofpPills && _ofpViewBar) _ofpViewBar();   // the open viewer's row, if it is still that flight's
     })
     .catch(() => _rawMissing(seq));
 }
 // The stored PDF is missing or cannot be read: a FlightKeys flight's RAW groups say so (O-107); so do the
 // flagged Dispatch contact and RAIM rows of the OFP Remarks group (O-184; pasted text included).
+// Sprint 1b PR-2: the stored text is a FlightKeys package (a mixed one, which no import keeps, is not).
+function _ofpTextIsFlightKeys(text) {
+  try { return _ofpDetectFormat(text) === 'flightkeys'; } catch (e) { return false; }
+}
 function _rawMissing(seq) {
   if (seq !== _loadSeq) return;
   const flagged = _ofpTextsFlagged();
@@ -8317,6 +8399,22 @@ dz.addEventListener('drop', async e => {
   }, false);
 })();
 
+// Sprint 1b PR-2 (contract 2.6, E-12 condition 1): the pdf.js 3.11.174 operators that paint an image (an image
+// XObject, an inline image or an image mask), and the check that a page holds one. The same code as
+// pageHasImage() in tools/extract/extract.js (TC-174-013 compares the two). Called only for pages with no
+// positioned text items; the page's resources are released after.
+const _PDF_IMAGE_OPS = [
+  'paintImageXObject', 'paintImageXObjectRepeat', 'paintInlineImageXObject', 'paintInlineImageXObjectGroup',
+  'paintImageMaskXObject', 'paintImageMaskXObjectGroup', 'paintImageMaskXObjectRepeat', 'paintSolidColorImageMask',
+];
+async function _pdfPageHasImage(pg) {
+  const ops = new Set(_PDF_IMAGE_OPS.map(k => pdfjsLib.OPS[k]));
+  const ol = await pg.getOperatorList();
+  const hit = ol.fnArray.some(f => ops.has(f));
+  pg.cleanup();
+  return hit;
+}
+
 // The text lines and the positioned items of every page of a pdf.js document (processPDF();
 // step 5e-2 display PR 2: also the stored PDF of a saved flight, O-107 / O-118). The loop is the
 // one tools/extract/extract.js copies.
@@ -8391,6 +8489,10 @@ async function _pdfReadText(pdf) {
         font: it.fontName,
       })),
     });
+    // Sprint 1b PR-2: the image flag, text-free pages only (the FlightKeys parser's SigWx chart pages). A check
+    // that fails leaves that page without the flag; it never fails the import or the re-read.
+    const last = pages[pages.length - 1];
+    if (!last.items.length && await _pdfPageHasImage(pg).catch(() => false)) last.hasImage = true;
   }
   return { fullText, pages };
 }
@@ -8945,13 +9047,27 @@ const API = {
 return API;
 });
 /**
- * ofp-flightkeys.js — FlightKeys OFP Parser  (v1.1.1, contract v2.5)
+ * ofp-flightkeys.js — FlightKeys OFP Parser  (v1.2.0, contract v2.6)
  * ─────────────────────────────────────────────────────────────────
  * Standalone module (ADR-005 §2.1–2.4): the FlightKeys OFP parser. It reads
  * an Atlas Air / Polar Air Cargo package in the FlightKeys format and returns
  * the briefing contract — the same 57 core fields, with the same names, types
  * and meanings, as the locked NavBlue parser (FK-P), plus the Appendix B
  * extensions and findings[].
+ *
+ * v1.2.0 (Sprint 1b PR-1; Exec E-11 = A and E-12 = "A, with two conditions", 8 Dec; Q16 = C, D90) changes only
+ * sections[]: (1) every section gets one added field, headingTop — the top edge of the section's heading line on
+ * its start page as a fraction of that page's height from the top ((baseline y − item height h) / page height; the
+ * smallest over the line's printed items): the release / TLR / NAT / Jeppesen line that holds the anchor, the
+ * Company NOTAMs and HSCN heading line, the Volcanic Ash page's line, the first FIR block's name line
+ * (hazardBriefing), and for notamBriefing and weatherBriefing the first airport block's ICAO badge (the large item
+ * on its APT line, in its column); 0 for wxCharts; null for pacots (no landing) and for a heading not found on the
+ * start page (no finding is added). (2) A new section id wxCharts ("SigWx Charts", anchor null, headingTop 0): one
+ * per contiguous run of pages that have no positioned text items AND carry the new optional input flag
+ * hasImage: true (the page's drawing operations include at least one image; tools/extract, contract 2.6, addendum 7).
+ * A page without hasImage === true is never WX Charts, so an input without the flag gets v1.1.1's sections plus
+ * headingTop. Every other output, findings included, is byte-identical to v1.1.1. Not built into index.html:
+ * rules/ofp-flightkeys-next until the integration PR (D90, D96).
  *
  * v1.1.1 (DEF-013 patch; Exec rulings R1–R5, R2a–R2e, R4 as amended and O-C, O-D, 23 Nov) changes only
  * dispatchContact: R1 only the OFP Remarks decide it — the cover-page notice and the Company NOTAM sentences
@@ -9035,13 +9151,16 @@ return API;
  *
  * INPUT  parseFlightKeys(input, options)
  *   input   { text, pages:[{ page, width, height, items:[{ str, x, y, w, h,
- *             font, order }] }] } — exactly what the app's extractor produces
+ *             font, order }], hasImage? }] } — exactly what the app's extractor produces
  *             (tools/extract: the fixtures' text/ and items/ files). Mapping
  *             from an extractor items file: page = pages[i].n; width/height
  *             as stored; each item's str/x/y/w/h/font as stored (y measured
  *             from the TOP of the page); order = the item's index in its
- *             page's items array (pdf.js source order). inputFromExtractor()
- *             does exactly this.
+ *             page's items array (pdf.js source order); hasImage (v1.2.0,
+ *             contract 2.6, optional) copied when it is a boolean: true = the
+ *             page's drawing operations include at least one image (the
+ *             extractor writes it only on pages with no text items).
+ *             inputFromExtractor() does exactly this.
  *   options { icaoFpl, aircraftProfile, notamRules, parseNatTrack } — the
  *             shared modules, passed in. parseNatTrack is the NAT ruleset's
  *             parseNatTrack (rules/nat-rules-next v1.2.0, D77), called once per
@@ -9082,7 +9201,7 @@ return API;
 
 const RULESET_TYPE     = 'ofp';
 const OFP_FORMAT       = 'flightkeys';
-const RULESET_VERSION  = '1.1.1';
+const RULESET_VERSION  = '1.2.0';
 const SCHEMA_VERSION   = 2;
 // Contract v2.0 (ADR-005 Appendix A + B) plus the extension fields of the
 // Appendix B addenda: specialQualification, swa (Exec SME answers 13 Nov,
@@ -9091,9 +9210,10 @@ const SCHEMA_VERSION   = 2;
 // notamItems, notamsRaw (D64), briefing (SME-1) and weatherRaw (D65) (contract 2.3, addendum 3);
 // the top-level extensions firNotams, firRaw (D64, O-41), natMessages (O-43), hazards (O-45)
 // and dispatchContact (O-46) (contract 2.4, addendum 4); the top-level extension volcanicAsh (O-169)
-// and dispatchContact.company / .remark (O-175) (contract 2.5, addendum 5); v1.1.1: dispatchContact = { remark } only (DEF-013).
+// and dispatchContact.company / .remark (O-175) (contract 2.5, addendum 5); v1.1.1: dispatchContact = { remark } only (DEF-013);
+// the input flag pages[].hasImage, the sections[] field headingTop and the section id wxCharts (contract 2.6, addendum 7; E-11 A).
 // Adding fields is a minor contract version (ADR-005 §2.4).
-const CONTRACT_VERSION = '2.5';
+const CONTRACT_VERSION = '2.6';
 const RULESET_SOURCE   = 'FlightKeys OFP issued by Atlas Air / Polar Air Cargo dispatch (release, ICAO FPL and briefing package); field map SPRINT-OFP-FlightKeysMigration v1.1; ICAO Doc 4444 App 2/3 through icao-fpl';
 
 // ═══════════════════════════════════════════════════════════════
@@ -9466,11 +9586,16 @@ function _hhmmToMins(s) {
 }
 
 // Input mapping from the extractor's files (tools/extract) to the API input.
+// v1.2.0 (contract 2.6): the page's hasImage flag is copied when it is a boolean, else left out.
 function inputFromExtractor(rawText, itemsDoc) {
-  const pages = (itemsDoc && Array.isArray(itemsDoc.pages) ? itemsDoc.pages : []).map(p => ({
-    page: p.n, width: p.width, height: p.height,
-    items: (p.items || []).map((it, i) => ({ str: it.str, x: it.x, y: it.y, w: it.w, h: it.h, font: it.font, order: i })),
-  }));
+  const pages = (itemsDoc && Array.isArray(itemsDoc.pages) ? itemsDoc.pages : []).map(p => {
+    const pg = {
+      page: p.n, width: p.width, height: p.height,
+      items: (p.items || []).map((it, i) => ({ str: it.str, x: it.x, y: it.y, w: it.w, h: it.h, font: it.font, order: i })),
+    };
+    if (typeof p.hasImage === 'boolean') pg.hasImage = p.hasImage;
+    return pg;
+  });
   return { text: rawText, pages };
 }
 
@@ -11899,27 +12024,36 @@ function _readNat(ctx) {
 }
 
 // Rows 37, 38 (ADR-005 §2.6): sections[] from content — { id, title, startPage,
-// endPage, anchor } with absolute PDF pages. The anchor is text printed on the
+// endPage, anchor, headingTop } with absolute PDF pages. The anchor is text printed on the
 // start page. The release: the first copy only (§2.6.3; the copies are reported
 // under 'release'). Bookmark names and order are confirmed by the Exec in the app
 // (§2.6.5); here the sections are in page order.
+// v1.2.0 (E-11 A, contract 2.6): headingTop — where the heading sits on the start page
+// (_headingTop, _badgeTop), 0 for wxCharts, null for pacots and for a heading not found
+// (no finding); wxCharts — the SigWx chart pages (_chartRuns, Q16 C).
 function _readSections(ctx) {
   const secs = [];
-  const sec = (id, title, startPage, endPage, anchor) => secs.push({ id, title, startPage, endPage, anchor });
-  if (ctx.rel) sec('ofp', 'OFP', ctx.rel.pages[0].pdfPage, ctx.rel.pages[ctx.rel.pages.length - 1].pdfPage, 'OPERATIONAL FLIGHT PLAN');
+  const sec = (id, title, startPage, endPage, anchor, headingTop) => secs.push({ id, title, startPage, endPage, anchor, headingTop });
+  if (ctx.rel) {
+    const p = ctx.rel.pages[0].pdfPage;
+    sec('ofp', 'OFP', p, ctx.rel.pages[ctx.rel.pages.length - 1].pdfPage, 'OPERATIONAL FLIGHT PLAN', _headingTop(ctx, p, 'OPERATIONAL FLIGHT PLAN'));
+  }
   for (const d of ctx.briefDocs || []) {
-    if (d.kind === 'HSCN') sec('hscn', 'High Severity Company NOTAMs', d.first, d.last, 'HIGH SEVERITY COMPANY NOTAMS');
+    if (d.kind === 'HSCN') sec('hscn', 'High Severity Company NOTAMs', d.first, d.last, 'HIGH SEVERITY COMPANY NOTAMS', _lineTopOf(ctx, d.lines[0], d.first));
     else if (d.kind === 'NOTAM') {
       const b = d.blocks || { airports: [] };
       const nb = b.airports.length ? b.airports[0].firstLine.page : null;
-      if (PATTERNS.BR_CN_HEAD.test(d.lines[0].text.trim())) sec('companyNotams', 'Company NOTAMs', d.first, nb || d.last, 'COMPANY NOTAMS');
-      if (nb) sec('notamBriefing', 'NOTAM Briefing', nb, d.last, 'APT' + b.airports[0].hdr.icao);
+      if (PATTERNS.BR_CN_HEAD.test(d.lines[0].text.trim())) sec('companyNotams', 'Company NOTAMs', d.first, nb || d.last, 'COMPANY NOTAMS', _lineTopOf(ctx, d.lines[0], d.first));
+      if (nb) sec('notamBriefing', 'NOTAM Briefing', nb, d.last, 'APT' + b.airports[0].hdr.icao, _badgeTop(ctx, b.airports[0], nb));
     } else if (d.kind === 'WX') {
       const b = d.blocks || { airports: [] };
       const hz = b.fir ? b.fir.line.page : null;
-      if (b.airports.length) sec('weatherBriefing', 'Weather Briefing', b.airports[0].firstLine.page, hz || d.last, 'APT' + b.airports[0].hdr.icao);
-      if (hz) sec('hazardBriefing', 'Hazard Briefing', hz, d.last, b.fir.line.text.trim());   // the first FIR block's name line
-    } else if (d.kind === 'VA') sec('va', 'Volcanic Ash Advisories', d.first, d.last, 'VOLCANIC ASH');
+      if (b.airports.length) {
+        const p = b.airports[0].firstLine.page;
+        sec('weatherBriefing', 'Weather Briefing', p, hz || d.last, 'APT' + b.airports[0].hdr.icao, _badgeTop(ctx, b.airports[0], p));
+      }
+      if (hz) sec('hazardBriefing', 'Hazard Briefing', hz, d.last, b.fir.line.text.trim(), _lineTopOf(ctx, b.fir.line, hz));   // the first FIR block's name line
+    } else if (d.kind === 'VA') sec('va', 'Volcanic Ash Advisories', d.first, d.last, 'VOLCANIC ASH', _lineTopOf(ctx, d.lines.find(l => l.page === d.first && PATTERNS.BR_VA_TEXT.test(l.text)), d.first));
   }
   // Text pages identified by their first line: NAT track message, charts (Jeppesen
   // attachments), TLR (first copy, as _tlrLines reads it).
@@ -11931,7 +12065,8 @@ function _readSections(ctx) {
       if (hit && s === null) s = i;
       if ((!hit || i === ctx.textPages.length - 1) && s !== null) {
         const e = hit ? i : i - 1;
-        sec(id, title, s + 1, e + 1, re.exec(ctx.textPages[s][0])[0]);
+        const anchor = re.exec(ctx.textPages[s][0])[0];
+        sec(id, title, s + 1, e + 1, anchor, _headingTop(ctx, s + 1, anchor));
         s = null;
       }
     });
@@ -11942,6 +12077,7 @@ function _readSections(ctx) {
   // day's tracks, i.e. PACOTS items printed one after the other in one FIR block
   // with the same validity end (e.g. "… - 2026-Nov-04 21:00"). The anchor is the
   // set's first NOTAM ID. No track object (natTrack stays as read).
+  // v1.2.0: headingTop null (no landing: PACOTS stay under the NOTAMs, Q18).
   let nPac = 0, nSets = 0;
   const endOf = t => { const m = /\d{4}-[A-Za-z]{3}-\d{1,2} \d{1,2}:\d{2}\s*-\s*(\d{4}-[A-Za-z]{3}-\d{1,2} \d{1,2}:\d{2}|UFN\S*)/.exec(t.split('\n')[0]); return m ? m[1] : null; };
   for (const b of ctx.ext.firNotams || []) {
@@ -11953,7 +12089,7 @@ function _readSections(ctx) {
       const first = it.source[0].page, last = it.source[it.source.length - 1].page;
       const k = endOf(it.text);
       if (set && k && k === set.k) { set.sec.endPage = Math.max(set.sec.endPage, last); continue; }
-      sec('pacots', 'PACOTS Tracks', first, last, it.id || 'PACOTS TRACKS');
+      sec('pacots', 'PACOTS Tracks', first, last, it.id || 'PACOTS TRACKS', null);
       set = { k, sec: secs[secs.length - 1] };
       nSets++;
     }
@@ -11961,9 +12097,101 @@ function _readSections(ctx) {
   if (nPac) ctx.add('INFO', 'sections', `${nPac} PACOTS track item(s) in ${nSets} set(s) in the NOTAM Briefing: a PACOTS section each; no NAT track object`);
   runs(PATTERNS.SEC_CHART_PAGE, 'charts', 'Charts');
   const tlr = _tlrPages(ctx);
-  if (tlr) sec('tlr', 'Takeoff/Landing Report', tlr[0], tlr[1], 'TAKEOFF AND LANDING REPORT');
+  if (tlr) sec('tlr', 'Takeoff/Landing Report', tlr[0], tlr[1], 'TAKEOFF AND LANDING REPORT', _headingTop(ctx, tlr[0], 'TAKEOFF AND LANDING REPORT'));
+  // v1.2.0 (Q16 C): WX Charts — one section per contiguous run of chart pages; no
+  // heading line on an image page, so the landing is the page top (headingTop 0).
+  for (const [a, z] of _chartRuns(ctx)) sec('wxCharts', 'SigWx Charts', a, z, null, 0);
   secs.sort((a, b) => a.startPage - b.startPage || a.endPage - b.endPage);
   ctx.ext.sections = secs;
+}
+
+// v1.2.0 (Q16 C, E-12): a SigWx chart page is a page with NO positioned text items whose
+// input flag hasImage is exactly true (its drawing operations include at least one image;
+// contract 2.6). A page without the flag — an older caller, the app's reader before the
+// integration PR — is never a chart page. Known limit: any other image-only page is taken
+// for charts (none on the 26 fixtures). Returns [first, last] PDF pages per run of
+// consecutive chart pages, in page order.
+function _chartRuns(ctx) {
+  const pages = (ctx.pagesIn || []).filter(p => p && typeof p.page === 'number' && p.hasImage === true && Array.isArray(p.items) && p.items.length === 0)
+    .map(p => p.page).sort((a, b) => a - b);
+  const out = [];
+  for (const n of pages) {
+    const r = out[out.length - 1];
+    if (r && n === r[1] + 1) r[1] = n; else out.push([n, n]);
+  }
+  return out;
+}
+
+// v1.2.0 (E-11 A): the lines of one input page with their items — printed items only (a
+// blank item is ignored), grouped by column (briefing pages: the briefing reader's bands,
+// header, left, right, footer, as _briefPage; text pages: one column across the page), then
+// by baseline (within BRIEF.Y_TOL of the line's first item, top to bottom, as _briefLines).
+// Each line: { col, y, items }.
+function _headingLines(pg, twoCol) {
+  const bands = { H: [], L: [], R: [], F: [], P: [] };
+  const mid = (pg.width || 841.89) / 2;
+  for (const it of pg.items || []) {
+    if (!it || typeof it.str !== 'string' || !it.str.trim() || typeof it.x !== 'number' || typeof it.y !== 'number') continue;
+    bands[!twoCol ? 'P' : it.y < BRIEF.HEADER_MAX_Y ? 'H' : it.y > BRIEF.FOOTER_MIN_Y ? 'F' : it.x < mid ? 'L' : 'R'].push(it);
+  }
+  const out = [];
+  for (const col of twoCol ? ['H', 'L', 'R', 'F'] : ['P']) {
+    const rows = [];
+    for (const it of bands[col].slice().sort((a, b) => a.y - b.y || a.x - b.x)) {
+      const r = rows.length ? rows[rows.length - 1] : null;
+      if (r && Math.abs(it.y - r.y) <= BRIEF.Y_TOL) r.items.push(it); else rows.push({ col, y: it.y, items: [it] });
+    }
+    out.push(...rows);
+  }
+  return out;
+}
+
+// v1.2.0: the top edge of some items of a page as a fraction of the page height from the
+// top: min(y − h) / height over the items with a numeric height. null when none has one
+// or the page height is not a positive number.
+function _topFraction(pg, items) {
+  const tops = items.filter(it => typeof it.h === 'number' && isFinite(it.h) && isFinite(it.y)).map(it => it.y - it.h);
+  if (!tops.length || !(typeof pg.height === 'number' && pg.height > 0)) return null;
+  return Math.min(...tops) / pg.height;
+}
+
+const _inputPage = (ctx, n) => (ctx.pagesIn ? ctx.pagesIn.find(p => p && p.page === n && Array.isArray(p.items)) : null) || null;
+
+// v1.2.0: headingTop on a text page (release, TLR, NAT, Jeppesen): the first line of the
+// page, top to bottom, that holds the anchor (white space ignored; the anchor may span
+// several items). null when no line holds it.
+function _headingTop(ctx, page, anchor) {
+  const pg = _inputPage(ctx, page);
+  if (!pg) return null;
+  const key = String(anchor).replace(/\s+/g, '');
+  const line = _headingLines(pg, false).find(l => l.items.slice().sort((a, b) => a.x - b.x).map(i => i.str).join('').replace(/\s+/g, '').includes(key));
+  return line ? _topFraction(pg, line.items) : null;
+}
+
+// v1.2.0: headingTop of a briefing line the reader has identified as the heading (the
+// Company NOTAMs / HSCN heading, the Volcanic Ash line, the first FIR block's name line):
+// the same line rebuilt from the items (same page, column and baseline). null when the line
+// is not on the section's start page or cannot be rebuilt.
+function _lineTopOf(ctx, line, page) {
+  if (!line || line.page !== page) return null;
+  const pg = _inputPage(ctx, page);
+  if (!pg) return null;
+  const l = _headingLines(pg, true).find(r => r.col === line.col && r.y === line.y);
+  return l ? _topFraction(pg, l.items) : null;
+}
+
+// v1.2.0 (scoping §3.1): headingTop of an airport block (NOTAM / Weather Briefing): its
+// ICAO badge — the item on the block's APT line, in the block's column, whose text is the
+// airport's ICAO code (printed large, beside the small "APT" label). null when the APT line
+// is not on the section's start page or carries no such item.
+function _badgeTop(ctx, apt, page) {
+  const a = apt.aptLine;
+  if (!a || a.page !== page) return null;
+  const pg = _inputPage(ctx, page);
+  if (!pg) return null;
+  const l = _headingLines(pg, true).find(r => r.col === a.col && r.y === a.y);
+  const badge = l ? l.items.find(it => it.str.trim() === apt.hdr.icao) : null;
+  return badge ? _topFraction(pg, [badge]) : null;
 }
 
 // The PDF pages of the first TLR copy, found exactly as _tlrLines finds them.
@@ -14394,6 +14622,8 @@ function parseOFP() {
     // O-107: the RAW views from the PDF just read; pasted text has no RAW (D95). O-180: volcanic groups open.
     _rawViews = pdfPages ? _ofpRawViews(result) : null;
     if (_rawViews) S.rawIndex = _ofpRawIndex(_rawViews, _ofpVolcanicOpen(_adv));
+    // Sprint 1b PR-2: the bookmark pills from the PDF just read (not saved); pasted text has none.
+    _ofpPills = pdfPages ? _ofpBookmarkPills(result.sections, result.volcanicAsh) : null;
   }
   if (result.zfwIncrFactor != null)
     S.zfwIncrFactor = result.zfwIncrFactor;

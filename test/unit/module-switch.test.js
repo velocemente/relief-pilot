@@ -12,7 +12,8 @@
  *               Step 5e-2 display PR 1 (O-116): the declared exception ofp-flightkeys-next is removed; v1.0.1 is
  *               ofp-flightkeys, built in; any *-next key fails (D96). Step 5f (D90): the declared keys of
  *               test/lib/not-built-in.js (ofp-flightkeys-next v1.1.0), not built in, are the only exception.
- *               DEF-013 integration: v1.1.1 is ofp-flightkeys, built in; no *-next key is declared
+ *               DEF-013 integration: v1.1.1 is ofp-flightkeys, built in; no *-next key is declared.
+ *               Sprint 1b PR-2 (integration): v1.2.0 is ofp-flightkeys, built in; no *-next key is declared
  *   TC-174-003  NAT v1.2.0 built in (D77): window.parseNatTrack = NatRules.parseNatTrack; the renderer is
  *               v1.1.0 + the five declared D85 / O-122 / F-2 / F-3 edits (step 5e-2 display PR 1) + the O-159 edit (step 5e-3) and draws the same card for a
  *               NavBlue object
@@ -28,7 +29,10 @@
  *   TC-174-012  router: FlightKeys → OfpFlightKeys.parseFlightKeys({ text, pages }, options) once; NavBlue →
  *               the NavBlue call unchanged; the parser's output is the same with NOTAM v1.13.0 and v1.14.0
  *   TC-174-013  positions kept: processPDF keeps the positioned items per page = the extractor's items/;
- *               the tools/extract copy matches the app's code
+ *               the tools/extract copy matches the app's code. Sprint 1b PR-2 (E-12 condition 1): the image flag
+ *               too — a live FlightKeys package with charts (L02: 8 flagged pages) and the eOFP package (9
+ *               text-free vector pages, no flag) equal items/ flag included; the operator list is read for the
+ *               text-free pages only; the app's flag code = the extractor's (names aside), one declared difference
  *   TC-174-014  options passed: icaoFpl, aircraftProfile, notamRules (O-18), parseNatTrack — the app's own
  *   TC-174-015  pasted FlightKeys text (O-80): read from the text only, its WARN on the findings list
  *   TC-174-020  O-68 GATE end to end: a synthetic FlightKeys package through processPDF (fake pdf.js) →
@@ -143,7 +147,7 @@ test('TC-174-001 build order: every rule module once, in order, before its user;
   assert.equal(MODULES.length, 27);
   for (const k of Object.keys(MANIFEST).filter(k => !NOT_BUILT_IN.includes(k))) assert.equal(HTML.split(ruleSrc(k)).length, 2, `${k}: in index.html once, byte for byte`);
   for (const k of NOT_BUILT_IN) assert.ok(!HTML.includes(ruleSrc(k)), `${k}: not in index.html until its integration PR (D90)`);
-  assert.equal(MANIFEST['ofp-flightkeys'].version, '1.1.1', 'DEF-013 integration: the FlightKeys parser built in is v1.1.1 (v1.1.0 at step 5f display)');
+  assert.equal(MANIFEST['ofp-flightkeys'].version, '1.2.0', 'Sprint 1b PR-2: the FlightKeys parser built in is v1.2.0 (v1.1.1 at DEF-013 integration, v1.1.0 at step 5f display)');
   assert.equal(MANIFEST['advisory-rules'].version, '1.0.0', 'step 5f display: advisory-rules v1.0.0 built in');
   assert.ok(assemble(ROOT).equals(fs.readFileSync(path.join(ROOT, 'index.html'))), 'index.html = node build/build.js output');
   // NEGATIVE: a module twice, a module after its user, two modules swapped
@@ -163,9 +167,9 @@ const manifestProblems = man => Object.entries(man).flatMap(([k, e]) => [
 test('TC-174-002 rules/manifest.json: no *-next key; v1.13.0 and the NAT v1.1.0 parser are out; frozen copies in test/oracle (O-79)', () => {
   // Step 5f (D90, D96): the declared *-next keys of test/lib/not-built-in.js follow the built-in ones; any other fails
   assert.deepEqual(Object.keys(MANIFEST), ['notam-rules', 'ofp-navblue', 'aircraft-profile', 'icao-fpl', 'ofp-flightkeys', 'nat-rules', 'advisory-rules', ...NOT_BUILT_IN]);
-  assert.deepEqual(NOT_BUILT_IN, ['ofp-flightkeys-next'], 'Sprint 1b PR-1 module PR: the one declared *-next key (D96): ofp-flightkeys v1.2.0');
+  assert.deepEqual(NOT_BUILT_IN, [], 'Sprint 1b PR-2 integration: ofp-flightkeys v1.2.0 moved to ofp-flightkeys, no *-next key declared (D96)');
   assert.deepEqual(manifestProblems(MANIFEST), NOT_BUILT_IN.map(k => `${k}: a *-next key`), 'no *-next key but the declared ones (D96)');
-  assert.deepEqual(Object.values(MANIFEST).slice(0, 7).map(e => e.version), ['1.14.0', '2.0.1', '1.0.0', '1.0.0', '1.1.1', '1.2.0', '1.0.0']);
+  assert.deepEqual(Object.values(MANIFEST).slice(0, 7).map(e => e.version), ['1.14.0', '2.0.1', '1.0.0', '1.0.0', '1.2.0', '1.2.0', '1.0.0']);
   assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)).sort(), NOT_BUILT_IN.slice().sort(), 'no *-next folder but the declared ones');
   assert.ok(!fs.existsSync(path.join(RULES, 'notam-rules', 'notam-rules-v1.13.0.js')), 'v1.13.0 is out of rules/');
   assert.equal(sha(NOTAM13), 'e640b45ce9ecb75675222106b954ef241cf9d7c21fc96e1072b02f0265a6a90b', 'test/oracle: NOTAM v1.13.0 byte for byte');
@@ -400,22 +404,49 @@ fixtureTest('TC-174-012 router: FlightKeys → parseFlightKeys({ text, pages }, 
   }
 });
 
-fixtureTest('TC-174-013 positions kept: processPDF keeps the positioned items per page (= items/); tools/extract copy matches', async () => {
-  for (const fx of [fkFixtures()[0], nbFixtures()[0]]) {
+fixtureTest('TC-174-013 positions kept: processPDF keeps the positioned items per page (= items/, the image flag included); tools/extract copy matches', async () => {
+  // Sprint 1b PR-2 (E-12 condition 1): T1 (no text-free page), L02 (a live package with charts: 8 text-free image
+  // pages, flagged) and the eOFP package (9 text-free vector pages, no flag) — the flag itself is compared.
+  const l02 = fkFixtures().find(f => labels().get(f.id) === 'L02');
+  const flagged = { [fkFixtures()[0].id]: 0, [l02.id]: 8, [nbFixtures()[0].id]: 0 };
+  for (const fx of [fkFixtures()[0], l02, nbFixtures()[0]]) {
     const imp = await imported(fx);
     const pages = JSON.parse(JSON.stringify(peek(imp.app, 'pdfPages')));
-    assert.deepEqual(pages, readItems(fx).pages, `${fx.id}: pdfPages = the extractor's items, page for page`);
+    const want = readItems(fx).pages;
+    assert.deepEqual(pages, want, `${fx.id}: pdfPages = the extractor's items, page for page`);
+    assert.equal(pages.filter(p => p.hasImage === true).length, flagged[fx.id], `${fx.id}: flagged pages`);
+    assert.ok(pages.every(p => !('hasImage' in p) || (p.hasImage === true && p.items.length === 0)), `${fx.id}: the flag only as true, only on a text-free page`);
+    // the operator list is read for the text-free pages only, once each, and each such page is released after
+    const textFree = want.filter(p => !p.items.length).map(p => p.n);
+    assert.deepEqual(imp.pdfjs.calls.operatorList, textFree, `${fx.id}: operator list read for the text-free pages only`);
+    assert.deepEqual(imp.pdfjs.calls.cleanup, textFree, `${fx.id}: pg.cleanup() after each read`);
   }
+  assert.equal(readItems(nbFixtures()[0]).pages.filter(p => !p.items.length).length, 9, 'the eOFP package: 9 text-free pages');
   // the text and the items are built by the same code in the app and in the extractor (the copy)
   const norm = s => s.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//')).join('\n');
   const app = fs.readFileSync(path.join(ROOT, 'src', 'pdf.html'), 'utf8');
   // Step 5e-2 display PR 2: the loop is _pdfReadText() (processPDF() and the stored PDF of a saved flight).
-  const appLoop = app.slice(app.indexOf('const YTOL = 2;'), app.indexOf('  }\n  return { fullText, pages };'));
+  const appLoop = app.slice(app.indexOf('const YTOL = 2;'), app.indexOf('    // Sprint 1b PR-2: the image flag'));
   assert.ok(app.includes('const { fullText, pages } = await _pdfReadText(pdf);'), 'processPDF reads the PDF with _pdfReadText');
   const ex = fs.readFileSync(path.join(ROOT, 'tools', 'extract', 'extract.js'), 'utf8');
   const exLoop = ex.slice(ex.indexOf('const YTOL = 2;'), ex.indexOf('    // ── end copy'));
   assert.ok(appLoop.includes('pages.push({') && appLoop.includes('font: it.fontName'));
   assert.equal(norm(exLoop), norm(appLoop), 'the extractor copy = processPDF (text lines and positioned items)');
+  // Sprint 1b PR-2: the image flag — the operator list, the check and the call are the extractor's code. Names
+  // aside (the app's globals carry the _pdf prefix; the extractor passes pdfjs, the app reads pdfjsLib), the one
+  // declared difference: the app's call swallows a failed check (no flag on that page, never a failed import).
+  const between = (src, from, to) => { const i = src.indexOf(from), k = src.indexOf(to, i); assert.ok(i >= 0 && k > i, from); return src.slice(i, k); };
+  const exFlag = norm(between(ex, 'const IMAGE_OPS = [', 'async function loadPdfjs()'));
+  const appFlag = norm(between(app, 'const _PDF_IMAGE_OPS = [', '// The text lines and the positioned items'))
+    .replace(/_PDF_IMAGE_OPS/g, 'IMAGE_OPS').replace('async function _pdfPageHasImage(pg) {', 'async function pageHasImage(pdfjs, pg) {')
+    .replace('pdfjsLib.OPS[k]', 'pdfjs.OPS[k]');
+  assert.equal(appFlag, exFlag, 'the image operators and the check = the extractor\'s (IMAGE_OPS, pageHasImage)');
+  assert.ok(exFlag.includes('pg.cleanup();') && exFlag.split('\n').length === 11, 'the compared block holds the 8 operators, the check and pg.cleanup()');
+  const exCall = norm(between(ex, '    // ── end copy', '\n  }\n')).split('\n').filter(l => !l.startsWith('//'));
+  const appCall = norm(between(app, '    // Sprint 1b PR-2: the image flag', '\n  }\n  return { fullText, pages };'));
+  assert.deepEqual(exCall, ['const last = pages[pages.length - 1];', 'if (!last.items.length && await pageHasImage(pdfjs, pg)) last.hasImage = true;']);
+  assert.equal(appCall, exCall.join('\n').replace('await pageHasImage(pdfjs, pg)', 'await _pdfPageHasImage(pg).catch(() => false)'),
+    'the app\'s call = the extractor\'s, with the one declared difference (.catch(() => false))');
   // a new flight / pasted text clears them
   const imp = await imported(fkFixtures()[0]);
   vm.runInContext('resetStateForNewFlight()', imp.app.sandbox);

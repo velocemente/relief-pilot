@@ -22,6 +22,7 @@ const assert = require('node:assert/strict');
 const vm = require('vm');
 const { loadApp } = require('../harness');
 const fk = require('../lib/fk-synth');
+const { fakeOperatorPage, FAKE_OPS } = require('../lib/app-path');   // Sprint 1b PR-2: the image check's calls
 
 // ── Synthetic packages ───────────────────────────────────────────────────────────────────────────────
 // A: TST0001 KAAA–KBBB block 122.5 (fk-synth as is). B: TST0002 KDDD–KEEE block 133.3 with an invented
@@ -97,6 +98,7 @@ function makeIdb(gates) {
 function makePdfjs(gates) {
   return {
     GlobalWorkerOptions: {},
+    OPS: FAKE_OPS,
     getDocument({ data }) {
       const id = pkgOf(data), src = DOCS[id];
       return { promise: gates.wait('doc:' + id).then(() => ({
@@ -104,13 +106,13 @@ function makePdfjs(gates) {
         getPage: async n => {
           gates.wait('page:' + id);
           const pg = src.pages[n - 1];
-          return {
+          return Object.assign({
             getViewport: () => ({ width: pg.width, height: pg.height }),
             getTextContent: async () => {
               if (n === src.pages.length) await gates.wait('text:' + id);
               return { items: pg.items.map(it => ({ str: it.str, transform: [0, 0, 0, 0, it.x, pg.height - it.y], width: it.w, height: it.h, fontName: it.font })) };
             },
-          };
+          }, fakeOperatorPage(pg, n));
         },
       })) };
     },

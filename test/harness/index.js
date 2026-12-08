@@ -41,7 +41,9 @@ const EXPOSED = ['_ofpRulesetParse', '_splitNotams', 'evalNotams', 'xNW_standalo
                  // DEF-024: where a bookmark pill tap scrolls the OFP viewer (the arithmetic only).
                  '_ofpPillScrollTop',
                  // DEF-024 F-1: the render that owns the OFP viewer, and the three places that wipe it.
-                 'loadOFPPanel', 'clearOFPPanel', 'push'];
+                 'loadOFPPanel', 'clearOFPPanel', 'push',
+                 // Sprint 1b PR-2 (TC-188): the FlightKeys bookmark pills, where one lands, and the FlightKeys marker.
+                 '_ofpBookmarkPills', '_ofpPillTargetTop', '_ofpIsFlightKeys'];
 // The NOTAM functions the standalone module (rules/notam-rules) provides. index.html builds the
 // module in (global NotamRules) and binds only evalNotams and _splitNotams as app names; for a
 // name the app does not bind, the harness reads the module's export from the same script.
