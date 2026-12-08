@@ -164,9 +164,11 @@ function _ofpRederive(buf, seq) {
       pdfPages = pages;
       S.rawOFP = fullText;   // the parsers' rawOFP is the text itself (both formats)
       // Sprint 1b PR-2: a FlightKeys package is parsed again for its bookmark pills too, also when the save
-      // predates S.rawIndex; a NavBlue one is not (its pills come from the PDF outline). Nothing saved changes.
+      // predates S.rawIndex (a parse that fails there gives no pills; the rest goes on as before); a NavBlue one
+      // is not (its pills come from the PDF outline). Nothing saved changes.
       let r = null;
-      if (S.rawIndex || _ofpTextIsFlightKeys(fullText)) r = _ofpParse(fullText, pages);
+      if (S.rawIndex) r = _ofpParse(fullText, pages);
+      else if (_ofpTextIsFlightKeys(fullText)) { try { r = _ofpParse(fullText, pages); } catch (e) { r = null; } }
       if (S.rawIndex) {
         _rawViews = r && Array.isArray(r.firRaw) ? _ofpRawViews(r) : { missing: true };
         _ofpTexts = r && Array.isArray(r.firRaw) ? _ofpRemarkTexts(r, _ofpAdvisories(r)) : { missing: true };

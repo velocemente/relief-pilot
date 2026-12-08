@@ -29,6 +29,9 @@
  *   TC-188-016  SYNTHETIC reopen of an old FlightKeys save (no ofpFormat, no rawIndex): no outline pill, then the
  *               generated row after the re-read; ofpFormat still not written
  *   TC-188-017  SYNTHETIC ownership: another flight opened before the re-read or the viewer finishes → no row, no pills
+ *   TC-188-018  SYNTHETIC reopen, NEGATIVE: a save with neither marker (as NavBlue) → the outline row at once, kept after
+ *               the re-read (F-48: cannot see how a FlightKeys save gets there); an old FlightKeys save whose re-parse
+ *               fails → no pills, no row, the screens redrawn as on main
  *   TC-188-020  the 26 through the app path: 184 pills, per pill the close-out §3 page and headingTop (3 decimals);
  *               INTAMS = today's outline INTAMS page (re-derived here); no null heading; NavBlue: none
  *
@@ -428,12 +431,40 @@ test('TC-188-017 SYNTHETIC ownership: another flight opened before the re-read o
   assert.equal(v.row(), null, 'NEGATIVE: the superseded render\'s hook draws no row');
 });
 
+test('TC-188-018 SYNTHETIC reopen, NEGATIVE: neither marker → the outline row at once and after the re-read; a failed re-parse of an old save → no pills, screens redrawn', async () => {
+  const outline = [{ title: 'ROOT', items: [{ title: 'Flight Plan', dest: [{ i: 1 }] }, { title: 'Company Notams', dest: [{ i: 5 }] }] }];
+  const v = await reopen(DOC(), { hold: true, outline, edit: st => { delete st.ofpFormat; delete st.ofpFindings; delete st.rawIndex; } });
+  await flush(4);
+  assert.equal(v.app._ofpIsFlightKeys(), false, 'no marker: taken for NavBlue (as on main)');
+  v.docs[0].gate.resolve(); await flush(30);
+  assert.deepEqual(v.labels(), ['OFP', 'INTAMS'], 'the outline row at once, before the re-read');
+  assert.equal(v.outlineReads(), 1);
+  v.docs[1].gate.resolve(); await flush(30);
+  assert.deepEqual(v.labels(), ['OFP', 'INTAMS'], 'still the outline row after the re-read');
+  assert.equal(v.container.children.filter(c => c.className === 'pb-bookmark-pills').length, 1, 'one row: the generated row is not added');
+  v.tap('INTAMS');
+  assert.equal(v.container.querySelector('[data-page="6"]').getBoundingClientRect().top, BAR, 'outline landing: the page top');
+  // an old FlightKeys save (no ofpFormat, no rawIndex) whose re-parse fails: no pills and no row; the screens are
+  // redrawn after the re-read as on main (which did not parse such a save); nothing falls into the "missing" state
+  const w = await reopen(DOC(), { hold: true, edit: st => { for (const k of ['ofpFormat', 'rawIndex', 'dispatchPrinted', 'dispatchContact', 'raimAttention']) delete st[k]; } });
+  await flush(4);
+  assert.equal(run(w.app, '_ofpTextsFlagged()'), false, '(no flagged text: only the redraw tells the two paths apart)');
+  run(w.app, 'globalThis.__notes = 0; const __rn = renderNote; renderNote = function () { __notes++; return __rn.apply(this, arguments); }; _ofpParse = () => { throw new Error("stand-in: the parse fails"); }');
+  w.docs[0].gate.resolve(); w.docs[1].gate.resolve(); await flush(30);
+  assert.equal(peek(w.app, '_ofpPills'), null, 'no pills');
+  assert.equal(w.row(), null, 'no row');
+  assert.ok(run(w.app, '__notes') >= 1, 'the screens were redrawn after the re-read');
+  assert.ok(run(w.app, 'pdfRawText.length') > 0, 'the text re-read as before');
+  assert.equal(run(w.app, '_rawViews'), null, 'NEGATIVE: not the "stored PDF missing" state');
+});
+
 // ══ TC-188-020 the 26 through the app path ════════════════════════════════════════════════════════
 
 const FIX = findFixtures(process.env.PB_FIXTURES || null);
 const fixtureTest = (name, fn) => test(name, async () => { assert.ok(FIX, 'fixtures not found (set PB_FIXTURES or clone pilotbrief-fixtures beside the repo)'); return fn(); });
 const LBL = Object.fromEntries(Object.entries(require('../rules/data/ofp-flightkeys-v0.3.0-baseline.json').fixtures).map(([id, b]) => [id, b.label]));
-// Close-out §3 (module PR, = the QA review's own measurement): per package, page · headingTop to 3 decimals.
+// Close-out §3 of the module PR (RPT-OFP-S1bPR1Closeout, every column checked against it; = the PR-1 QA review's own
+// measurement): per package, page · headingTop to 3 decimals.
 // NOTAMS / WX: the first airport block's badge; SIGMET: the first FIR name line (F-43); WX Charts: the first run, 0.
 // OFP 2 · .073 and INTAMS · .045 on all 26; NAT .065, TLR .058, Jepp .120, VA .042.
 //          NOTAMS        WX   SIGMET       NAT   WXC   TLR   Jepp  INTAMS
@@ -465,6 +496,14 @@ function expected(lbl) {
   out.push(['INTAMS', cn, 0.045], ['SIGMET', sg[0], sg[1]]);
   return out;
 }
+// Every airport badge on a page (as TC-187-012): a 4-character item beside an "APT" item (same baseline ±2 pt, at most
+// 10 pt to its right), in reading order (left column, then right; top to bottom); its top (y − h) over the page height.
+function badges(pg) {
+  const apt = pg.items.filter(i => i.str.trim() === 'APT');
+  const c = pg.items.filter(i => /^[A-Z0-9]{4}$/.test(i.str.trim()) && apt.some(a => Math.abs(a.y - i.y) <= 2 && i.x - a.x >= 0 && i.x - a.x <= 10));
+  const col = i => (i.x < pg.width / 2 ? 0 : 1);
+  return c.sort((p, q) => col(p) - col(q) || p.y - q.y).map(i => ({ col: 'LR'[col(i)], top: (i.y - i.h) / pg.height }));
+}
 // Today's INTAMS pill (src/state.html _bmMap, the NavBlue path, unchanged): re-derived from the PDF outline here.
 async function intamsPage(pdfjs, file) {
   const pdf = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(file)), useSystemFonts: false, disableFontFace: true, verbosity: 0 }).promise;
@@ -483,8 +522,8 @@ fixtureTest('TC-188-020 the 26 through the app path: 184 pills = close-out §3 (
   const man = readManifest(FIX);
   const fk = man.fixtures.filter(f => f.format === 'flightkeys').sort((a, b) => LBL[a.id].localeCompare(LBL[b.id]));
   assert.equal(fk.length, 26);
-  const count = {}, nulls = [];
-  let last = null;
+  const count = {}, nulls = [], cols = { L: 0, R: 0 };
+  let last = null, second = 0;
   for (const fx of fk) {
     const lbl = LBL[fx.id];
     const r = await importFixture(fx, FIX);
@@ -493,12 +532,22 @@ fixtureTest('TC-188-020 the 26 through the app path: 184 pills = close-out §3 (
     assert.deepEqual(pills.map(p => [p.label, p.pageNum, p.headingTop === null ? null : Math.round(p.headingTop * 1000) / 1000]), expected(lbl), `${lbl}: the pills, in order`);
     for (const p of pills) { count[p.label] = (count[p.label] || 0) + 1; if (p.headingTop === null) nulls.push(`${lbl}:${p.label}`); }
     assert.equal(r.app._ofpIsFlightKeys(), true);
+    // NOTAMS and WX: the first airport block's badge, never the second (computed here from the items)
+    const items = JSON.parse(fs.readFileSync(path.join(FIX, fx.files.items), 'utf8'));
+    for (const l of ['NOTAMS', 'WX']) {
+      const p = pills.find(x => x.label === l), bs = badges(items.pages[p.pageNum - 1]);
+      assert.equal(p.headingTop, bs[0].top, `${lbl}: ${l} = the first badge's top, exactly`);
+      if (bs.length > 1) { second++; assert.notEqual(p.headingTop, bs[1].top, `${lbl}: ${l} not the second badge`); }
+      if (l === 'NOTAMS') cols[bs[0].col]++;
+    }
     const today = await intamsPage(pdfjs, path.join(FIX, fx.files.pdf));
     assert.equal(pills.find(p => p.label === 'INTAMS').pageNum, today, `${lbl}: INTAMS = today's outline INTAMS page`);
   }
   assert.deepEqual(count, { OFP: 26, NOTAMS: 26, WX: 26, NAT: 5, 'WX Charts': 23, TLR: 23, VA: 1, Jepp: 2, INTAMS: 26, SIGMET: 26 });
   assert.equal(Object.values(count).reduce((a, b) => a + b, 0), 184);
   assert.deepEqual(nulls, [], 'no null heading on the 26');
+  assert.deepEqual(cols, { L: 11, R: 15 }, 'the NOTAMS badge in the left column on 11, the right on 15');
+  assert.ok(second > 0, 'pages with a second airport block exist (the negative is exercised)');
   // NEGATIVE: NavBlue / eOFP imports build no pills and are not taken for FlightKeys, also right after a FlightKeys
   // import in the same session (the new flight drops the last one's pills)
   for (const fx of man.fixtures.filter(f => f.format !== 'flightkeys').slice(0, 3)) {
