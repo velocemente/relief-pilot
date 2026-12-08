@@ -797,8 +797,8 @@ test('TC-177-041 labels are 1.11.0-hf1 (release); no rule module or module text 
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'rules', 'manifest.json'), 'utf8'));
   // Step 5f: the declared *-next keys (not built in, D90) are not this PR's modules
   assert.deepEqual(Object.fromEntries(Object.entries(man).filter(([k]) => !NOT_BUILT_IN.includes(k)).map(([k, v]) => [k, v.version])),
-    { 'notam-rules': '1.14.0', 'ofp-navblue': '2.0.1', 'aircraft-profile': '1.0.0', 'icao-fpl': '1.0.0', 'ofp-flightkeys': '1.1.1', 'nat-rules': '1.2.0', 'advisory-rules': '1.0.0' });
-  // DEF-013 integration: the module PR bytes (#81), moved unchanged
-  assert.equal(man['ofp-flightkeys'].sha256, 'dbe3ee963ed003fd462ea1cdaabcb8188ca98adfd4229c3f7ebb28dd05e1415c');
+    { 'notam-rules': '1.14.0', 'ofp-navblue': '2.0.1', 'aircraft-profile': '1.0.0', 'icao-fpl': '1.0.0', 'ofp-flightkeys': '1.2.0', 'nat-rules': '1.2.0', 'advisory-rules': '1.0.0' });
+  // DEF-013 integration: the module PR bytes (#81), moved unchanged; Sprint 1b PR-2: the module PR bytes (#91), moved unchanged
+  assert.equal(man['ofp-flightkeys'].sha256, 'a15332969581ceefebef34eccf65fe8b8c08a86a23780cd9488f4628b1e40feb');
   assert.equal(man['advisory-rules'].sha256, '8373fb54866a19fbedd7f0547d237046987146e24f9e821cb03863a7f523ebff');
 });
