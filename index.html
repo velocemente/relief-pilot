@@ -8317,6 +8317,22 @@ dz.addEventListener('drop', async e => {
   }, false);
 })();
 
+// Sprint 1b PR-2 (contract 2.6, E-12 condition 1): the pdf.js 3.11.174 operators that paint an image (an image
+// XObject, an inline image or an image mask), and the check that a page holds one. The same code as
+// pageHasImage() in tools/extract/extract.js (TC-174-013 compares the two). Called only for pages with no
+// positioned text items; the page's resources are released after.
+const _PDF_IMAGE_OPS = [
+  'paintImageXObject', 'paintImageXObjectRepeat', 'paintInlineImageXObject', 'paintInlineImageXObjectGroup',
+  'paintImageMaskXObject', 'paintImageMaskXObjectGroup', 'paintImageMaskXObjectRepeat', 'paintSolidColorImageMask',
+];
+async function _pdfPageHasImage(pg) {
+  const ops = new Set(_PDF_IMAGE_OPS.map(k => pdfjsLib.OPS[k]));
+  const ol = await pg.getOperatorList();
+  const hit = ol.fnArray.some(f => ops.has(f));
+  pg.cleanup();
+  return hit;
+}
+
 // The text lines and the positioned items of every page of a pdf.js document (processPDF();
 // step 5e-2 display PR 2: also the stored PDF of a saved flight, O-107 / O-118). The loop is the
 // one tools/extract/extract.js copies.
@@ -8391,6 +8407,10 @@ async function _pdfReadText(pdf) {
         font: it.fontName,
       })),
     });
+    // Sprint 1b PR-2: the image flag, text-free pages only (the FlightKeys parser's SigWx chart pages). A check
+    // that fails leaves that page without the flag; it never fails the import or the re-read.
+    const last = pages[pages.length - 1];
+    if (!last.items.length && await _pdfPageHasImage(pg).catch(() => false)) last.hasImage = true;
   }
   return { fullText, pages };
 }

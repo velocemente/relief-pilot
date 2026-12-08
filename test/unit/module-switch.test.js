@@ -29,7 +29,10 @@
  *   TC-174-012  router: FlightKeys → OfpFlightKeys.parseFlightKeys({ text, pages }, options) once; NavBlue →
  *               the NavBlue call unchanged; the parser's output is the same with NOTAM v1.13.0 and v1.14.0
  *   TC-174-013  positions kept: processPDF keeps the positioned items per page = the extractor's items/;
- *               the tools/extract copy matches the app's code
+ *               the tools/extract copy matches the app's code. Sprint 1b PR-2 (E-12 condition 1): the image flag
+ *               too — a live FlightKeys package with charts (L02: 8 flagged pages) and the eOFP package (9
+ *               text-free vector pages, no flag) equal items/ flag included; the operator list is read for the
+ *               text-free pages only; the app's flag code = the extractor's (names aside), one declared difference
  *   TC-174-014  options passed: icaoFpl, aircraftProfile, notamRules (O-18), parseNatTrack — the app's own
  *   TC-174-015  pasted FlightKeys text (O-80): read from the text only, its WARN on the findings list
  *   TC-174-020  O-68 GATE end to end: a synthetic FlightKeys package through processPDF (fake pdf.js) →
@@ -401,22 +404,49 @@ fixtureTest('TC-174-012 router: FlightKeys → parseFlightKeys({ text, pages }, 
   }
 });
 
-fixtureTest('TC-174-013 positions kept: processPDF keeps the positioned items per page (= items/); tools/extract copy matches', async () => {
-  for (const fx of [fkFixtures()[0], nbFixtures()[0]]) {
+fixtureTest('TC-174-013 positions kept: processPDF keeps the positioned items per page (= items/, the image flag included); tools/extract copy matches', async () => {
+  // Sprint 1b PR-2 (E-12 condition 1): T1 (no text-free page), L02 (a live package with charts: 8 text-free image
+  // pages, flagged) and the eOFP package (9 text-free vector pages, no flag) — the flag itself is compared.
+  const l02 = fkFixtures().find(f => labels().get(f.id) === 'L02');
+  const flagged = { [fkFixtures()[0].id]: 0, [l02.id]: 8, [nbFixtures()[0].id]: 0 };
+  for (const fx of [fkFixtures()[0], l02, nbFixtures()[0]]) {
     const imp = await imported(fx);
     const pages = JSON.parse(JSON.stringify(peek(imp.app, 'pdfPages')));
-    assert.deepEqual(pages, readItems(fx).pages, `${fx.id}: pdfPages = the extractor's items, page for page`);
+    const want = readItems(fx).pages;
+    assert.deepEqual(pages, want, `${fx.id}: pdfPages = the extractor's items, page for page`);
+    assert.equal(pages.filter(p => p.hasImage === true).length, flagged[fx.id], `${fx.id}: flagged pages`);
+    assert.ok(pages.every(p => !('hasImage' in p) || (p.hasImage === true && p.items.length === 0)), `${fx.id}: the flag only as true, only on a text-free page`);
+    // the operator list is read for the text-free pages only, once each, and each such page is released after
+    const textFree = want.filter(p => !p.items.length).map(p => p.n);
+    assert.deepEqual(imp.pdfjs.calls.operatorList, textFree, `${fx.id}: operator list read for the text-free pages only`);
+    assert.deepEqual(imp.pdfjs.calls.cleanup, textFree, `${fx.id}: pg.cleanup() after each read`);
   }
+  assert.equal(readItems(nbFixtures()[0]).pages.filter(p => !p.items.length).length, 9, 'the eOFP package: 9 text-free pages');
   // the text and the items are built by the same code in the app and in the extractor (the copy)
   const norm = s => s.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//')).join('\n');
   const app = fs.readFileSync(path.join(ROOT, 'src', 'pdf.html'), 'utf8');
   // Step 5e-2 display PR 2: the loop is _pdfReadText() (processPDF() and the stored PDF of a saved flight).
-  const appLoop = app.slice(app.indexOf('const YTOL = 2;'), app.indexOf('  }\n  return { fullText, pages };'));
+  const appLoop = app.slice(app.indexOf('const YTOL = 2;'), app.indexOf('    // Sprint 1b PR-2: the image flag'));
   assert.ok(app.includes('const { fullText, pages } = await _pdfReadText(pdf);'), 'processPDF reads the PDF with _pdfReadText');
   const ex = fs.readFileSync(path.join(ROOT, 'tools', 'extract', 'extract.js'), 'utf8');
   const exLoop = ex.slice(ex.indexOf('const YTOL = 2;'), ex.indexOf('    // ── end copy'));
   assert.ok(appLoop.includes('pages.push({') && appLoop.includes('font: it.fontName'));
   assert.equal(norm(exLoop), norm(appLoop), 'the extractor copy = processPDF (text lines and positioned items)');
+  // Sprint 1b PR-2: the image flag — the operator list, the check and the call are the extractor's code. Names
+  // aside (the app's globals carry the _pdf prefix; the extractor passes pdfjs, the app reads pdfjsLib), the one
+  // declared difference: the app's call swallows a failed check (no flag on that page, never a failed import).
+  const between = (src, from, to) => { const i = src.indexOf(from), k = src.indexOf(to, i); assert.ok(i >= 0 && k > i, from); return src.slice(i, k); };
+  const exFlag = norm(between(ex, 'const IMAGE_OPS = [', 'async function loadPdfjs()'));
+  const appFlag = norm(between(app, 'const _PDF_IMAGE_OPS = [', '// The text lines and the positioned items'))
+    .replace(/_PDF_IMAGE_OPS/g, 'IMAGE_OPS').replace('async function _pdfPageHasImage(pg) {', 'async function pageHasImage(pdfjs, pg) {')
+    .replace('pdfjsLib.OPS[k]', 'pdfjs.OPS[k]');
+  assert.equal(appFlag, exFlag, 'the image operators and the check = the extractor\'s (IMAGE_OPS, pageHasImage)');
+  assert.ok(exFlag.includes('pg.cleanup();') && exFlag.split('\n').length === 11, 'the compared block holds the 8 operators, the check and pg.cleanup()');
+  const exCall = norm(between(ex, '    // ── end copy', '\n  }\n')).split('\n').filter(l => !l.startsWith('//'));
+  const appCall = norm(between(app, '    // Sprint 1b PR-2: the image flag', '\n  }\n  return { fullText, pages };'));
+  assert.deepEqual(exCall, ['const last = pages[pages.length - 1];', 'if (!last.items.length && await pageHasImage(pdfjs, pg)) last.hasImage = true;']);
+  assert.equal(appCall, exCall.join('\n').replace('await pageHasImage(pdfjs, pg)', 'await _pdfPageHasImage(pg).catch(() => false)'),
+    'the app\'s call = the extractor\'s, with the one declared difference (.catch(() => false))');
   // a new flight / pasted text clears them
   const imp = await imported(fkFixtures()[0]);
   vm.runInContext('resetStateForNewFlight()', imp.app.sandbox);
