@@ -7265,15 +7265,13 @@ function _ofpPillScrollTop(scrollTop, containerTop, targetTop, barH, maxScroll, 
   return top;
 }
 
-// Sprint 1b PR-2 (25 Nov / Q17): where a FlightKeys pill lands. The top edge on screen that _ofpPillScrollTop()
-// puts just below the pill row: the heading line (headingTop: a fraction of the page height from the page top)
-// less a fixed 16 CSS px, so the heading sits 16 px below the row. No heading (null: a chart page, a heading
-// not found) → the page top, with the same 16 px. pageTop and pageHeight: the page's place and height as drawn.
-function _ofpPillTargetTop(pageTop, pageHeight, headingTop) {
+// Sprint 1b PR-3 (Q24 = C, D-TBD-1b-3; pad Q17): where a FlightKeys pill lands. The top edge on screen that
+// _ofpPillScrollTop() puts just below the pill row: the top of the pill's page less a fixed 16 CSS px, so the page
+// top sits 16 px below the row, whatever the section's headingTop (no longer used for the landing). pageTop: the
+// page's place as drawn.
+function _ofpPillTargetTop(pageTop) {
   if (typeof pageTop !== 'number' || !isFinite(pageTop)) return null;
-  const f = typeof headingTop === 'number' && isFinite(headingTop) ? headingTop : 0;
-  const h = typeof pageHeight === 'number' && isFinite(pageHeight) ? pageHeight : 0;
-  return pageTop + f * h - 16;
+  return pageTop - 16;
 }
 
 // Sprint 1b PR-2 (D-TBD-1b-1, E-11 = A): the FlightKeys bookmark pills, in this fixed order whatever the page order,
@@ -7284,7 +7282,8 @@ const _OFP_BOOKMARKS = [
   ['TLR', 'tlr'], ['VA', 'va'], ['Jepp', 'charts'], ['INTAMS', 'companyNotams'], ['SIGMET', 'hazardBriefing'],
 ];
 // sections[] and volcanicAsh of the parse result → [{ label, pageNum, headingTop }]. Of two sections with one id
-// (the WX Charts runs) the first in page order. headingTop: the section's, or null.
+// (the WX Charts runs) the first in page order. headingTop: the section's, or null; never undefined, so it marks a
+// generated pill (the 16 px pad) for scrollToPage. Its value is not used for the landing (PR-3, Q24 = C).
 function _ofpBookmarkPills(sections, volcanicAsh) {
   const list = Array.isArray(sections) ? sections : [];
   const pills = [];
@@ -7358,15 +7357,16 @@ function loadOFPPanel() {
         const dpr = window.devicePixelRatio || 1;
 
         // Bookmark pill taps: the page the crew asked for, kept until it can be shown from its top.
-        // Sprint 1b PR-2: a FlightKeys pill (headingTop a number or null) lands on its heading, 16 px below the
-        // row (_ofpPillTargetTop); an outline pill (headingTop undefined) on its page top, as before.
+        // Sprint 1b PR-3 (Q24 = C): a FlightKeys pill (headingTop a number or null; its value is not used) lands
+        // on its page top, 16 px below the row (_ofpPillTargetTop); an outline pill (headingTop undefined) on its
+        // page top, flush with the row, as before.
         let pendingPage = null, pagesAdded = 0;
         const scrollToPage = (n, headingTop) => {
           const target = container.querySelector('[data-page="' + n + '"]');
           const bar    = container.querySelector('.pb-bookmark-pills');
           const box    = target ? target.getBoundingClientRect() : null;
           const top = _ofpPillScrollTop(container.scrollTop, container.getBoundingClientRect().top,
-            !box ? null : headingTop === undefined ? box.top : _ofpPillTargetTop(box.top, box.height, headingTop),
+            !box ? null : headingTop === undefined ? box.top : _ofpPillTargetTop(box.top),
             bar ? bar.offsetHeight : 0,
             container.scrollHeight - container.clientHeight, pagesAdded >= total);
           if (top === null) return false;
