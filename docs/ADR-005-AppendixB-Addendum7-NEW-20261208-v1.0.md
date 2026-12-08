@@ -35,4 +35,4 @@ Without the flag no page is a chart page: the sections are contract 2.5's plus `
 
 ## NavBlue (D47)
 
-The locked NavBlue parser (contract 2.0) returns `sections[]` without `headingTop` and no `wxCharts`. The app treats a missing `headingTop` as `null`. The NavBlue eOFP's text-free pages draw no image and get no flag.
+The locked NavBlue parser (contract 2.0) returns `sections[]` without `headingTop` and no `wxCharts`. The app does not read `sections[]` today; the integration PR (Sprint 1b PR-2) must treat a missing `headingTop` as `null` (land at the page top, E-12 condition 2). The NavBlue eOFP's 9 text-free pages draw no image and get no flag.
