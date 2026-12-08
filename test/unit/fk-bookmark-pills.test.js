@@ -16,16 +16,15 @@
  * Pills (D-TBD-1b-1, E-11 = A, Q15 – Q20):
  *   TC-188-010  the pill list: fixed order whatever the page order; VA only on ADVISORY; no hscn / pacots pill; the first
  *               WX Charts run; a null or missing heading → null; nothing usable → no pill
- *   TC-188-011  the landing: page top + headingTop × page height − 16 px; null → page top − 16 px; bad input → null
+ *   TC-188-011  the landing (Sprint 1b PR-3, Q24 = C): page top − 16 px, whatever headingTop; bad input → null
  *   TC-188-012  SYNTHETIC viewer: a FlightKeys flight draws the generated row and never reads the outline; a tap lands
- *               the heading 16 px below the row; a null heading lands the page top 16 px below it; the row markup is
- *               the outline row's
+ *               the page top 16 px below the row (also with a null heading); the row markup is the outline row's
  *   TC-188-013  SYNTHETIC viewer, NEGATIVE: no sections (none, empty list) → no row; an old FlightKeys save (findings
  *               only) → no outline read; a NavBlue flight → the outline pills exactly as before (labels, page top)
  *   TC-188-014  SYNTHETIC import: pills from the PDF just read; pasted text → none; the saved flight has no pills or
  *               sections (its keys are the keys it had before)
- *   TC-188-015  SYNTHETIC reopen: the re-read after the viewer's document → the row appears then; before it → the row
- *               at once; stored PDF missing → no row
+ *   TC-188-015  SYNTHETIC reopen: the re-read after the viewer's document → the row appears then (a tap: the page top
+ *               16 px below the row); before it → the row at once; stored PDF missing → no row
  *   TC-188-016  SYNTHETIC reopen of an old FlightKeys save (no ofpFormat, no rawIndex): no outline pill, then the
  *               generated row after the re-read; ofpFormat still not written
  *   TC-188-017  SYNTHETIC ownership: another flight opened before the re-read or the viewer finishes → no row, no pills
@@ -33,9 +32,21 @@
  *               the re-read (F-48: cannot see how a FlightKeys save gets there); an old FlightKeys save whose re-parse
  *               fails → no pills, no row, the screens redrawn as on main
  *   TC-188-019  SYNTHETIC viewer: a tap before its page is drawn waits (no scroll), then scrolls once when the page is
- *               added, the heading 16 px below the row; pasted text → no PDF opened, no row
+ *               added, the page top 16 px below the row; pasted text → no PDF opened, no row
  *   TC-188-020  the 26 through the app path: 184 pills, per pill the close-out §3 page and headingTop (3 decimals);
- *               INTAMS = today's outline INTAMS page (re-derived here); no null heading; NavBlue: none
+ *               INTAMS = today's outline INTAMS page (re-derived here); no null heading; NOTAMS / WX / SIGMET on the
+ *               page of the first airport block / the Weather Briefing's FIR block (positive and negative, PR-3);
+ *               NavBlue: none
+ *
+ * Landing on the page top (Sprint 1b PR-3, Q24 = C, D-TBD-1b-3; the pad Q17: 16 CSS px):
+ *   TC-189-001  SYNTHETIC viewer: pills on one page with any headingTop (0.01 … 0.99, null) land alike, the page top
+ *               16 px below the row, on a portrait and a landscape page; a NavBlue outline pill on the same page lands
+ *               flush with the row
+ *   TC-189-002  SYNTHETIC import: a NOTAM Briefing that starts low on the Company NOTAMs' page, its second airport on
+ *               the next page; a Weather Briefing whose second airport and FIR block are on its second page → NOTAMS,
+ *               WX, SIGMET pills on their own start pages; a tap lands that page's top, never the next page's
+ *   TC-189-003  SYNTHETIC import, NEGATIVE: the first airport block on the page after the Company NOTAMs' → NOTAMS is
+ *               that page, not the Company NOTAMs' page
  *
  * Synthetic packages are labelled SYNTHETIC (test/lib/fk-synth.js, invented identifiers). Fixture tests assert labels,
  * page numbers and fractions only; no crew name, employee number or fixture text is printed or asserted.
@@ -151,18 +162,16 @@ test('TC-188-010 the pill list: the fixed order, VA only on ADVISORY, no hscn / 
   for (const none of [undefined, null, 'x', {}]) assert.deepEqual(plain(pure._ofpBookmarkPills(none, ADV)), [], 'no sections → no pill');
 });
 
-test('TC-188-011 the landing: page top + headingTop × height − 16; null → page top − 16; no page top → null', () => {
-  assert.equal(pure._ofpPillTargetTop(1000, 600, 0.5), 1000 + 300 - 16);
-  assert.equal(pure._ofpPillTargetTop(1000, 600, 0), 984, 'WX Charts: the page top, with the pad');
-  assert.equal(pure._ofpPillTargetTop(1000, 600, null), 984, 'null heading: the page top, with the pad');
-  assert.equal(pure._ofpPillTargetTop(1000, 600, undefined), 984);
-  assert.equal(pure._ofpPillTargetTop(1000, 600, NaN), 984);
-  assert.equal(pure._ofpPillTargetTop(-200, 600, 0.25), -200 + 150 - 16, 'a page above the viewer top');
-  assert.equal(pure._ofpPillTargetTop(1000, undefined, 0.5), 984, 'no height: the page top');
-  for (const t of [null, undefined, NaN, Infinity]) assert.equal(pure._ofpPillTargetTop(t, 600, 0.5), null, String(t));
-  // with _ofpPillScrollTop (the bar 47 px, viewer at 111): the heading ends 16 px below the bar
-  const top = pure._ofpPillScrollTop(0, 111, pure._ofpPillTargetTop(111 + 2079, 1000, 0.25), 47, 100000, true);
-  assert.equal(111 + 2079 + 250 - top - (111 + 47), 16);
+test('TC-188-011 the landing (PR-3, Q24 = C): page top − 16, whatever headingTop; no page top → null', () => {
+  assert.equal(pure._ofpPillTargetTop(1000), 984, 'the page top, with the 16 px pad');
+  // PR-3: the heading position no longer moves the landing (called as PR-2 called it: page top, height, headingTop)
+  for (const f of [0.5, 0.01, 0.045, 0.99, 0, null, undefined, NaN]) assert.equal(pure._ofpPillTargetTop(1000, 600, f), 984, `headingTop ${f}`);
+  assert.equal(pure._ofpPillTargetTop(1000, 1200, 0.5), 984, 'nor the page height');
+  assert.equal(pure._ofpPillTargetTop(-200), -216, 'a page above the viewer top');
+  for (const t of [null, undefined, NaN, Infinity, '1000']) assert.equal(pure._ofpPillTargetTop(t), null, String(t));
+  // with _ofpPillScrollTop (the bar 47 px, viewer at 111): the page top ends 16 px below the bar
+  const top = pure._ofpPillScrollTop(0, 111, pure._ofpPillTargetTop(111 + 2079), 47, 100000, true);
+  assert.equal(111 + 2079 - top - (111 + 47), 16);
 });
 
 // ══ the OFP viewer (no browser: the app's own loadOFPPanel against a small fake DOM, as TC DEF-024) ══════════
@@ -212,10 +221,9 @@ function makeContainer() {
   c.scrollTo = function (o) { this.scrolls.push(o.top); this.scrollTop = o.top; };
   return c;
 }
-// Where a page's heading line (fraction f of the page height) is on screen, below the bottom of the pill row.
-function headingBelowRow(container, n, f) {
-  const box = container.querySelector(`[data-page="${n}"]`).getBoundingClientRect();
-  return box.top + f * box.height - BAR;
+// Where a page's top edge is on screen, below the bottom of the pill row (PR-3: where every FlightKeys pill lands).
+function pageTopBelowRow(container, n) {
+  return container.querySelector(`[data-page="${n}"]`).getBoundingClientRect().top - BAR;
 }
 
 // The app's document is swapped for the fake viewer; pdfjsLib is a stand-in built from an items document (the
@@ -277,7 +285,7 @@ const DOC = () => synthDoc(['vec', 'vec', 'vec']);   // the synthetic package: O
 
 // ══ TC-188-012 … 013 the viewer ══════════════════════════════════════════════════════════════════
 
-test('TC-188-012 SYNTHETIC viewer: a FlightKeys flight draws the generated row, never reads the outline; a tap lands the heading 16 px below the row', async () => {
+test('TC-188-012 SYNTHETIC viewer: a FlightKeys flight draws the generated row, never reads the outline; a tap lands the page top 16 px below the row', async () => {
   const a = await imp(DOC());
   const pills = plain(peek(a.app, '_ofpPills'));
   assert.deepEqual(labelsOf(pills), ['OFP', 'INTAMS']);
@@ -291,16 +299,17 @@ test('TC-188-012 SYNTHETIC viewer: a FlightKeys flight draws the generated row, 
   assert.equal(row.style.cssText, 'display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:8px 4px 12px;position:sticky;top:0;z-index:2;background:var(--sys-bg)');
   for (const btn of row.children) assert.equal(btn.style.cssText, 'flex-shrink:0;padding:5px 12px;border-radius:14px;border:1.5px solid var(--tint);background:transparent;color:var(--tint);font-size:12px;font-weight:600;letter-spacing:0.03em;cursor:pointer;white-space:nowrap;font-family:inherit');
   for (const p of pills) {
+    assert.equal(typeof p.headingTop, 'number', `${p.label}: a heading position the landing must ignore`);
     v.tap(p.label);
-    const d = headingBelowRow(v.container, p.pageNum, p.headingTop);
-    assert.ok(d >= 16 && d < 17, `${p.label}: the heading ${d} px below the row (16 px, rounded down)`);
+    const d = pageTopBelowRow(v.container, p.pageNum);
+    assert.ok(d >= 16 && d < 17, `${p.label}: the page top ${d} px below the row (16 px, rounded down)`);
     assert.equal(row.children.find(b => b.textContent === p.label).style.background, 'var(--tint)', `${p.label}: highlighted`);
   }
   // a null heading lands the page top 16 px below the row (a synthetic pill on page 7)
   run(a.app, '_ofpPills = [{ label: "TLR", pageNum: 7, headingTop: null }]; clearOFPPanel(); loadOFPPanel()');
   await flush(20);
   v.tap('TLR');
-  const d = headingBelowRow(v.container, 7, 0);
+  const d = pageTopBelowRow(v.container, 7);
   assert.ok(d >= 16 && d < 17, `null heading: the page top ${d} px below the row`);
 });
 
@@ -370,9 +379,8 @@ test('TC-188-015 SYNTHETIC reopen: re-read after the viewer\'s document → the 
   assert.deepEqual(v.labels(), ['OFP', 'INTAMS'], 'the row once the re-read has the sections');
   assert.equal(v.container.children[0], v.row(), 'at the top');
   v.tap('INTAMS');
-  const p = plain(peek(v.app, '_ofpPills')).find(x => x.label === 'INTAMS');
-  const d = headingBelowRow(v.container, 6, p.headingTop);
-  assert.ok(d >= 16 && d < 17, `the heading ${d} px below the row`);
+  const d = pageTopBelowRow(v.container, 6);
+  assert.ok(d >= 16 && d < 17, `the page top ${d} px below the row`);
   run(v.app, '_ofpViewBar()'); await flush();
   assert.equal(v.container.children.filter(c => c.className === 'pb-bookmark-pills').length, 1, 'never a second row');
   assert.equal(v.outlineReads(), 0);
@@ -462,7 +470,7 @@ test('TC-188-018 SYNTHETIC reopen, NEGATIVE: neither marker → the outline row 
   assert.equal(run(w.app, '_rawViews'), null, 'NEGATIVE: not the "stored PDF missing" state');
 });
 
-test('TC-188-019 SYNTHETIC viewer: a tap before its page is drawn waits, then lands the heading 16 px below the row; pasted text → no row', async () => {
+test('TC-188-019 SYNTHETIC viewer: a tap before its page is drawn waits, then lands the page top 16 px below the row; pasted text → no row', async () => {
   const a = await imp(DOC());
   const v = rig(a.app, DOC(), { holdPages: true });
   a.app.loadOFPPanel(); await flush(20);
@@ -474,9 +482,8 @@ test('TC-188-019 SYNTHETIC viewer: a tap before its page is drawn waits, then la
   assert.deepEqual(v.container.scrolls, [], 'NEGATIVE: no scroll while the page is not drawn');
   for (let n = 2; n <= DOC().pages.length; n++) { pages.pageGates[n].resolve(); await flush(10); }
   assert.equal(v.container.scrolls.length, 1, 'one scroll, when the page could be reached');
-  const p = plain(peek(a.app, '_ofpPills')).find(x => x.label === 'INTAMS');
-  const d = headingBelowRow(v.container, 6, p.headingTop);
-  assert.ok(d >= 16 && d < 17, `the waiting tap kept the heading: ${d} px below the row`);
+  const d = pageTopBelowRow(v.container, 6);
+  assert.ok(d >= 16 && d < 17, `the waiting tap kept its page: the page top ${d} px below the row`);
   // pasted text: no stored PDF, so the viewer opens no document and draws no row
   const p2 = loadApp(), doc2 = p2.sandbox.document;
   p2.sandbox.document = new Proxy(doc2, { get: (t, k) => (k === 'getElementById' ? (id => (id === 'manualText' ? { value: a.rawText } : t.getElementById(id))) : t[k]) });
@@ -527,8 +534,9 @@ function expected(lbl) {
 }
 // Every airport badge on a page (as TC-187-012): a 4-character item beside an "APT" item (same baseline ±2 pt, at most
 // 10 pt to its right), in reading order (left column, then right; top to bottom); its top (y − h) over the page height.
-function badges(pg) {
-  const apt = pg.items.filter(i => i.str.trim() === 'APT');
+// label 'FIR': the FIR blocks' badges the same way.
+function badges(pg, label = 'APT') {
+  const apt = pg.items.filter(i => i.str.trim() === label);
   const c = pg.items.filter(i => /^[A-Z0-9]{4}$/.test(i.str.trim()) && apt.some(a => Math.abs(a.y - i.y) <= 2 && i.x - a.x >= 0 && i.x - a.x <= 10));
   const col = i => (i.x < pg.width / 2 ? 0 : 1);
   return c.sort((p, q) => col(p) - col(q) || p.y - q.y).map(i => ({ col: 'LR'[col(i)], top: (i.y - i.h) / pg.height }));
@@ -546,13 +554,13 @@ async function intamsPage(pdfjs, file) {
   } finally { await pdf.destroy(); }
 }
 
-fixtureTest('TC-188-020 the 26 through the app path: 184 pills = close-out §3 (page, headingTop to 3 decimals); INTAMS = today\'s outline page; no null heading; NavBlue none', async () => {
+fixtureTest('TC-188-020 the 26 through the app path: 184 pills = close-out §3 (page, headingTop to 3 decimals); INTAMS = today\'s outline page; no null heading; NOTAMS / WX / SIGMET page identity; NavBlue none', async () => {
   const pdfjs = require('pdfjs-dist/legacy/build/pdf.js');
   const man = readManifest(FIX);
   const fk = man.fixtures.filter(f => f.format === 'flightkeys').sort((a, b) => LBL[a.id].localeCompare(LBL[b.id]));
   assert.equal(fk.length, 26);
-  const count = {}, nulls = [], cols = { L: 0, R: 0 };
-  let last = null, second = 0;
+  const count = {}, nulls = [], cols = { L: 0, R: 0 }, lower = { NOTAMS: [], WX: [], SIGMET: [] };
+  let last = null, laterPage = { NOTAMS: 0, WX: 0 }, cnLast = 0, wxLast = 0;
   for (const fx of fk) {
     const lbl = LBL[fx.id];
     const r = await importFixture(fx, FIX);
@@ -561,14 +569,41 @@ fixtureTest('TC-188-020 the 26 through the app path: 184 pills = close-out §3 (
     assert.deepEqual(pills.map(p => [p.label, p.pageNum, p.headingTop === null ? null : Math.round(p.headingTop * 1000) / 1000]), expected(lbl), `${lbl}: the pills, in order`);
     for (const p of pills) { count[p.label] = (count[p.label] || 0) + 1; if (p.headingTop === null) nulls.push(`${lbl}:${p.label}`); }
     assert.equal(r.app._ofpIsFlightKeys(), true);
-    // NOTAMS and WX: the first airport block's badge, never the second (computed here from the items)
+    // Page identity (rule 6; PR-3: the pill lands on the top of this page, so the page is what matters).
+    // Positive: the module's own section start page (through the app's parse of the same import); independently, the
+    // page of the first airport block, computed here from the items: NOTAMS = the first page of the package with an
+    // airport badge, WX = the first after the NOTAM Briefing, SIGMET = the first FIR badge from the Weather Briefing on.
     const items = JSON.parse(fs.readFileSync(path.join(FIX, fx.files.items), 'utf8'));
-    for (const l of ['NOTAMS', 'WX']) {
-      const p = pills.find(x => x.label === l), bs = badges(items.pages[p.pageNum - 1]);
-      assert.equal(p.headingTop, bs[0].top, `${lbl}: ${l} = the first badge's top, exactly`);
-      if (bs.length > 1) { second++; assert.notEqual(p.headingTop, bs[1].top, `${lbl}: ${l} not the second badge`); }
-      if (l === 'NOTAMS') cols[bs[0].col]++;
+    const secs = plain(run(r.app, '_ofpParse(pdfRawText, pdfPages).sections'));
+    const sec = id => secs.filter(x => x.id === id);
+    const [nb, wb, hz, cn] = ['notamBriefing', 'weatherBriefing', 'hazardBriefing', 'companyNotams'].map(id => { assert.equal(sec(id).length, 1, `${lbl}: one ${id}`); return sec(id)[0]; });
+    const pill = l => pills.find(x => x.label === l).pageNum;
+    const marks = label => [].concat(...items.pages.map((pg, i) => badges(pg, label).map(() => i + 1)));   // a page per badge, in order
+    const apt = marks('APT'), firs = marks('FIR');
+    const inSec = (pages, s) => pages.filter(n => n >= s.startPage && n <= s.endPage);
+    assert.equal(pill('NOTAMS'), nb.startPage, `${lbl}: NOTAMS = the NOTAM Briefing's start page`);
+    assert.equal(pill('NOTAMS'), apt[0], `${lbl}: NOTAMS = the page of the first airport block`);
+    assert.equal(pill('WX'), wb.startPage, `${lbl}: WX = the Weather Briefing's start page`);
+    assert.equal(pill('WX'), apt.find(n => n > nb.endPage), `${lbl}: WX = the page of its first airport block`);
+    assert.equal(pill('SIGMET'), hz.startPage, `${lbl}: SIGMET = the Hazard Briefing's start page`);
+    assert.equal(pill('SIGMET'), firs.find(n => n >= wb.startPage), `${lbl}: SIGMET = the page of the Weather Briefing's first FIR block`);
+    // Negative: never the second airport's page (where that is a later page), never HSCN / PACOTS, never the Company
+    // NOTAMs' start page; SIGMET never the Weather Briefing's start page.
+    for (const [l, s] of [['NOTAMS', nb], ['WX', wb]]) {
+      const second = inSec(apt, s)[1];
+      assert.ok(second, `${lbl}: ${l} has a second airport block`);
+      if (second !== pill(l)) { laterPage[l]++; assert.notEqual(pill(l), second, `${lbl}: ${l} not the second airport's page`); }
     }
+    for (const s of [...sec('hscn'), ...sec('pacots')]) assert.notEqual(pill('NOTAMS'), s.startPage, `${lbl}: NOTAMS not the ${s.id} page`);
+    assert.notEqual(pill('NOTAMS'), cn.startPage, `${lbl}: NOTAMS not the Company NOTAMs' start page`);
+    assert.notEqual(pill('SIGMET'), wb.startPage, `${lbl}: SIGMET not the Weather Briefing's page`);
+    // Information for the Exec (counts only): the module's notamBriefing / weatherBriefing / hazardBriefing headingTop
+    // in the lower half of the page (how far down the block is when the page top is shown); the module's NOTAMS page
+    // = the Company NOTAMs' last page; SIGMET page = the Weather Briefing's last page.
+    for (const [l, s] of [['NOTAMS', nb], ['WX', wb], ['SIGMET', hz]]) if (s.headingTop > 0.5) lower[l].push(lbl);
+    if (nb.startPage === cn.endPage) cnLast++;
+    if (hz.startPage === wb.endPage) wxLast++;
+    cols[badges(items.pages[pill('NOTAMS') - 1])[0].col]++;
     const today = await intamsPage(pdfjs, path.join(FIX, fx.files.pdf));
     assert.equal(pills.find(p => p.label === 'INTAMS').pageNum, today, `${lbl}: INTAMS = today's outline INTAMS page`);
   }
@@ -576,7 +611,13 @@ fixtureTest('TC-188-020 the 26 through the app path: 184 pills = close-out §3 (
   assert.equal(Object.values(count).reduce((a, b) => a + b, 0), 184);
   assert.deepEqual(nulls, [], 'no null heading on the 26');
   assert.deepEqual(cols, { L: 11, R: 15 }, 'the NOTAMS badge in the left column on 11, the right on 15');
-  assert.ok(second > 0, 'pages with a second airport block exist (the negative is exercised)');
+  assert.deepEqual(laterPage, { NOTAMS: 20, WX: 0 }, 'the second airport on a later page: NOTAMS 20 of 26 (the negative is exercised); WX none (TC-189-002 covers it)');
+  assert.deepEqual(lower, {
+    NOTAMS: ['L06', 'L07', 'L10', 'L11', 'L13', 'L15', 'L17', 'L18', 'L20', 'L23', 'T2'],
+    WX: [],
+    SIGMET: ['L01', 'L02', 'L05', 'L07', 'L08', 'L10', 'L11', 'L15', 'L17', 'L18', 'L19', 'L20', 'L22', 'T2'],
+  }, 'the first block in the lower half of its page (information, Q24 = C)');
+  assert.deepEqual([cnLast, wxLast], [26, 26], 'the NOTAMS page is the Company NOTAMs\' last page and the SIGMET page the Weather Briefing\'s last page, on 26/26');
   // NEGATIVE: NavBlue / eOFP imports build no pills and are not taken for FlightKeys, also right after a FlightKeys
   // import in the same session (the new flight drops the last one's pills)
   const nb = man.fixtures.filter(f => f.format !== 'flightkeys');
@@ -596,4 +637,101 @@ fixtureTest('TC-188-020 the 26 through the app path: 184 pills = close-out §3 (
   assert.deepEqual(v.labels(), ['OFP', 'TLR'], 'NavBlue: the outline pills');
   v.tap('TLR');
   assert.equal(v.container.querySelector('[data-page="3"]').getBoundingClientRect().top, BAR, 'NavBlue: the page top just below the row');
+});
+
+// ══ TC-189 Sprint 1b PR-3: every FlightKeys pill lands on its page top (Q24 = C, D-TBD-1b-3) ═══════════════════
+
+test('TC-189-001 SYNTHETIC viewer: any headingTop on one page lands alike, the page top 16 px below the row (portrait and landscape); NavBlue on that page flush', async () => {
+  const a = await imp(DOC());
+  const v = rig(a.app, DOC());
+  // page 2: the release (612 × 792, portrait); page 7: a briefing-sized page (841.9 × 595.3, landscape)
+  const H5 = [0.01, 0.045, 0.5, 0.99, null];
+  const list = [].concat(...[2, 7].map(n => H5.map((f, k) => ({ label: `P${n}-${k}`, pageNum: n, headingTop: f }))));
+  run(a.app, `_ofpPills = ${JSON.stringify(list)}; clearOFPPanel(); loadOFPPanel()`);
+  await flush(20);
+  assert.deepEqual(v.labels(), list.map(p => p.label));
+  const at = {};
+  for (const p of list) {
+    v.container.scrollTop = 0;                            // each tap from the document top
+    v.tap(p.label);
+    const d = pageTopBelowRow(v.container, p.pageNum);
+    assert.ok(d >= 16 && d < 17, `${p.label} (headingTop ${p.headingTop}): the page top ${d} px below the row`);
+    (at[p.pageNum] = at[p.pageNum] || []).push(v.container.scrollTop);
+  }
+  for (const n of [2, 7]) assert.equal(new Set(at[n]).size, 1, `page ${n}: one landing for every headingTop (${at[n]})`);
+  const h = n => v.container.querySelector(`[data-page="${n}"]`).getBoundingClientRect().height;
+  assert.ok(Math.abs(h(2) - h(7)) > 100, `two page heights (${h(2)}, ${h(7)}): a pad in proportion to the page cannot give 16 px on both`);
+  // NEGATIVE control: an outline pill (NavBlue, no headingTop) to the same page lands flush with the row, no pad
+  run(a.app, 'delete S.ofpFindings; delete S.ofpFormat; _ofpPills = null; clearOFPPanel(); loadOFPPanel()');
+  const w = rig(a.app, DOC(), { outline: [{ title: 'ROOT', items: [{ title: 'Company Notams', dest: [{ i: 6 }] }] }] });
+  a.app.loadOFPPanel(); await flush(20);
+  assert.deepEqual(w.labels(), ['INTAMS']);
+  w.tap('INTAMS');
+  assert.equal(pageTopBelowRow(w.container, 7), 0, 'NavBlue: the page top flush with the row (unchanged)');
+});
+
+// SYNTHETIC briefing pages, as TC-187 builds them (test/rules/ofp-flightkeys-v120.test.js; D87: made-up identifiers):
+// an airport block (name line, "APT" label + 24 pt ICAO badge, heading, one body line), a FIR block, a page with the
+// running header and the footer "Page i of n <uuid>" (one uuid per briefing document).
+const BW = 841.889, BH = 595.275, LC = 30.346;
+const T = (str, x, y, h = 8) => ({ str, x, y, w: str.length * 4.8, h, font: 'f8' });
+const bPage = (items, uuid, foot) => ({ width: BW, height: BH, items: [T('TST0001/KAAA-KBBB/2026-03-08/N000ZZ', 28.346, 19.877), T('2026-Mar-08 08:17', 747.2, 19.877),
+  ...items, T(foot, 28.346, 579.398), T(uuid, 671.1, 579.398)] });
+const aptBlock = (c, y, code, icao, role, head = 'RUNWAY', bodyLine = 'RWY 01/19 CLSD') => [
+  T(`${code} - TESTPORT INTL`, c + 86.6, y, 9), T(`${role} 08 17:00 - 08 19:00`, c + 246, y, 9),
+  T('APT', c + 9.7, y + 10.16, 9), T(icao, c + 12.6, y + 10.75, 24), T(head, c + 170, y + 30), T(bodyLine, c, y + 40)];
+const firBlock = (c, y, name, code) => [T(name, c + 86.6, y, 9), T('FIR', c + 9.7, y + 8.8, 9), T(code, c + 12.6, y + 10.7, 24), T('SIGMET', c + 170, y + 30), T('NIL', c, y + 40)];
+const NU = '00000000-0000-4000-8000-0000000000b1', WU = '00000000-0000-4000-8000-0000000000c1';
+const CN = [T('COMPANY NOTAMS', LC + 141.7, 38.55, 12), T('GENERAL', LC + 172, 50.4), T('A0001/26 TEST COMPANY NOTAM', LC, 60)];
+const TAF = icao => `TAF ${icao} 081100Z 0812/0912 24010KT P6SM SKC`;
+// The release (p1–5), then the NOTAM pages, then the Weather Briefing: p(n) its first page with the departure block,
+// p(n+1) the destination block and the FIR block. notam: the NOTAM document's pages (item lists), in order.
+function briefingDoc(notam) {
+  const nn = notam.length;
+  const pages = [...notam.map((items, k) => bPage(items, NU, `Page ${k + 1} of ${nn}`)),
+    bPage(aptBlock(LC, 41, 'AAA', 'KAAA', 'DEPARTURE', 'TAF', TAF('KAAA')), WU, 'Page 1 of 2'),
+    bPage([...aptBlock(LC, 41, 'BBB', 'KBBB', 'DESTINATION', 'TAF', TAF('KBBB')), ...firBlock(LC, 300, 'TESTLAND FIR', 'ZZZZ')], WU, 'Page 2 of 2')];
+  return { pages: S5.input(S5.release(), pages).pages.map(p => ({ n: p.page, width: p.width, height: p.height,
+    items: p.items.map(({ str, x, y, w, h, font }) => ({ str, x, y, w, h, font })) })) };
+}
+const sectionsOf = app => plain(run(app, '_ofpParse(pdfRawText, pdfPages).sections'));
+
+test('TC-189-002 SYNTHETIC: NOTAMS, WX, SIGMET on their own start pages (the first airport low on a shared page; the second airport and the FIR on the next page); a tap lands that page top', async () => {
+  // p6: the Company NOTAMs, then the first airport block low on the page; p7: the second airport block.
+  // p8: the Weather Briefing's departure block; p9: its destination block and the FIR block.
+  const doc = briefingDoc([[...CN, ...aptBlock(LC, 400, 'AAA', 'KAAA', 'DEPARTURE')], aptBlock(LC, 60, 'BBB', 'KBBB', 'DESTINATION')]);
+  const a = await imp(doc);
+  const secs = sectionsOf(a.app), one = id => secs.filter(x => x.id === id);
+  assert.deepEqual(['companyNotams', 'notamBriefing', 'weatherBriefing', 'hazardBriefing'].map(id => one(id).map(x => [x.startPage, x.endPage])),
+    [[[6, 6]], [[6, 7]], [[8, 9]], [[9, 9]]], 'the module\'s sections (the synthetic layout is read as built)');
+  assert.ok(one('notamBriefing')[0].headingTop > 0.5, 'the first airport block is in the lower half of its page');
+  const pills = plain(peek(a.app, '_ofpPills')), pg = l => pills.find(x => x.label === l).pageNum;
+  assert.deepEqual(pills.map(p => [p.label, p.pageNum]), [['OFP', 2], ['NOTAMS', 6], ['WX', 8], ['INTAMS', 6], ['SIGMET', 9]]);
+  // NEGATIVE: never the second airport's page, never the next page; SIGMET never the Weather Briefing's start page
+  assert.notEqual(pg('NOTAMS'), 7, 'NOTAMS: not the second airport\'s page');
+  assert.notEqual(pg('WX'), 9, 'WX: not the second airport\'s page');
+  assert.notEqual(pg('SIGMET'), 8, 'SIGMET: not the Weather Briefing\'s page');
+  // in the viewer: each lands on the top of its own page, 16 px below the row (never the next page's top)
+  const v = rig(a.app, doc);
+  a.app.loadOFPPanel(); await flush(20);
+  for (const l of ['NOTAMS', 'WX', 'SIGMET']) {
+    v.container.scrollTop = 0;
+    v.tap(l);
+    const d = pageTopBelowRow(v.container, pg(l));
+    assert.ok(d >= 16 && d < 17, `${l}: the top of page ${pg(l)} ${d} px below the row`);
+    if (pg(l) < doc.pages.length) assert.ok(pageTopBelowRow(v.container, pg(l) + 1) > 100, `${l}: not the next page's top`);
+  }
+});
+
+test('TC-189-003 SYNTHETIC, NEGATIVE: the first airport block on the page after the Company NOTAMs\' → NOTAMS on that page, not the Company NOTAMs\' page', async () => {
+  // p6: the Company NOTAMs only; p7: the first airport block; p8: the second
+  const doc = briefingDoc([CN, aptBlock(LC, 60, 'AAA', 'KAAA', 'DEPARTURE'), aptBlock(LC, 60, 'BBB', 'KBBB', 'DESTINATION')]);
+  const a = await imp(doc);
+  const secs = sectionsOf(a.app), one = id => secs.filter(x => x.id === id);
+  assert.deepEqual([one('companyNotams')[0].startPage, one('notamBriefing')[0].startPage], [6, 7], 'the module\'s sections');
+  const pills = plain(peek(a.app, '_ofpPills')), pg = l => pills.find(x => x.label === l).pageNum;
+  assert.equal(pg('NOTAMS'), 7, 'the first airport block\'s page');
+  assert.notEqual(pg('NOTAMS'), pg('INTAMS'), 'not the Company NOTAMs\' page');
+  assert.notEqual(pg('NOTAMS'), 8, 'not the second airport\'s page');
+  assert.equal(pg('INTAMS'), 6);
 });

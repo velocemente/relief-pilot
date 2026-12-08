@@ -134,3 +134,11 @@ Same 26 parts. FlightKeys RAW views, hazards, FIR labels, FIR-keyed Company item
 | `src/state.html` | `_ofpPills`, `_ofpIsFlightKeys`, `_ofpViewBar`, `loadOFPPanel` | the open flight's pills (never saved; cleared with the flight); FlightKeys = `S.ofpFormat` or the findings list; the FlightKeys viewer draws its row from `_ofpPills` and never reads the outline; `_ofpViewBar` draws it later for the owning render only (dropped with it) |
 | `src/ofp-parse.html` | `parseOFP` | `_ofpPills` from the PDF just read; pasted text: none |
 | `src/storage.html` | `_ofpRederive`, `_ofpTextIsFlightKeys` | on open, a FlightKeys package (also a save without `rawIndex`) is parsed again for its pills and the row is drawn when that finishes; nothing saved is written |
+
+## Sprint 1b PR-3 (bookmark pills land on the page top, Q24 = C)
+
+Supersedes the PR-2 `_ofpPillTargetTop` row above; the other PR-2 rows stand.
+
+| Part | Function | What |
+|---|---|---|
+| `src/state.html` | `_ofpPillTargetTop(pageTop)` | where a FlightKeys pill lands: the page top − 16 px, whatever the section's `headingTop` (kept on the pill only to tell it from an outline pill, which lands flush), then `_ofpPillScrollTop` as before |
