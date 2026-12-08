@@ -8,6 +8,7 @@
  * Step 5f display (integration PR): ofp-flightkeys v1.1.0 moved to ofp-flightkeys and advisory-rules
  * v1.0.0 to advisory-rules, both built in.
  * DEF-013 integration PR: ofp-flightkeys v1.1.1 moved from ofp-flightkeys-next to ofp-flightkeys, built in.
- * No *-next key is declared.
+ * Sprint 1b PR-1 (module PR): ofp-flightkeys v1.2.0 (sections[] headingTop, wxCharts) waits under
+ * ofp-flightkeys-next until its integration PR (PR-2).
  */
-module.exports = { NOT_BUILT_IN: Object.freeze([]) };
+module.exports = { NOT_BUILT_IN: Object.freeze(['ofp-flightkeys-next']) };

@@ -649,9 +649,9 @@ test('TC-182-060 labels are 1.11.0-hf1 (release); no *-next key; rules/ holds on
   assert.match(HTML, /const APP_VERSION = '1\.11\.0-hf1';/);
   assert.match(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), /const CACHE_NAME\s*=\s*'pb-v1\.11\.0-hf1';/);
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8')).version, '1.11.0-hf1');
-  assert.deepEqual(NOT_BUILT_IN, [], 'DEF-013 integration: no *-next key declared (D96)');
-  assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), [], 'no *-next key');
-  assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)), [], 'no *-next folder');
+  assert.deepEqual(NOT_BUILT_IN, ['ofp-flightkeys-next'], 'Sprint 1b PR-1 module PR: the one declared *-next key (D96): ofp-flightkeys v1.2.0');
+  assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), NOT_BUILT_IN, 'no *-next key but the declared one');
+  assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)), NOT_BUILT_IN, 'no *-next folder but the declared one');
   const js = d => fs.readdirSync(path.join(RULES, d)).filter(f => f.endsWith('.js'));
   assert.deepEqual(js('ofp-flightkeys'), ['ofp-flightkeys-v1.1.1.js'], 'the v1.1.0 and v1.0.1 copies are out of rules/');
   assert.deepEqual(js('advisory-rules'), ['advisory-rules-v1.0.0.js']);
