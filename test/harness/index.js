@@ -43,7 +43,11 @@ const EXPOSED = ['_ofpRulesetParse', '_splitNotams', 'evalNotams', 'xNW_standalo
                  // DEF-024 F-1: the render that owns the OFP viewer, and the three places that wipe it.
                  'loadOFPPanel', 'clearOFPPanel', 'push',
                  // Sprint 1b PR-2 (TC-188): the FlightKeys bookmark pills, where one lands, and the FlightKeys marker.
-                 '_ofpBookmarkPills', '_ofpPillTargetTop', '_ofpIsFlightKeys'];
+                 '_ofpBookmarkPills', '_ofpPillTargetTop', '_ofpIsFlightKeys',
+                 // Item 4 (TC-190): the status-change alert; the curfew check, the card header tap, the
+                 // new-flight reset, the date entry and the tab switch it is driven through.
+                 'evalCurfew', 'toggleAptInputs', 'resetStateForNewFlight', '_d57Set', 'switchFlightTab',
+                 '_aptAlertSnap', '_aptAlertDiff', '_aptAlertMark', '_aptAlertTabClass'];
 // The NOTAM functions the standalone module (rules/notam-rules) provides. index.html builds the
 // module in (global NotamRules) and binds only evalNotams and _splitNotams as app names; for a
 // name the app does not bind, the harness reads the module's export from the same script.
