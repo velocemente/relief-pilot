@@ -43,6 +43,7 @@
  *   TC-190-029  mixed edit: one part worse, another better: alert (synthetic flight and compare)
  *   TC-190-030  the tab-button class
  *   TC-190-031  the card-marker class
+ *   TC-190-032  the card markup: the class is on the rebuilt card's ICAO after the edit, gone after opening
  *
  * Fixtures are read at run time through the app's import path; packages are named by label
  * (T1–T3, L01–L23) and airports by role. No ICAO code from a fixture appears here or in a
@@ -77,7 +78,8 @@ function withDoc(app) {
   const fakes = { editInput: { value: '', maxLength: 0, focus() {}, select() {}, addEventListener() {} } };
   const doc = app.sandbox.document;
   app.sandbox.document = new Proxy(doc, {
-    get: (t, p) => (p === 'getElementById' ? (id => (id in fakes ? fakes[id] : t.getElementById(id))) : t[p]),
+    get: (t, p) => (p === 'getElementById' ? (id => (id in fakes ? fakes[id] : t.getElementById(id)))
+      : p === 'createElement' && fakes.__createElement ? fakes.__createElement : t[p]),
   });
   app._fakes = fakes;
   return fakes;
@@ -756,4 +758,41 @@ test('TC-190-031 the card-marker class: red if any current level is red, else ye
   assert.deepEqual(pending(app), ['XXXX'], 'still pending');
   assert.equal(mark(app, 'XXXX', c.st.color, c.cf.color), 'nt-yel', 'green while pending: yellow');
   assert.equal(mark(app, 'XXXX', 'unknown', 'none'), 'nt-yel', 'unknown while pending: yellow');
+});
+
+// ══ TC-190-032 ══════════════════════════════════════════════════════════════
+// The cards as buildAirportCards() writes them (a fake grid records each card's markup). The
+// compare runs before the rebuild of the same edit, so the rebuilt card already carries the class.
+function fakeGrid(app) {
+  const fakes = withDoc(app);
+  const cards = new Map();
+  fakes.airportGrid = { querySelectorAll: () => [], appendChild: c => cards.set(c.id, c) };
+  fakes.emptyAirports = { style: {} };
+  fakes.__createElement = () => ({ className: '', id: '', innerHTML: '' });
+  return cards;
+}
+const icaoDiv = (cards, icao) => {
+  const m = cards.get(`apc-${icao}`).innerHTML.match(/<div class="([^"]*)">([A-Z0-9]{3,4})<\/div>/);
+  assert.ok(m && m[2] === icao, 'the card header ICAO');
+  return m[1];
+};
+test('TC-190-032 the card markup: the marker class is on the rebuilt card after the edit, gone after opening; none without an alert', async () => {
+  const app = flight({ out: '0900', destOff: 300, data: { XXXX: { weather: TAF_LATE_TEMPO } } });
+  const cards = fakeGrid(app);
+  fn(app, 'switchFlightTab')('airports');
+  assert.equal(icaoDiv(cards, 'XXXX'), 'apt-card-icao', 'no alert: the class as on main');
+  edit(app, 'outZ', '1100');                      // confirmEdit() rebuilds the cards itself
+  assert.equal(icaoDiv(cards, 'XXXX'), 'apt-card-icao nt-yel', 'the card built by the edit carries the marker');
+  assert.equal(icaoDiv(cards, 'XXXO'), 'apt-card-icao', 'an airport without an alert: unchanged');
+  fakeCard(app, 'XXXX', false); app.toggleAptInputs('XXXX');
+  const cards2 = fakeGrid(app);
+  fn(app, 'switchFlightTab')('airports');
+  assert.equal(icaoDiv(cards2, 'XXXX'), 'apt-card-icao', 'opened: the next build has no marker');
+  // Fixture: L14 OUT +60, the DEST ALT card (curfew red, card yellow) is built with the red class.
+  const imp = await load('L14');
+  const fc = fakeGrid(imp.app);
+  out(imp, 60);
+  const alt = icaoOf(imp.app, 'DEST ALT');
+  assert.equal(icaoDiv(fc, alt), 'apt-card-icao nt-red');
+  for (const a of imp.app.getAllAirports()) if (a.icao !== alt) assert.equal(icaoDiv(fc, a.icao), 'apt-card-icao', `${a.role}: no marker`);
 });

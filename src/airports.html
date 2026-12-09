@@ -56,7 +56,7 @@ function buildAirportCards() {
       <div class="apt-card-header" onclick="toggleAptInputs('${apt.icao}')" aria-expanded="false" role="button">
         <div class="apt-status-indicator" style="background:${dotColor}"></div>
         <div class="apt-card-titles">
-          <div class="apt-card-icao">${apt.icao}</div>
+          <div class="${['apt-card-icao', _aptAlertMark(apt.icao, status.color, cf.color)].filter(Boolean).join(' ')}">${apt.icao}</div>
           <div class="apt-card-role">${apt.role}</div>
         </div>
         <div class="apt-eta-block">

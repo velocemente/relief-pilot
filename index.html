@@ -731,6 +731,8 @@ body {
   background: var(--tint);
   border-radius: 1px 1px 0 0;
 }
+/* Item 4: a status-change alert is pending — icon and label red, active or not (after .active) */
+.flight-tab.apt-alert { color: var(--sys-red); }
 
 /* Tab content panels — only active one visible */
 .flight-panel {
@@ -17727,7 +17729,7 @@ function buildAirportCards() {
       <div class="apt-card-header" onclick="toggleAptInputs('${apt.icao}')" aria-expanded="false" role="button">
         <div class="apt-status-indicator" style="background:${dotColor}"></div>
         <div class="apt-card-titles">
-          <div class="apt-card-icao">${apt.icao}</div>
+          <div class="${['apt-card-icao', _aptAlertMark(apt.icao, status.color, cf.color)].filter(Boolean).join(' ')}">${apt.icao}</div>
           <div class="apt-card-role">${apt.role}</div>
         </div>
         <div class="apt-eta-block">
