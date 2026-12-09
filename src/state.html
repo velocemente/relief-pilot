@@ -172,6 +172,14 @@ function switchFlightTab(tab, render = true) {
   _saveResumeView();
 }
 
+// Item 4 (D-TBD-4-1): the Airports tab button is drawn red while any status-change
+// alert is pending (_aptAlerts), whether or not the tab is active.
+function _aptAlertTabClass() { return _aptAlerts.size ? 'apt-alert' : ''; }
+function _aptAlertSyncTab() {
+  const btn = document.getElementById('ftab-airports');
+  if (btn) btn.classList.toggle('apt-alert', _aptAlerts.size > 0);
+}
+
 // Scroll position that puts the top of a page just below the sticky bookmark-pill row
 // of the OFP viewer. All inputs are CSS px read at tap time: the viewer's own scrollTop,
 // the viewer's and the page's top edge on screen (their difference does not depend on the
@@ -589,6 +597,9 @@ let _ofpTexts     = null;
 // opened. null = none (NavBlue, pasted text, not yet re-derived, stored PDF missing).
 let _ofpPills     = null;
 let _pdfDocProxy  = null;    // active PDFDocumentProxy — nulled before each new load (M3)
+// Item 4 (D-TBD-4-4): the airports (ICAO) with a pending status-change alert. In memory for
+// this session only: not in S, not saved; a new import or a flight switch clears it.
+let _aptAlerts    = new Set();
 
 // Recalculate DEST ETA and all alt ETAs from current outZ
 // ── IMPORTANT: New flight = clean slate. No data carries between flights. ──
@@ -644,6 +655,7 @@ function resetStateForNewFlight() {
   _ofpTexts = null;
   _ofpPills = null;
   _pdfDocProxy = null;
+  _aptAlerts.clear(); _aptAlertSyncTab();   // Item 4: no status-change alert carries to another flight
   _fcirActive = false;
   window._flightDateISO = '';
   _tlClear();

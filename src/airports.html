@@ -128,7 +128,7 @@ function toggleAptInputs(icao) {   // O-156 / O-161: the display groups and sub-
   const card = document.getElementById(`apc-${icao}`), hdr = card.querySelector('.apt-card-header');
   const open = hdr.getAttribute('aria-expanded') !== 'true';
   hdr.setAttribute('aria-expanded', open ? 'true' : 'false');
-  _aptToggleAll(card, open); _aptTogglePaste(document.getElementById(`api-in-${icao}`));
+  _aptToggleAll(card, open); _aptTogglePaste(document.getElementById(`api-in-${icao}`)); if (open) _aptAlertOpen(icao);   // Item 4: opening clears its alert
 }
 
 function updateApt(icao, field, value) {
@@ -948,4 +948,22 @@ function _aptTogglePaste(inp) {
   const open = inp.style.display === 'flex';
   inp.style.display = open ? 'none' : 'flex';
   inp.style.flexDirection = 'column';
+}
+
+// Item 4 (D-TBD-4-1): the class of the card's ICAO while its status-change alert is pending:
+// red when the worst of its current WX, NOTAM (together, the card colour) and curfew levels is
+// red, otherwise yellow, never softer while pending. '' when no alert is pending.
+function _aptAlertMark(icao, cardColor, curfewColor) {
+  if (!_aptAlerts.has(icao)) return '';
+  return cardColor === 'red' || curfewColor === 'red' ? 'nt-red' : 'nt-yel';
+}
+
+// Item 4 (D-TBD-4-4): the crew opened the card: that airport's alert is cleared, its ICAO
+// drawn as before, and the tab button cleared once no alert is pending.
+function _aptAlertOpen(icao) {
+  if (!_aptAlerts.delete(icao)) return;
+  const card = document.getElementById(`apc-${icao}`);
+  const el = card && card.querySelector('.apt-card-icao');
+  if (el) el.classList.remove('nt-red', 'nt-yel');
+  _aptAlertSyncTab();
 }

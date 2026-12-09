@@ -7250,6 +7250,14 @@ function switchFlightTab(tab, render = true) {
   _saveResumeView();
 }
 
+// Item 4 (D-TBD-4-1): the Airports tab button is drawn red while any status-change
+// alert is pending (_aptAlerts), whether or not the tab is active.
+function _aptAlertTabClass() { return _aptAlerts.size ? 'apt-alert' : ''; }
+function _aptAlertSyncTab() {
+  const btn = document.getElementById('ftab-airports');
+  if (btn) btn.classList.toggle('apt-alert', _aptAlerts.size > 0);
+}
+
 // Scroll position that puts the top of a page just below the sticky bookmark-pill row
 // of the OFP viewer. All inputs are CSS px read at tap time: the viewer's own scrollTop,
 // the viewer's and the page's top edge on screen (their difference does not depend on the
@@ -7667,6 +7675,9 @@ let _ofpTexts     = null;
 // opened. null = none (NavBlue, pasted text, not yet re-derived, stored PDF missing).
 let _ofpPills     = null;
 let _pdfDocProxy  = null;    // active PDFDocumentProxy — nulled before each new load (M3)
+// Item 4 (D-TBD-4-4): the airports (ICAO) with a pending status-change alert. In memory for
+// this session only: not in S, not saved; a new import or a flight switch clears it.
+let _aptAlerts    = new Set();
 
 // Recalculate DEST ETA and all alt ETAs from current outZ
 // ── IMPORTANT: New flight = clean slate. No data carries between flights. ──
@@ -7722,6 +7733,7 @@ function resetStateForNewFlight() {
   _ofpTexts = null;
   _ofpPills = null;
   _pdfDocProxy = null;
+  _aptAlerts.clear(); _aptAlertSyncTab();   // Item 4: no status-change alert carries to another flight
   _fcirActive = false;
   window._flightDateISO = '';
   _tlClear();
@@ -17044,6 +17056,10 @@ function confirmEdit() {
     val = val.toUpperCase().slice(0, _sfRule.maxLen);
     if (!_sfRule.re.test(val)) { cancelEdit(); return; }
   }
+  // Item 4 (D-TBD-4-3 / -4): a valid OUT or OFF time is compared with the airports' status
+  // just before it. An IN edit, a date entry or an entry that is not a valid time is not.
+  const _alertBefore = (_editField === 'outZ' || _editField === 'offZ') && val.length === 4 && _tlHM(val) !== null
+    ? _aptAlertSnapSafe() : null;
   S[_editField] = val;
 
   // D51: an edited OUT / OFF / IN goes on the UTC date nearest the time it
@@ -17058,6 +17074,7 @@ function confirmEdit() {
   // buildAirportCards() re-evaluates WX, NOTAMs, and curfews against the new ETAs.
   if (_editField === 'outZ' && val.length === 4) {
     recalcAllETAs();
+    if (_alertBefore) _aptAlertApply(_alertBefore, _aptAlertSnapSafe());   // Item 4: before the cards read it
     buildAirportCards();
   }
 
@@ -17067,6 +17084,7 @@ function confirmEdit() {
   // buildAirportCards() re-evaluates WX, NOTAMs, and curfews against the new ETAs.
   if (_editField === 'offZ' && val.length === 4) {
     recalcAllETAsFromOff(val);
+    if (_alertBefore) _aptAlertApply(_alertBefore, _aptAlertSnapSafe());   // Item 4: before the cards read it
     buildAirportCards();
   }
 
@@ -17101,6 +17119,121 @@ function getAllAirports() {
                  wxWindow: a.wxWindow||null, etpName: a.etpName||null});
   });
   return apts;
+}
+
+// ── Item 4: status-change alert (D-TBD-4-1 to -5) ───────────────────────────
+// Before a valid OUT or OFF edit and after its recalculation every airport is evaluated as
+// the cards evaluate it (evalAirport, evalCurfew; the NOTAM IDs from evalNotams called as
+// evalAirport calls it) and the two are compared. None of these is changed. Per airport only
+// levels, NOTAM IDs and weather rule kinds are kept, for the compare: no OFP, NOTAM or
+// weather text.
+const _APT_ALERT_RANK = { green: 1, yellow: 2, red: 3 };   // unknown / none: 0, never compared
+const _aptAlertRank  = l => _APT_ALERT_RANK[l] || 0;
+const _aptAlertWorst = (a, b) => (_aptAlertRank(b) > _aptAlertRank(a) ? b : a);
+
+// The rule kind of a weather row, read from the fixed label evalAirport() writes for that
+// rule (never from its values): prevailing ceiling / visibility, RVR, TEMPO and PROB40
+// ceiling or visibility, PROB30 significant weather, TS, freezing precipitation, windshear.
+function _aptWxKind(text) {
+  const t = String(text || '');
+  const g = t.match(/(TEMPO|PROB40) (CIG|VIS) </);
+  if (g) return `${g[1]} ${g[2]}`;
+  if (/ — RVR </.test(t)) return 'RVR';
+  if (/^⚠ PROB30 SIG WX$/.test(t)) return 'PROB30 SIG WX';
+  if (/^⚠ TSRA$/.test(t)) return 'TSRA';
+  if (/^⚠ FZ PRECIP$/.test(t)) return 'FZ PRECIP';
+  if (/^⚠ Windshear$/.test(t)) return 'WINDSHEAR';
+  if (/^(?:🔴|⚠)(?: INSTRUMENTS —| OPERATIONAL —)? (?:CIG|VIS) </.test(t)) return 'CIG VIS';
+  return 'OTHER';   // a row of no known kind: still compared, by its level
+}
+
+// A NOTAM's identity as the NOTAM module keys duplicates (D43): its location(s) and ID. A
+// NOTAM with no readable ID: a hash of its whitespace-normalised text (the text is not kept).
+function _aptNotamKey(raw) {
+  const h = NotamRules._fkHeader(raw);
+  if (h && !h.ambiguous && h.id) return `ID:${h.locations.join(' ')} ${h.id}`;
+  const m = raw.match(/^\s*-\s+((?:[A-Z]{4}\s+)+)([A-Z]\d{1,4}\/\d{2})(?=\s|$)/);
+  if (m) return `ID:${m[1].trim().split(/\s+/).join(' ')} ${m[2]}`;
+  const s = raw.replace(/\s+/g, ' ').trim();
+  let x = 0;
+  for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0;
+  return `TXT#${(x >>> 0).toString(36)}.${s.length}`;
+}
+
+// The NOTAMs in effect at an airport: evalNotams() with exactly the arguments evalAirport()
+// gives it (src/airports.html, evalAirport: the NOTAM evaluation).
+function _aptNotamEval(apt, notamText) {
+  const et   = _tlEvalTime(apt.icao, apt.role, apt.eta);
+  const role = (apt.role || 'DEST').toString().toUpperCase() === 'ORIG' ? 'ORIG' : 'DEST';
+  const nd   = _tlNotamDate(et.ms, et.min);
+  return evalNotams(_splitNotams(notamText), role, et.min, AircraftProfile.buildAcftProfile(S.acftType || ''),
+                    nd.flightISO, nd.depMin, AircraftProfile.getWingspan);
+}
+
+// Every airport now: { ICAO: { wx, notam, curfew, wxKinds: { kind: level }, notamIds: { id: level } } }.
+// wx = the worst of the card's weather rows, notam = the NOTAM module's worst, curfew = evalCurfew();
+// 'none' where the airport has no such text. Items are kept only at yellow or red.
+function _aptAlertSnap() {
+  const snap = {};
+  getAllAirports().forEach(apt => {
+    const data = airportData[apt.icao] || { notams: '', weather: '' };
+    const st = evalAirport(apt.icao, apt.eta, data.notams, data.weather, apt.wxWindow, apt.role, S.acftType);
+    const s = { wx: 'none', notam: 'none', curfew: evalCurfew(apt.icao, apt.eta, apt.role).color, wxKinds: {}, notamIds: {} };
+    (st.wxIssues || []).forEach(i => {
+      s.wx = _aptAlertWorst(s.wx, i.level);
+      if (_aptAlertRank(i.level) < 2) return;
+      const k = _aptWxKind(i.text);
+      s.wxKinds[k] = _aptAlertWorst(s.wxKinds[k], i.level);
+    });
+    if (data.notams && data.notams.trim()) {
+      const r = _aptNotamEval(apt, data.notams);
+      s.notam = r.worst;
+      r.issues.forEach(i => {
+        if (!i.notamRaw || _aptAlertRank(i.level) < 2) return;
+        const k = _aptNotamKey(i.notamRaw);
+        s.notamIds[k] = _aptAlertWorst(s.notamIds[k], i.level);
+      });
+    }
+    snap[apt.icao] = s;
+  });
+  return snap;
+}
+// The compare must never cost the crew the edit itself: taken before S is written, it
+// returns null (no compare) if the evaluation cannot be read.
+function _aptAlertSnapSafe() {
+  try { return _aptAlertSnap(); } catch (e) { return null; }
+}
+
+// One airport, before → after: 'worse' when a part's level rose (WX, NOTAM, curfew; unknown /
+// none never compared) or a NOTAM (by ID) or weather condition (by rule kind) is in effect that
+// was not, or at a higher level. Otherwise 'better' when a part's level fell or an item dropped
+// out of effect. Otherwise 'same' (an item whose level only fell is not new). Worse wins.
+function _aptAlertDiff(b, a) {
+  if (!b || !a) return 'same';
+  let worse = false, better = false;
+  ['wx', 'notam', 'curfew'].forEach(p => {
+    const rb = _aptAlertRank(b[p]), ra = _aptAlertRank(a[p]);
+    if (!rb || !ra) return;
+    if (ra > rb) worse = true; else if (ra < rb) better = true;
+  });
+  ['wxKinds', 'notamIds'].forEach(k => {
+    const B = b[k] || {}, A = a[k] || {};
+    Object.keys(A).forEach(id => { if (_aptAlertRank(A[id]) > _aptAlertRank(B[id])) worse = true; });
+    Object.keys(B).forEach(id => { if (!(id in A)) better = true; });
+  });
+  return worse ? 'worse' : better ? 'better' : 'same';
+}
+
+// A worse airport gets an alert (again, if it was opened); an improved one loses its pending
+// alert; an unchanged one keeps what it had (D-TBD-4-4).
+function _aptAlertApply(before, after) {
+  if (!before || !after) return;
+  Object.keys(after).forEach(icao => {
+    const d = _aptAlertDiff(before[icao], after[icao]);
+    if (d === 'worse') _aptAlerts.add(icao);
+    else if (d === 'better') _aptAlerts.delete(icao);
+  });
+  _aptAlertSyncTab();
 }
 
 // ── NOTAM group toggle handlers ───────────────────────────────────────────
@@ -17666,7 +17799,7 @@ function toggleAptInputs(icao) {   // O-156 / O-161: the display groups and sub-
   const card = document.getElementById(`apc-${icao}`), hdr = card.querySelector('.apt-card-header');
   const open = hdr.getAttribute('aria-expanded') !== 'true';
   hdr.setAttribute('aria-expanded', open ? 'true' : 'false');
-  _aptToggleAll(card, open); _aptTogglePaste(document.getElementById(`api-in-${icao}`));
+  _aptToggleAll(card, open); _aptTogglePaste(document.getElementById(`api-in-${icao}`)); if (open) _aptAlertOpen(icao);   // Item 4: opening clears its alert
 }
 
 function updateApt(icao, field, value) {
@@ -18486,6 +18619,24 @@ function _aptTogglePaste(inp) {
   const open = inp.style.display === 'flex';
   inp.style.display = open ? 'none' : 'flex';
   inp.style.flexDirection = 'column';
+}
+
+// Item 4 (D-TBD-4-1): the class of the card's ICAO while its status-change alert is pending:
+// red when the worst of its current WX, NOTAM (together, the card colour) and curfew levels is
+// red, otherwise yellow, never softer while pending. '' when no alert is pending.
+function _aptAlertMark(icao, cardColor, curfewColor) {
+  if (!_aptAlerts.has(icao)) return '';
+  return cardColor === 'red' || curfewColor === 'red' ? 'nt-red' : 'nt-yel';
+}
+
+// Item 4 (D-TBD-4-4): the crew opened the card: that airport's alert is cleared, its ICAO
+// drawn as before, and the tab button cleared once no alert is pending.
+function _aptAlertOpen(icao) {
+  if (!_aptAlerts.delete(icao)) return;
+  const card = document.getElementById(`apc-${icao}`);
+  const el = card && card.querySelector('.apt-card-icao');
+  if (el) el.classList.remove('nt-red', 'nt-yel');
+  _aptAlertSyncTab();
 }
 // ══════════════════════════════════════════════════════
 //  FCIR / ASAP TOGGLE
