@@ -261,18 +261,19 @@ test('TC-190-004 no change: L08, all six OUT shifts: no airport changes and no a
 });
 
 // ══ TC-190-005 ══════════════════════════════════════════════════════════════
-// The same two weather rows, produced in the opposite order (the forecast and the OFP Remarks
-// weather swapped): the airport is the same, so no alert.
+// The same two weather rows (one red, one yellow), produced in the opposite order (the forecast
+// and the OFP Remarks weather swapped): the airport is the same, so no alert.
 test('TC-190-005 synthetic: the same weather rows in another order: the compare finds no change', () => {
-  const tafA = 'TAF XXXX 091100Z 0912/1018 27010KT 4SM BR OVC020\n';
+  const tafA = 'TAF XXXX 091100Z 0912/1018 27010KT 1SM BR OVC005\n';   // a red row
   const tafB = 'TAF XXXX 091100Z 0912/1018 27010KT P6SM SKC TSRA\n';
   const app = flight({ data: { XXXX: { weather: tafA, remarksWeather: [{ text: tafB }] } } });
-  const first = synCard(app, 'XXXX').st.wxIssues.map(i => i.level + ' ' + i.text);
+  const first = [...synCard(app, 'XXXX').st.wxIssues].map(i => i.level + ' ' + i.text);
   const before = fn(app, '_aptAlertSnap')();
   const d = peek(app, 'airportData').XXXX;
   d.weather = tafB; d.remarksWeather = [{ text: tafA }];
-  const second = synCard(app, 'XXXX').st.wxIssues.map(i => i.level + ' ' + i.text);
+  const second = [...synCard(app, 'XXXX').st.wxIssues].map(i => i.level + ' ' + i.text);
   assert.equal(first.length, 2, 'premise: two weather rows');
+  assert.deepEqual(first.map(r => r.split(' ')[0]), ['red', 'yellow'], 'premise: of different levels');
   assert.deepEqual([...second].sort(), [...first].sort(), 'premise: the same rows');
   assert.notDeepEqual(second, first, 'premise: in another order');
   const after = fn(app, '_aptAlertSnap')();
