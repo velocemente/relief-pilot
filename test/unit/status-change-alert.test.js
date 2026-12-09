@@ -110,15 +110,15 @@ const tabClass = app => fn(app, '_aptAlertTabClass')();
 const mark = (app, icao, cardColor, curfewColor) => fn(app, '_aptAlertMark')(icao, cardColor, curfewColor);
 
 // ── Fixtures, by label ───────────────────────────────────────────────────────
-const PROTO = { 'FK_UAAA-EHAM_27OCT26_prototype': 'T1', 'FK_ZUCK-UAAA_27OCT26_prototype': 'T2', 'FK_KLAX-RKSI_31OCT26_rda-etp_prototype': 'T3' };
 let _fx = null;
 function fixtures() {
   if (_fx) return _fx;
   const dir = requireFixtures();
-  let n = 0;
+  // The three prototype packages are T1–T3 and the others L01–L23, each in manifest order.
+  let n = 0, t = 0;
   const byLabel = new Map();
   for (const fx of readManifest(dir).fixtures.filter(f => f.format === 'flightkeys'))
-    byLabel.set(PROTO[fx.id] || 'L' + String(++n).padStart(2, '0'), fx);
+    byLabel.set(/_prototype$/.test(fx.id) ? 'T' + (++t) : 'L' + String(++n).padStart(2, '0'), fx);
   _fx = { dir, byLabel };
   return _fx;
 }
