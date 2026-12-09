@@ -44,6 +44,7 @@
  *   TC-190-030  the tab-button class
  *   TC-190-031  the card-marker class
  *   TC-190-032  the card markup: the class is on the rebuilt card's ICAO after the edit, gone after opening
+ *   TC-190-033  a status read that fails (an exception inside the compare): the edit is still made, no alert, nothing thrown
  *
  * Fixtures are read at run time through the app's import path; packages are named by label
  * (T1–T3, L01–L23) and airports by role. No ICAO code from a fixture appears here or in a
@@ -61,6 +62,9 @@ const { evalArgsFor, callEvalNotams, notamIdOf } = require('../lib/v0-snapshots'
 // Key-order independent JSON (the committed snapshots are written with sorted keys).
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)
   ? Object.fromEntries(Object.keys(x).sort().map(key => [key, x[key]])) : x));
+
+// A boolean compare for values that hold fixture data (ICAO codes, NOTAM IDs): a failure prints no fixture text.
+const same = (x, y) => canon(x) === canon(y);
 
 const run  = (app, code) => vm.runInContext(code, app.sandbox);
 const hm   = s => parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(2), 10);
@@ -252,8 +256,8 @@ test('TC-190-004 no change: L08, all six OUT shifts: no airport changes and no a
     out(imp, sh);
     const a = oracle(imp);
     for (const k of Object.keys(a)) {
-      assert.deepEqual([a[k].wx, a[k].notam, a[k].curfew, [...a[k].ids.keys()].sort()],
-                       [b[k].wx, b[k].notam, b[k].curfew, [...b[k].ids.keys()].sort()], `premise: ${a[k].role} unchanged at ${sh}`);
+      assert.ok(same([a[k].wx, a[k].notam, a[k].curfew, [...a[k].ids.keys()].sort()],
+                     [b[k].wx, b[k].notam, b[k].curfew, [...b[k].ids.keys()].sort()]), `premise: ${a[k].role} unchanged at ${sh}`);
       airportShifts++;
     }
     assert.deepEqual(alertRoles(app), [], `OUT ${sh}`);
@@ -431,7 +435,7 @@ test('TC-190-016 L22, all six OUT shifts: the OFP-window (CFS) alternates do not
     out(imp, sh);
     const cfsAfter = app.getAllAirports().filter(a => a.wxWindow).map(a => [a.icao, a.eta]);
     assert.equal(cfsBefore.length, 3, 'premise: three CFS alternates');
-    assert.deepEqual(cfsAfter, cfsBefore, `the CFS alternates' ETAs do not move (${sh})`);
+    assert.ok(same(cfsAfter, cfsBefore), `the CFS alternates' ETAs do not move (${sh})`);
     const p = new Set(pending(app));
     for (const [icao] of cfsAfter) { assert.equal(p.has(icao), false, `no CFS alert (${sh})`); cfsChecked++; }
     assert.deepEqual(alertRoles(app), [], `L22 has no alert at ${sh}`);
@@ -493,8 +497,8 @@ test('TC-190-019 second edit: a pending alert stays through a no-change edit; a 
   const b = oracle(imp);
   out(imp, 60);                                   // +30 → +60: nothing changes on any airport
   const a = oracle(imp);
-  for (const k of Object.keys(a)) assert.deepEqual([a[k].wx, a[k].notam, a[k].curfew, [...a[k].ids.keys()].sort()],
-                                                   [b[k].wx, b[k].notam, b[k].curfew, [...b[k].ids.keys()].sort()], 'premise: no change');
+  for (const k of Object.keys(a)) assert.ok(same([a[k].wx, a[k].notam, a[k].curfew, [...a[k].ids.keys()].sort()],
+                                                 [b[k].wx, b[k].notam, b[k].curfew, [...b[k].ids.keys()].sort()]), `premise: ${a[k].role} no change`);
   assert.deepEqual(alertRoles(app), ['DEST ALT'], 'the pending alert stays');
   out(imp, 120);                                  // +60 → +120: EN ROUTE ALT curfew worse
   assert.deepEqual(alertRoles(app), ['DEST ALT', 'EN ROUTE ALT'], 'a new worsening adds an alert; none is cleared');
@@ -517,8 +521,8 @@ test('TC-190-020 L02 OUT +60, then back to the OFP OUT: statuses as at import, t
   assert.deepEqual(alertRoles(app), ['DEST ALT']);
   edit(app, 'outZ', imp.ofpOut);
   const o1 = oracle(imp);
-  for (const k of Object.keys(o0)) assert.deepEqual([o1[k].card, o1[k].wx, o1[k].notam, o1[k].curfew, [...o1[k].ids.keys()].sort()],
-                                                    [o0[k].card, o0[k].wx, o0[k].notam, o0[k].curfew, [...o0[k].ids.keys()].sort()], 'as at import');
+  for (const k of Object.keys(o0)) assert.ok(same([o1[k].card, o1[k].wx, o1[k].notam, o1[k].curfew, [...o1[k].ids.keys()].sort()],
+                                                  [o0[k].card, o0[k].wx, o0[k].notam, o0[k].curfew, [...o0[k].ids.keys()].sort()]), `${o0[k].role} as at import`);
   assert.deepEqual(alertRoles(app), [], 'improved against the status just before the edit: cleared');
   assert.equal(tabClass(app), '');
 });
@@ -544,18 +548,18 @@ test('TC-190-021 session only: no alert data saved, no key in S; flight switch, 
   assert.deepEqual(alertRoles(app), ['DEST ALT'], 'tab switch keeps the alert');
   // Flight switch (loadFlight) → none, and none comes back from the save.
   app.loadFlight(app.getFlights()[0]);
-  assert.deepEqual(pending(app), [], 'flight switch: lost (session only)');
+  assert.equal(pending(app).length, 0, 'flight switch: lost (session only)');
   // Reset → none.
   edit(app, 'outZ', imp.ofpOut); out(imp, 30);
-  assert.notDeepEqual(pending(app), []);
+  assert.equal(pending(app).length, 1, 'raised again');
   fn(app, 'resetStateForNewFlight')();
-  assert.deepEqual(pending(app), [], 'reset for a new flight: cleared');
+  assert.equal(pending(app).length, 0, 'reset for a new flight: cleared');
   // A new import in the same session → none, and S has no alert key.
   const imp2 = await load('L02'); out(imp2, 30);
   assert.deepEqual(alertRoles(imp2.app), ['DEST ALT']);
   const { dir, byLabel } = fixtures();
   await importFixture(byLabel.get('L02'), dir, { app: imp2.app });
-  assert.deepEqual(pending(imp2.app), [], 'a new import clears');
+  assert.equal(pending(imp2.app).length, 0, 'a new import clears');
   assert.equal(fn(imp2.app, '_aptAlertTabClass')(), '');
 });
 
@@ -583,9 +587,14 @@ test('TC-190-023 IN edit (L12 +60, T1 −60, L06 −60): no alert, no card rebui
     const realBuild = app.sandbox.buildAirportCards;
     app.sandbox.buildAirportCards = function () { rebuilds++; return realBuild.apply(this, arguments); };
     const b = oracle(imp)[dest];
+    const wxBadge = () => run(app, `buildAptStatusLines().some(l => l.includes('>${dest}<') && l.includes('>WX</span>'))`);
+    const badgeBefore = wxBadge();
     edit(app, 'etaDest', addHM(imp.ofpIn, sh));
     const a = oracle(imp)[dest];
     assert.ok(RANK[a.wx] > RANK[b.wx] || newIds(b, a).length, `premise ${label}: DEST is worse after the IN edit`);
+    // The Briefing tab shows the change as on main: on L12 and L06 the DEST line gains its WX badge.
+    // (T1's DEST line has a WX badge before the edit already, from NOTAM rows the Briefing counts as WX.)
+    if (label !== 'T1') assert.ok(!badgeBefore && wxBadge(), `${label}: the Briefing DEST line gains its WX badge`);
     assert.deepEqual(alertRoles(app), [], `${label}: no alert`);
     assert.equal(rebuilds, 0, `${label}: no card rebuild`);
     app.sandbox.buildAirportCards = realBuild;
@@ -618,7 +627,7 @@ test('TC-190-024 the evaluation is unchanged: every FlightKeys package at the OF
     });
     assert.ok(canon(got) === canon(want), `${label}: evalAirport() equals snapshots-app`);   // a boolean: no fixture text in the log
     assert.equal(Object.keys(app.S).some(k => /^apt.*alert/i.test(k)), false, `${label}: no alert key in S`);
-    assert.deepEqual(pending(app), [], `${label}: no alert after import`);
+    assert.equal(pending(app).length, 0, `${label}: no alert after import`);
     n++;
   }
   assert.equal(n, 26);
@@ -632,7 +641,7 @@ test('TC-190-025 an item whose level only falls (part unchanged) is not new: L23
   out(imp, 30);
   const a = oracle(imp)[dest];
   assert.deepEqual([b.card, b.wx, b.notam, b.curfew], [a.card, a.wx, a.notam, a.curfew], 'premise: parts and card unchanged');
-  assert.deepEqual([...a.ids.keys()].sort(), [...b.ids.keys()].sort(), 'premise: the same NOTAMs in effect');
+  assert.ok(same([...a.ids.keys()].sort(), [...b.ids.keys()].sort()), 'premise: the same NOTAMs in effect');
   const s = fn(app, '_aptAlertSnap')()[dest];
   assert.ok(Object.values(s.wxKinds).includes('yellow'), 'premise (measured): a weather condition now yellow…');
   assert.deepEqual(alertRoles(app), [], 'no alert');
@@ -795,4 +804,46 @@ test('TC-190-032 the card markup: the marker class is on the rebuilt card after 
   const alt = icaoOf(imp.app, 'DEST ALT');
   assert.equal(icaoDiv(fc, alt), 'apt-card-icao nt-red');
   for (const a of imp.app.getAllAirports()) if (a.icao !== alt) assert.equal(icaoDiv(fc, a.icao), 'apt-card-icao', `${a.role}: no marker`);
+});
+
+// ══ TC-190-033 ══════════════════════════════════════════════════════════════
+// The compare's own status read (_aptNotamEval, used by nothing else) is made to throw: the crew's
+// OUT entry must still be written and the cards rebuilt; no alert is raised and a pending one is
+// neither added nor cleared.
+test('TC-190-033 a failing status read: the OUT edit is still made and the cards rebuilt; no alert; a pending alert is untouched', async () => {
+  const imp = await load('L06'); const { app } = imp;
+  const realEval = app.sandbox._aptNotamEval;
+  assert.equal(typeof realEval, 'function', '_aptNotamEval is not implemented');
+  let rebuilds = 0;
+  const realBuild = app.sandbox.buildAirportCards;
+  app.sandbox.buildAirportCards = function () { rebuilds++; return realBuild.apply(this, arguments); };
+  // 1. Fails before the edit: the edit that alerts without the fault (TC-190-001) is written, no alert.
+  app.sandbox._aptNotamEval = () => { throw new Error('test fault'); };
+  const tl0 = run(app, '_tl.outMs');
+  assert.doesNotThrow(() => out(imp, -30));
+  assert.equal(app.S.outZ, addHM(imp.ofpOut, -30), 'the OUT entry is written');
+  assert.equal(run(app, '_tl.outMs'), tl0 - 30 * 60000, 'the timeline moves');
+  assert.equal(rebuilds, 1, 'the cards are rebuilt');
+  assert.deepEqual(alertRoles(app), [], 'no alert');
+  // 2. Fails only after the edit, with an alert pending: the alert is neither cleared nor added.
+  app.sandbox._aptNotamEval = realEval;
+  edit(app, 'outZ', imp.ofpOut); out(imp, -30);
+  assert.deepEqual(alertRoles(app), ['DEST'], 'control: without the fault the edit alerts');
+  let calls = 0;
+  app.sandbox._aptNotamEval = function () { calls++; return realEval.apply(this, arguments); };
+  fn(app, '_aptAlertSnap')();
+  const perSnap = calls;                          // the reads in one status snapshot
+  assert.ok(perSnap > 0, 'premise: the snapshot reads NOTAMs');
+  calls = 0;
+  let thrown = 0;
+  app.sandbox._aptNotamEval = function () { if (++calls > perSnap) { thrown++; throw new Error('test fault'); } return realEval.apply(this, arguments); };
+  assert.doesNotThrow(() => edit(app, 'outZ', imp.ofpOut));   // DEST improves: would clear without the fault
+  assert.equal(app.S.outZ, imp.ofpOut, 'the OUT entry is written');
+  assert.equal(thrown, 1, 'premise: the read after the edit failed');
+  assert.deepEqual(alertRoles(app), ['DEST'], 'the pending alert is untouched');
+  // Control: the same edit without the fault clears it (the status improved, TC-190-020).
+  app.sandbox._aptNotamEval = realEval;
+  out(imp, -30); edit(app, 'outZ', imp.ofpOut);
+  assert.deepEqual(alertRoles(app), [], 'control: without the fault the improvement clears the alert');
+  app.sandbox.buildAirportCards = realBuild;
 });
