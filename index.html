@@ -2079,7 +2079,7 @@ body {
       </svg>
       <span>Briefing</span>
     </button>
-    <button class="flight-tab" id="ftab-airports"  onclick="switchFlightTab('airports')"  aria-label="Airport status">
+    <button class="flight-tab" id="ftab-airports"  onclick="_aptAlertSelect(); switchFlightTab('airports')"  aria-label="Airport status">
       <!-- Control tower -->
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <rect x="10" y="14" width="4" height="7" rx="0.5"/>
@@ -7252,12 +7252,21 @@ function switchFlightTab(tab, render = true) {
   _saveResumeView();
 }
 
-// Item 4 (D-TBD-4-1): the Airports tab button is drawn red while any status-change
-// alert is pending (_aptAlerts), whether or not the tab is active.
-function _aptAlertTabClass() { return _aptAlerts.size ? 'apt-alert' : ''; }
+// Item 4 (D-TBD-4-1, D-TBD-4-7): the AIRPORT CARD ICON (the Airports pill) is drawn red from an
+// edit that newly worsens an airport (_aptAlertIcon) until the crew selects it (_aptAlertSelect)
+// or no alert is pending any more, whether or not the tab is active. The markers are not touched.
+function _aptAlertTabClass() { return _aptAlertIcon && _aptAlerts.size ? 'apt-alert' : ''; }
 function _aptAlertSyncTab() {
+  if (!_aptAlerts.size) _aptAlertIcon = false;
   const btn = document.getElementById('ftab-airports');
-  if (btn) btn.classList.toggle('apt-alert', _aptAlerts.size > 0);
+  if (btn) btn.classList.toggle('apt-alert', _aptAlertIcon);
+}
+// D-TBD-4-7: a tap on the Airports pill (also when the Airport card is open) clears the icon at
+// once; each airport's marker stays until its card is opened. A resume or a flight load that
+// shows the Airport card (switchFlightTab) is not a selection.
+function _aptAlertSelect() {
+  _aptAlertIcon = false;
+  _aptAlertSyncTab();
 }
 
 // Scroll position that puts the top of a page just below the sticky bookmark-pill row
@@ -7680,6 +7689,9 @@ let _pdfDocProxy  = null;    // active PDFDocumentProxy — nulled before each n
 // Item 4 (D-TBD-4-4): the airports (ICAO) with a pending status-change alert. In memory for
 // this session only: not in S, not saved; a new import or a flight switch clears it.
 let _aptAlerts    = new Set();
+// D-TBD-4-7: the AIRPORT CARD ICON is red (a newer worsening than the crew's last selection of it).
+// In memory with _aptAlerts: not in S, not saved; cleared with them.
+let _aptAlertIcon = false;
 
 // Recalculate DEST ETA and all alt ETAs from current outZ
 // ── IMPORTANT: New flight = clean slate. No data carries between flights. ──
@@ -7735,7 +7747,7 @@ function resetStateForNewFlight() {
   _ofpTexts = null;
   _ofpPills = null;
   _pdfDocProxy = null;
-  _aptAlerts.clear(); _aptAlertSyncTab();   // Item 4: no status-change alert carries to another flight
+  _aptAlerts.clear(); _aptAlertIcon = false; _aptAlertSyncTab();   // Item 4: no status-change alert carries to another flight
   _fcirActive = false;
   window._flightDateISO = '';
   _tlClear();
@@ -17226,13 +17238,14 @@ function _aptAlertDiff(b, a) {
   return worse ? 'worse' : better ? 'better' : 'same';
 }
 
-// A worse airport gets an alert (again, if it was opened); an improved one loses its pending
-// alert; an unchanged one keeps what it had (D-TBD-4-4).
+// A worse airport gets an alert (again, if it was opened) and turns the AIRPORT CARD ICON red
+// (again, if it was selected: D-TBD-4-7); an improved one loses its pending alert; an unchanged
+// one keeps what it had (D-TBD-4-4).
 function _aptAlertApply(before, after) {
   if (!before || !after) return;
   Object.keys(after).forEach(icao => {
     const d = _aptAlertDiff(before[icao], after[icao]);
-    if (d === 'worse') _aptAlerts.add(icao);
+    if (d === 'worse') { _aptAlerts.add(icao); _aptAlertIcon = true; }
     else if (d === 'better') _aptAlerts.delete(icao);
   });
   _aptAlertSyncTab();
