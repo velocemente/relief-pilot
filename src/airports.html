@@ -1,4 +1,5 @@
 function buildAirportCards() {
+  _aptAlertTextsDrop();   // D-TBD-4-6 (Q67 B): a redraw leaves no alert text to close
   const grid = document.getElementById('airportGrid');
   const empty = document.getElementById('emptyAirports');
   const apts = getAllAirports();
@@ -129,7 +130,8 @@ function toggleAptInputs(icao) {   // O-156 / O-161: the display groups and sub-
   const card = document.getElementById(`apc-${icao}`), hdr = card.querySelector('.apt-card-header');
   const open = hdr.getAttribute('aria-expanded') !== 'true';
   hdr.setAttribute('aria-expanded', open ? 'true' : 'false');
-  if (open && _aptAlerts.has(icao)) _aptAlertShowCause(icao); else _aptToggleAll(card, open);   // D-TBD-4-6: a pending card's first tap opens only its cause
+  if (open && _aptAlerts.has(icao)) { _aptAlertShowCause(icao); _aptAlertTextsKeep(icao); }   // D-TBD-4-6: a pending card's first tap opens only its cause
+  else { if (!open) _aptAlertTextsClose(icao); _aptToggleAll(card, open); }   // Q67 B: the next tap also closes the texts that tap opened
   _aptTogglePaste(document.getElementById(`api-in-${icao}`)); if (open) _aptAlertOpen(icao);   // Item 4: opening clears its alert
 }
 
@@ -141,6 +143,7 @@ function updateApt(icao, field, value) {
 }
 
 function refreshAptCard(icao) {
+  _aptAlertTextsDrop(icao);   // D-TBD-4-6 (Q67 B): the issues list is drawn afresh
   const card = document.getElementById(`apc-${icao}`); if (!card) return;
   const apt = getAllAirports().find(a=>a.icao===icao); if (!apt) return;
   const data = airportData[icao]||{notams:'',weather:''};
@@ -944,6 +947,41 @@ function _aptToggleAll(card, open) {
     const chev = hdr.querySelector('.notam-chev');
     if (chev) chev.classList.toggle('open', open);
   });
+}
+// D-TBD-4-6 (Q67 B): the NOTAM texts (pre.notam-raw-text) the first tap on a pending card drew open, kept in
+// _aptAlertTexts until the next tap on that card's line closes them as a row tap would (toggleNotamItem). A text
+// the crew toggles by hand in between is the crew's: the observer sees it and it is left as it is. Kept only if
+// it can all be read; any failure keeps nothing, so the tap closes as before (never a text the crew opened).
+function _aptAlertTextsKeep(icao) {
+  _aptAlertTextsDrop(icao);
+  try {
+    const list = document.getElementById(`api-${icao}`);
+    if (!list || !getAllAirports().some(a => a.icao === icao)) return;   // _aptAlertShowCause drew nothing
+    const texts = Array.from(list.querySelectorAll('pre.notam-raw-text')).filter(p => !p.hasAttribute('hidden'));
+    if (!texts.length) return;
+    const touched = new Set();
+    const obs = new MutationObserver(rs => rs.forEach(r => touched.add(r.target)));
+    texts.forEach(p => obs.observe(p, { attributes: true, attributeFilter: ['hidden'] }));
+    _aptAlertTexts.set(icao, { texts, touched, obs });
+  } catch (e) { _aptAlertTextsDrop(icao); }
+}
+// The next tap that closes the card: each kept text still open and not toggled by hand is closed; then forgotten.
+function _aptAlertTextsClose(icao) {
+  const k = _aptAlertTexts.get(icao);
+  if (!k) return;
+  _aptAlertTexts.delete(icao);
+  try {
+    k.obs.takeRecords().forEach(r => k.touched.add(r.target));
+    k.obs.disconnect();
+    k.texts.forEach(p => { if (!k.touched.has(p) && !p.hasAttribute('hidden')) toggleNotamItem(p.previousElementSibling); });
+  } catch (e) { /* the groups still close */ }
+}
+// A redraw (one card, or all with no icao) or a reset: nothing is left to close.
+function _aptAlertTextsDrop(icao) {
+  try {
+    [...(icao ? [icao] : _aptAlertTexts.keys())].forEach(i => { const k = _aptAlertTexts.get(i); if (k) k.obs.disconnect(); });
+  } catch (e) { /* forgotten all the same */ }
+  if (icao) _aptAlertTexts.delete(icao); else _aptAlertTexts.clear();
 }
 // The paste boxes: main's behaviour, unchanged (flipped by their own state).
 function _aptTogglePaste(inp) {

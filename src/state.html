@@ -621,6 +621,10 @@ let _aptAlertCause  = new Map();
 // D-TBD-4-6 (O-TBD-4-20): the Airports pill tap cleared a red icon; the Airport card it opens scrolls
 // once to the first pending airport. In memory only.
 let _aptAlertScroll = false;
+// D-TBD-4-6 (Q67 B): per airport (ICAO), the NOTAM texts the first tap on its pending card opened, for the next
+// tap on its line to close: { texts, touched (toggled by hand), obs }. In memory only; dropped at any redraw of
+// the card and with _aptAlerts on reset.
+let _aptAlertTexts  = new Map();
 
 // Recalculate DEST ETA and all alt ETAs from current outZ
 // ── IMPORTANT: New flight = clean slate. No data carries between flights. ──
@@ -677,6 +681,7 @@ function resetStateForNewFlight() {
   _ofpPills = null;
   _pdfDocProxy = null;
   _aptAlerts.clear(); _aptAlertCause.clear(); _aptAlertScroll = false; _aptAlertIcon = false; _aptAlertSyncTab();   // Item 4: no status-change alert carries to another flight
+  _aptAlertTextsDrop();   // D-TBD-4-6 (Q67 B)
   _fcirActive = false;
   window._flightDateISO = '';
   _tlClear();

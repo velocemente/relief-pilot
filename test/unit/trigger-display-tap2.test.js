@@ -117,9 +117,10 @@ class El {
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
   getBoundingClientRect() { return { top: 100 }; }
   get textContent() { return this.childNodes.map(n => (n instanceof El ? n.textContent : unEsc(n.text))).join(''); }
+  set textContent(v) { this.childNodes = [new Text(String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'))]; this.childNodes[0].parentNode = this; }
   get html() {
     const at = this.attrs.map(([n, v]) => (v === null || v === '' ? ` ${n}` : ` ${n}="${v}"`)).join('');
-    return this.selfClose ? `<${this.tag}${at}/>` : `<${this.tag}${at}>${this.innerHTML}</${this.tag}>`;
+    return this.selfClose ? `<${this.tag}${at}/>` : this.isVoid ? `<${this.tag}${at}>` : `<${this.tag}${at}>${this.innerHTML}</${this.tag}>`;
   }
   get outerHTML() { return this.html; }
   get innerHTML() { return this.childNodes.map(n => n.html).join(''); }
@@ -138,13 +139,17 @@ class El {
       else {
         const attrs = [...m[3].matchAll(/\s+([^\s=>\/]+)(?:="([^"]*)")?/g)].map(a => [a[1], a[2] === undefined ? null : a[2]]);
         const e = new El(m[2], attrs, m[4] === '/'); e.parentNode = top; top.childNodes.push(e);
-        if (!e.selfClose) stack.push(e);
+        e.isVoid = !e.selfClose && /^(br|hr|img|input|wbr)$/i.test(m[2]);   // no end tag in HTML
+        if (!e.selfClose && !e.isVoid) stack.push(e);
       }
     }
     if (at !== s.length || stack.length !== 1) throw new Error('unbalanced markup');
   }
 }
 const frag = html => { const e = new El('div'); e.innerHTML = html; return e; };
+// The same elements, attributes and text, attribute order aside (an attribute removed and set again moves to the
+// end, as in a browser; the page is the same), and without the white space around the list.
+const norm = html => { const e = frag(html.trim()); e._all().forEach(x => x.attrs.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))); return e.innerHTML; };
 
 // ── The page: #airportGrid and the cards buildAirportCards() writes into it, as small-DOM elements ──
 function withDoc(app) {
@@ -460,7 +465,8 @@ test('TC-194-037 R4: tap 3 opens the groups and sub-groups and leaves the alert\
     const alertTexts = openPres(mine.pg.list('XXXA'));
     for (let k = 2; k <= 6; k++) {
       tap(mine.app, 'XXXA'); tap(twin.app, 'XXXA');
-      assert.equal(mine.pg.list('XXXA').innerHTML, twin.pg.list('XXXA').innerHTML, `${name}: tap ${k}: the issues list equals the never-pending card's`);
+      // norm: tap 1 drew the pending list afresh, without the card template's white space around it.
+      assert.equal(norm(mine.pg.list('XXXA').innerHTML), norm(twin.pg.list('XXXA').innerHTML), `${name}: tap ${k}: the issues list equals the never-pending card's`);
       assert.equal(mine.pg.paste('XXXA').style.display, twin.pg.paste('XXXA').style.display);
     }
     // Tap 7 opens (as tap 3): groups and sub-groups open, the alert's texts closed; tap 8 closes (as tap 4).
@@ -487,7 +493,7 @@ test('TC-194-037 R4: tap 3 opens the groups and sub-groups and leaves the alert\
   tap(mine.app, icao); tap(twin.app, icao);
   for (let k = 2; k <= 4; k++) {
     tap(mine.app, icao); tap(twin.app, icao);
-    assert.ok(mine.pg.list(icao).innerHTML === twin.pg.list(icao).innerHTML, `T1 DEST: tap ${k}: the issues list equals the never-pending card's`);
+    assert.ok(norm(mine.pg.list(icao).innerHTML) === norm(twin.pg.list(icao).innerHTML), `T1 DEST: tap ${k}: the issues list equals the never-pending card's`);
   }
 });
 
@@ -559,13 +565,15 @@ test('TC-194-039 R6: a redraw, a paste, a reset and a flight switch leave nothin
   {
     const { app } = syn('group');
     const s0 = sKeys(app), saved0 = JSON.stringify(app.S);
+    app.saveFlight();
+    const store0 = JSON.stringify(app.getFlights());
     tap(app, 'XXXA');
     assert.equal(kept(app), 1, 'after tap 1 the alert\'s texts are remembered for that card');
     assert.equal(run(app, '_aptAlertTexts instanceof Map'), true);
     assert.equal(sKeys(app), s0, 'not in S');
     assert.equal(JSON.stringify(app.S), saved0, 'S unchanged by the taps');
     app.saveFlight();
-    assert.ok(!/_aptAlertTexts|notam-raw-text|A0101/.test(JSON.stringify(app.getFlights())), 'nothing of it saved');
+    assert.equal(JSON.stringify(app.getFlights()), store0, 'nothing of it saved: the saved flight as before tap 1');
     assert.equal(run(app, '_aptAlerts instanceof Set'), true, '_aptAlerts stays a Set');
   }
   const redraws = {
