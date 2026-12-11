@@ -44,6 +44,7 @@
  *   TC-194-028  O-TBD-4-20: list order, not ETA order
  *   TC-194-029  the label carries no apt-badge class; refreshAptCard writes the status badge as on main
  *   TC-194-030  O-TBD-4-21 A: the pill clears no marker; a tap on a cause row or group header clears none
+ *   TC-194-031  a cause that cannot be read (a failing NOTAM read): the cards are built as without it; the tap clears
  *
  * Synthetic flights only (invented codes XXXO / XXXX / XXXA / XXXB, NOTAMs and TAFs, as in the approved
  * sketches). No fixture is read. All times are UTC.
@@ -105,11 +106,11 @@ function page(app, tops = {}) {
 const pill = app => { run(app, '_aptAlertSelect()'); app.switchFlightTab('airports'); };
 // A card for the header tap (toggleAptInputs): records _aptToggleAll's walk, the issues list it draws,
 // the paste boxes and the marker / label beside the code.
-function tapCard(app, icao, expanded = false) {
+function tapCard(app, icao, expanded = false, next = 'SPAN') {
   const fakes = withDoc(app);
   const hdr = { attrs: { 'aria-expanded': expanded ? 'true' : 'false' }, getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = v; } };
   const cls = new Set(['apt-card-icao', 'nt-red']);
-  const label = { tagName: 'SPAN', removed: false, remove() { this.removed = true; } };
+  const label = { tagName: next, removed: false, remove() { this.removed = true; } };   // next: the element after the code
   const icaoEl = { classList: { remove: (...c) => c.forEach(x => cls.delete(x)), add: (...c) => c.forEach(x => cls.add(x)), contains: c => cls.has(c) },
                    get nextElementSibling() { return label.removed ? null : label; } };
   const walks = [];
@@ -402,6 +403,14 @@ test('TC-194-014 first tap on a pending card: marker and label cleared, only the
   app.toggleAptInputs('XXXA');
   assert.equal(t.hdr.attrs['aria-expanded'], 'true');
   assert.equal(t.walks.length, 2, 'the third tap opens everything');
+  // A pending card without a label (NOTAM-only cause): the element after the code is the role line (a DIV); it stays.
+  const app2 = oneAlt(N_CLSD + N_PAPI); page(app2);
+  edit(app2, 'outZ', '1100');
+  assert.equal(causeOf(app2, 'XXXA').shown.wx || causeOf(app2, 'XXXA').shown.curfew, false, 'premise: no word');
+  const t2 = tapCard(app2, 'XXXA', false, 'DIV');
+  app2.toggleAptInputs('XXXA');
+  assert.equal(t2.label.removed, false, 'the role line is not removed');
+  assert.deepEqual(pending(app2), []);
   // A built card after the tap: no marker, no label, nothing drawn open.
   app.switchFlightTab('airports');
   assert.equal(labelOf(pg.html('XXXA'), 'XXXA'), '');
@@ -675,6 +684,16 @@ test('TC-194-027 O-TBD-4-25: two pending airports each draw their own cause, nei
   assert.equal(labelOf(pg2.html('XXXA'), 'XXXA'), '·WX');
   assert.equal(labelOf(pg2.html('XXXB'), 'XXXB'), '·CURFEW');
   assert.deepEqual(opened(issuesOf(pg2.html('XXXB'))), ['RWY 04/22', 'RWY 04/22 CLSD']);
+  // Raised in the other order (XXXA at the first edit, XXXB at the second) while XXXB is first in the list.
+  const app3 = flight({ alts: [{ icao: 'XXXB', role: 'EN ROUTE ALT', off: 200 }, { icao: 'XXXA', role: 'DEST ALT', off: 330 }],
+    data: { XXXA: { notams: nt('XXXA', 'A0109/26', 'RWY 09/27 CLSD', '1600', '1900') + N_PAPI }, XXXB: { notams: nt('XXXB', 'A0203/26', 'RWY 04/22 CLSD', '1600', '1700') } } });
+  const pg3 = page(app3);
+  edit(app3, 'outZ', '1100');                     // XXXA 1630: its closure; XXXB 1420: nothing yet
+  assert.deepEqual(pending(app3), ['XXXA'], 'premise');
+  edit(app3, 'outZ', '1220');                     // XXXB 1540: its closure; XXXA 1750: unchanged
+  assert.deepEqual(pending(app3), ['XXXA', 'XXXB'], 'premise: raised in this order');
+  assert.deepEqual(opened(issuesOf(pg3.html('XXXA'))), ['RWY 09/27', 'RWY 09/27 CLSD']);
+  assert.deepEqual(opened(issuesOf(pg3.html('XXXB'))), ['RWY 04/22', 'RWY 04/22 CLSD']);
 });
 
 // ══ TC-194-028 ══════════════════════════════════════════════════════════════
@@ -721,9 +740,30 @@ test('TC-194-030 O-TBD-4-21 A: the pill clears the icon and no marker; a tap on 
   assert.equal(labelOf(pg.html('XXXB'), 'XXXB'), '·CURFEW');
   // A tap on the cause row and on its group header (toggleNotamItem / toggleNotamGroup).
   const body = { hidden: false, hasAttribute() { return this.hidden; }, setAttribute() { this.hidden = true; }, removeAttribute() { this.hidden = false; } };
-  const hdr = { nextElementSibling: body, querySelector: () => null };
+  const hdr = { nextElementSibling: body, querySelector: () => null, closest: () => ({ id: 'apc-XXXA' }), parentElement: null };
   run(app, 'toggleNotamItem')(hdr);
   run(app, 'toggleNotamGroup')(hdr);
   assert.deepEqual(pending(app).sort(), ['XXXA', 'XXXB'], 'no marker cleared by a row or group tap');
   assert.ok(causeOf(app, 'XXXA'));
+});
+
+// ══ TC-194-031 ══════════════════════════════════════════════════════════════
+// The cause's own NOTAM read (_aptNotamEval, needed for a NOTAM-key cause) is made to fail after the alert is
+// raised: the Airport card is still built, the failing airport's card as without a cause, and its tap still clears.
+test('TC-194-031 a cause that cannot be read: the cards are built as without it; the tap still clears the marker', () => {
+  const apron3 = nt('XXXA', 'A0111/26', 'APRON 3 CLSD', '1600', '1700');
+  const app = oneAlt(apron3 + N_CLSD + N_PAPI); const pg = page(app);
+  edit(app, 'outZ', '1100');
+  assert.deepEqual(causeOf(app, 'XXXA').shown.keys.sort(), [key('XXXA', 'A0101/26'), key('XXXA', 'A0111/26')], 'premise: NOTAM-key causes');
+  const real = app.sandbox._aptNotamEval;
+  app.sandbox._aptNotamEval = () => { throw new Error('test fault'); };
+  assert.doesNotThrow(() => app.switchFlightTab('airports'), 'the Airport card is built');
+  const h = pg.html('XXXA');
+  assert.equal(markerOf(h, 'XXXA'), 'apt-card-icao nt-red', 'the marker stays (the alert is pending)');
+  assert.deepEqual(opened(issuesOf(h)), [], 'nothing drawn open: the card as without a cause');
+  const t = tapCard(app, 'XXXA');
+  assert.doesNotThrow(() => app.toggleAptInputs('XXXA'));
+  assert.deepEqual(pending(app), [], 'the tap clears the marker');
+  assert.equal(t.paste.style.display, 'flex');
+  app.sandbox._aptNotamEval = real;
 });

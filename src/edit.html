@@ -304,15 +304,41 @@ function _aptAlertDiff(b, a) {
   return worse ? 'worse' : better ? 'better' : 'same';
 }
 
+// D-TBD-4-6: what got worse from b to a, by the rules of _aptAlertDiff: wx when the weather part's
+// level rose or a weather rule kind is new or higher (never a word in a NOTAM, F-62); curfew when its
+// level rose; keys: the NOTAMs (ID keys, D43) new or higher. Levels and keys only.
+function _aptAlertCauses(b, a) {
+  const c = { wx: false, curfew: false, keys: [] };
+  if (!b || !a) return c;
+  const rose = p => { const rb = _aptAlertRank(b[p]), ra = _aptAlertRank(a[p]); return !!rb && !!ra && ra > rb; };
+  const up = k => Object.keys(a[k] || {}).filter(id => _aptAlertRank(a[k][id]) > _aptAlertRank((b[k] || {})[id]));
+  c.wx = rose('wx') || up('wxKinds').length > 0;
+  c.curfew = rose('curfew');
+  c.keys = up('notamIds');
+  return c;
+}
+
 // A worse airport gets an alert (again, if it was opened) and turns the AIRPORT CARD ICON red
 // (again, if it was selected: D-TBD-4-7); an improved one loses its pending alert; an unchanged
 // one keeps what it had (D-TBD-4-4).
+// D-TBD-4-6 (O-TBD-4-28 C, falling back to A): a pending airport keeps the status from before its
+// alert was raised (a later worsening does not replace it); after every edit its causes are the
+// current status against that, or, when that finds none, those of its latest worsening edit.
 function _aptAlertApply(before, after) {
   if (!before || !after) return;
   Object.keys(after).forEach(icao => {
     const d = _aptAlertDiff(before[icao], after[icao]);
-    if (d === 'worse') { _aptAlerts.add(icao); _aptAlertIcon = true; }
-    else if (d === 'better') _aptAlerts.delete(icao);
+    if (d === 'worse') {
+      const was = _aptAlerts.has(icao) && _aptAlertCause.get(icao);
+      _aptAlertCause.set(icao, { base: was ? was.base : before[icao], last: _aptAlertCauses(before[icao], after[icao]) });
+      _aptAlerts.add(icao); _aptAlertIcon = true;
+    }
+    else if (d === 'better') { _aptAlerts.delete(icao); _aptAlertCause.delete(icao); }
+    const p = _aptAlerts.has(icao) && _aptAlertCause.get(icao);
+    if (p) {
+      const now = _aptAlertCauses(p.base, after[icao]);
+      p.shown = now.wx || now.curfew || now.keys.length ? now : p.last;
+    }
   });
   _aptAlertSyncTab();
 }
@@ -344,9 +370,13 @@ function toggleNotamItem(hdrEl) {
 // Renders rwyGroups Map (from evalNotams) as collapsible runway/taxiway rows.
 // Each group collapses to show individual NOTAM items.
 // Each item collapses to show raw NOTAM text.
-function renderNotamGroups(rwyGroups) {
+// D-TBD-4-6 (O-TBD-4-24 N1): cause = the ID keys of a pending alert's cause NOTAMs (a Set) or none:
+// a cause row's raw text, its sub-group and its group are drawn open; everything else as before.
+function renderNotamGroups(rwyGroups, cause) {
   if (!rwyGroups || !rwyGroups.size) return '';
   const CHEV = `<svg class="notam-chev" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6.5 6L1 13"/></svg>`;
+  const CHEV_OPEN = CHEV.replace('class="notam-chev"', 'class="notam-chev open"');
+  const _isCause = item => !!(cause && cause.size && item.notamRaw && cause.has(_aptNotamKey(item.notamRaw)));
 
   // ── Sub-category classifier (runway groups only) ──────────────────────
   // Uses item label/rowLabel to bucket each NOTAM into a display category.
@@ -386,13 +416,14 @@ function renderNotamGroups(rwyGroups) {
     const ic  = item.level === 'red' ? 'r' : 'y';
     const lbl = esc(item.rowLabel || item.label || '');
     const raw = (item.notamRaw || '').trim();
+    const open = _isCause(item);
     let h = `<div class="notam-item"${extraStyle ? ` style="${extraStyle}"` : ''}>`;
     h += `<div class="notam-item-hdr" onclick="toggleNotamItem(this)">`;
     h += `<span class="notam-dot ${ic}"></span>`;
     h += `<span class="notam-item-label">${lbl}</span>`;
-    if (raw) h += CHEV;
+    if (raw) h += open ? CHEV_OPEN : CHEV;
     h += `</div>`;
-    if (raw) h += `<pre class="notam-raw-text" hidden>${esc(raw)}</pre>`;
+    if (raw) h += `<pre class="notam-raw-text"${open ? '' : ' hidden'}>${esc(raw)}</pre>`;
     h += `</div>`;
     return h;
   }
@@ -415,13 +446,14 @@ function renderNotamGroups(rwyGroups) {
     const dotCls = worst === 'red' ? 'r' : 'y';
     if (items.length === 1) return _renderItem(items[0]);
     // Multi-item: collapsible sub-group, indented body
+    const open = items.some(_isCause);
     let h = `<div class="notam-item">`;
     h += `<div class="notam-item-hdr" onclick="toggleNotamItem(this)">`;
     h += `<span class="notam-dot ${dotCls}"></span>`;
     h += `<span class="notam-item-label" style="font-weight:600">${esc(SUB_LABELS[cat])} (${items.length})</span>`;
-    h += CHEV;
+    h += open ? CHEV_OPEN : CHEV;
     h += `</div>`;
-    h += `<div hidden style="padding-left:14px">`;
+    h += `<div${open ? '' : ' hidden'} style="padding-left:14px">`;
     items.forEach(item => { h += _renderItem(item); });
     h += `</div>`;
     h += `</div>`;
@@ -438,13 +470,14 @@ function renderNotamGroups(rwyGroups) {
 
     const grpWorst = opItems.reduce((w, i) => (_RANK[i.level] > _RANK[w]) ? i.level : w, 'green');
     const dotCls   = grpWorst === 'red' ? 'r' : 'y';
+    const open     = opItems.some(_isCause);
 
     // ── Taxiway group — flat collapsible (unchanged) ──────────────────
     if (grp.groupType === 'taxiway') {
       h += `<div class="notam-group"><div class="notam-group-hdr" onclick="toggleNotamGroup(this)">`;
       h += `<span class="notam-dot y"></span>`;
-      h += `<span class="notam-group-label">Taxiway NOTAMs</span>${CHEV}</div>`;
-      h += `<div class="notam-group-body" hidden>`;
+      h += `<span class="notam-group-label">Taxiway NOTAMs</span>${open ? CHEV_OPEN : CHEV}</div>`;
+      h += `<div class="notam-group-body"${open ? '' : ' hidden'}>`;
       opItems.forEach(item => { h += _renderItem(item); });
       h += `</div></div>`;
       continue;
@@ -457,8 +490,8 @@ function renderNotamGroups(rwyGroups) {
       } else {
         h += `<div class="notam-group"><div class="notam-group-hdr" onclick="toggleNotamGroup(this)">`;
         h += `<span class="notam-dot ${dotCls}"></span>`;
-        h += `<span class="notam-group-label">General NOTAMs</span>${CHEV}</div>`;
-        h += `<div class="notam-group-body" hidden>`;
+        h += `<span class="notam-group-label">General NOTAMs</span>${open ? CHEV_OPEN : CHEV}</div>`;
+        h += `<div class="notam-group-body"${open ? '' : ' hidden'}>`;
         opItems.forEach(item => { h += _renderItem(item); });
         h += `</div></div>`;
       }
@@ -476,9 +509,9 @@ function renderNotamGroups(rwyGroups) {
     h += `<div class="notam-group">`;
     h += `<div class="notam-group-hdr" onclick="toggleNotamGroup(this)">`;
     h += `<span class="notam-dot ${dotCls}"></span>`;
-    h += `<span class="notam-group-label">${esc(rwyLabel)}</span>${CHEV}`;
+    h += `<span class="notam-group-label">${esc(rwyLabel)}</span>${open ? CHEV_OPEN : CHEV}`;
     h += `</div>`;
-    h += `<div class="notam-group-body" hidden>`;
+    h += `<div class="notam-group-body"${open ? '' : ' hidden'}>`;
 
     // Render each sub-category in priority order
     for (const cat of ['CLOSED', 'TKOF_MIN', 'APPROACH', 'LIGHTING', 'PROCEDURE', 'OTHER']) {
@@ -499,7 +532,11 @@ function renderNotamGroups(rwyGroups) {
 //   3. NOTAM groups — collapsible runway/taxiway structure from rwyGroups
 //   4. SIDs group   — ORIG card only: collapsible, start expanded, LAST
 //   5. Green fallback if none of the above has any operational issues
-function renderAptIssues(status) {
+// D-TBD-4-6: cause = a pending alert's cause (_aptAlertView: keys, rows) or none. Its NOTAMs are drawn
+// open (renderNotamGroups); a cause NOTAM with no row of its own is drawn as a row in General NOTAMs
+// while the alert is pending (O-TBD-4-27 U3).
+function renderAptIssues(status, cause) {
+  const keys = cause ? cause.keys : null;
   // Chevrons: group-level starts expanded (.open); item-level starts collapsed
   const CHEV_OPEN = `<svg class="notam-chev open" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6.5 6L1 13"/></svg>`;
   const CHEV      = `<svg class="notam-chev" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6.5 6L1 13"/></svg>`;
@@ -509,13 +546,14 @@ function renderAptIssues(status) {
     const ic  = item.level === 'red' ? 'r' : 'y';
     const lbl = esc(item.rowLabel || item.label || '');
     const raw = (item.notamRaw || '').trim();
+    const open = !!(raw && keys && keys.has(_aptNotamKey(item.notamRaw)));
     let ih = `<div class="notam-item">`;
     ih += `<div class="notam-item-hdr" onclick="toggleNotamItem(this)">`;
     ih += `<span class="notam-dot ${ic}"></span>`;
     ih += `<span class="notam-item-label">${lbl}</span>`;
-    if (raw) ih += CHEV;
+    if (raw) ih += open ? CHEV_OPEN : CHEV;
     ih += `</div>`;
-    if (raw) ih += `<pre class="notam-raw-text" hidden>${esc(raw)}</pre>`;
+    if (raw) ih += `<pre class="notam-raw-text"${open ? '' : ' hidden'}>${esc(raw)}</pre>`;
     ih += `</div>`;
     return ih;
   }
@@ -548,7 +586,7 @@ function renderAptIssues(status) {
   // 3a. Runway groups only — renders before SIDs
   if (status.rwyGroups && status.rwyGroups.size) {
     const rwMap  = new Map([...status.rwyGroups].filter(([, g]) => g.groupType === 'runway'));
-    const ng = renderNotamGroups(rwMap);
+    const ng = renderNotamGroups(rwMap, keys);
     if (ng) h += ng;
   }
 
@@ -558,9 +596,14 @@ function renderAptIssues(status) {
   if (sidIssues.length) h += _renderSidStarGroup('SIDs', sidIssues);
 
   // 3b. Non-runway groups (taxiways, general) — renders after SIDs
-  if (status.rwyGroups && status.rwyGroups.size) {
-    const restMap = new Map([...status.rwyGroups].filter(([, g]) => g.groupType !== 'runway'));
-    const ng = renderNotamGroups(restMap);
+  const u3 = cause && cause.rows.length ? cause.rows : null;
+  if ((status.rwyGroups && status.rwyGroups.size) || u3) {
+    const restMap = new Map([...(status.rwyGroups || [])].filter(([, g]) => g.groupType !== 'runway'));
+    if (u3) {   // D-TBD-4-6 (O-TBD-4-27 U3): the existing General group, or a new one, as the module would key it
+      const g = restMap.get('GENERAL');
+      restMap.set('GENERAL', { rwy: null, groupType: 'general', label: '', ...(g || {}), items: [...(g ? g.items : []), ...u3] });
+    }
+    const ng = renderNotamGroups(restMap, keys);
     if (ng) h += ng;
   }
 

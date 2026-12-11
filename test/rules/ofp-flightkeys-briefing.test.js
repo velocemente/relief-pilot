@@ -36,7 +36,7 @@
  *   TC-162-031  E-WINS (row 48; D46, D55, SME-17/21/23; D66): the 3 "* PRIO *" airports (L15 PWAK, L20 CYXY,
  *               L22 EPPW) and no other; ewinsWindow '' (fails if a validity window comes back); ewinsRole = the
  *               airport's role codes (EPPW departure); NavBlue's faults NB-F6 / NB-F7 logged, not copied
- *   TC-162-034  D66 in the app: src/airports.html line 297 and the app's extractEtaWindow (harness) read the
+ *   TC-162-034  D66 in the app: src/airports.html line 299 and the app's extractEtaWindow (harness) read the
  *               E-WINS forecast in the airport's normal window; control: the NB-F6 window would not
  *   TC-162-032  weather synthetic: report split by indent + keyword; wrapped TAF groups kept; empty state;
  *               PRIO positive and negative; weatherRaw (D65) as printed
@@ -865,10 +865,10 @@ if (!FIXTURES) {
     console.log('TC-162-031: ' + ew.map(x => `${x[0]} window '${x[1]}' role ${x[2]}`).join('; ') + ' | NavBlue on the same forecast: ' + nbFaults.join('; '));
   });
 
-  test('TC-162-034 D66 in the app: line 297 + the app\'s TAF window reader give the E-WINS forecast the airport\'s normal window', () => {
-    // src/airports.html line 297 (evalAirport): the window for an E-WINS airport
-    const line297 = fs.readFileSync(path.join(ROOT, 'src', 'airports.html'), 'utf8').split('\n')[296];
-    assert.match(line297, /var effectiveWin = isEwins \? \(_ewRef\.ewinsWindow\s+\|\| wxWindowOverride\) : wxWindowOverride;/, 'line 297 as cited');
+  test('TC-162-034 D66 in the app: line 299 + the app\'s TAF window reader give the E-WINS forecast the airport\'s normal window', () => {
+    // src/airports.html line 299 (evalAirport): the window for an E-WINS airport
+    const line299 = fs.readFileSync(path.join(ROOT, 'src', 'airports.html'), 'utf8').split('\n')[298];
+    assert.match(line299, /var effectiveWin = isEwins \? \(_ewRef\.ewinsWindow\s+\|\| wxWindowOverride\) : wxWindowOverride;/, 'line 299 as cited');
     const effectiveWin = (a, override) => a.ewinsWindow || override;      // that expression, for an E-WINS airport
     const app = require('../harness').loadApp();
     let n = 0, differOld = 0;

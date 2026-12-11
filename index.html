@@ -7246,7 +7246,7 @@ function switchFlightTab(tab, render = true) {
 
   // Trigger data load for the activated tab
   if (!render) return;
-  if (tab === 'airports')  buildAirportCards();
+  if (tab === 'airports')  { buildAirportCards(); _aptAlertScrollFirst(); }
   if (tab === 'alternates') buildAltRouteCards();
   if (tab === 'ofp')        loadOFPPanel();
   _saveResumeView();
@@ -7265,6 +7265,7 @@ function _aptAlertSyncTab() {
 // once; each airport's marker stays until its card is opened. A resume or a flight load that
 // shows the Airport card (switchFlightTab) is not a selection.
 function _aptAlertSelect() {
+  _aptAlertScroll = _aptAlertIcon && _aptAlerts.size > 0;   // D-TBD-4-6 (O-TBD-4-20): only the tap that clears a red icon
   _aptAlertIcon = false;
   _aptAlertSyncTab();
 }
@@ -7692,6 +7693,14 @@ let _aptAlerts    = new Set();
 // D-TBD-4-7: the AIRPORT CARD ICON is red (a newer worsening than the crew's last selection of it).
 // In memory with _aptAlerts: not in S, not saved; cleared with them.
 let _aptAlertIcon = false;
+// D-TBD-4-6: per pending airport (ICAO), what its alert is about, for the display only:
+// { base: its _aptAlertSnap() entry from before the alert was raised (O-TBD-4-28 C), last: the causes
+// of its latest worsening edit, shown: the causes drawn }. Levels, rule kinds and NOTAM ID keys only,
+// no text. In memory with _aptAlerts: not in S, not saved; cleared with them.
+let _aptAlertCause  = new Map();
+// D-TBD-4-6 (O-TBD-4-20): the Airports pill tap cleared a red icon; the Airport card it opens scrolls
+// once to the first pending airport. In memory only.
+let _aptAlertScroll = false;
 
 // Recalculate DEST ETA and all alt ETAs from current outZ
 // ── IMPORTANT: New flight = clean slate. No data carries between flights. ──
@@ -7747,7 +7756,7 @@ function resetStateForNewFlight() {
   _ofpTexts = null;
   _ofpPills = null;
   _pdfDocProxy = null;
-  _aptAlerts.clear(); _aptAlertIcon = false; _aptAlertSyncTab();   // Item 4: no status-change alert carries to another flight
+  _aptAlerts.clear(); _aptAlertCause.clear(); _aptAlertScroll = false; _aptAlertIcon = false; _aptAlertSyncTab();   // Item 4: no status-change alert carries to another flight
   _fcirActive = false;
   window._flightDateISO = '';
   _tlClear();
@@ -17238,15 +17247,41 @@ function _aptAlertDiff(b, a) {
   return worse ? 'worse' : better ? 'better' : 'same';
 }
 
+// D-TBD-4-6: what got worse from b to a, by the rules of _aptAlertDiff: wx when the weather part's
+// level rose or a weather rule kind is new or higher (never a word in a NOTAM, F-62); curfew when its
+// level rose; keys: the NOTAMs (ID keys, D43) new or higher. Levels and keys only.
+function _aptAlertCauses(b, a) {
+  const c = { wx: false, curfew: false, keys: [] };
+  if (!b || !a) return c;
+  const rose = p => { const rb = _aptAlertRank(b[p]), ra = _aptAlertRank(a[p]); return !!rb && !!ra && ra > rb; };
+  const up = k => Object.keys(a[k] || {}).filter(id => _aptAlertRank(a[k][id]) > _aptAlertRank((b[k] || {})[id]));
+  c.wx = rose('wx') || up('wxKinds').length > 0;
+  c.curfew = rose('curfew');
+  c.keys = up('notamIds');
+  return c;
+}
+
 // A worse airport gets an alert (again, if it was opened) and turns the AIRPORT CARD ICON red
 // (again, if it was selected: D-TBD-4-7); an improved one loses its pending alert; an unchanged
 // one keeps what it had (D-TBD-4-4).
+// D-TBD-4-6 (O-TBD-4-28 C, falling back to A): a pending airport keeps the status from before its
+// alert was raised (a later worsening does not replace it); after every edit its causes are the
+// current status against that, or, when that finds none, those of its latest worsening edit.
 function _aptAlertApply(before, after) {
   if (!before || !after) return;
   Object.keys(after).forEach(icao => {
     const d = _aptAlertDiff(before[icao], after[icao]);
-    if (d === 'worse') { _aptAlerts.add(icao); _aptAlertIcon = true; }
-    else if (d === 'better') _aptAlerts.delete(icao);
+    if (d === 'worse') {
+      const was = _aptAlerts.has(icao) && _aptAlertCause.get(icao);
+      _aptAlertCause.set(icao, { base: was ? was.base : before[icao], last: _aptAlertCauses(before[icao], after[icao]) });
+      _aptAlerts.add(icao); _aptAlertIcon = true;
+    }
+    else if (d === 'better') { _aptAlerts.delete(icao); _aptAlertCause.delete(icao); }
+    const p = _aptAlerts.has(icao) && _aptAlertCause.get(icao);
+    if (p) {
+      const now = _aptAlertCauses(p.base, after[icao]);
+      p.shown = now.wx || now.curfew || now.keys.length ? now : p.last;
+    }
   });
   _aptAlertSyncTab();
 }
@@ -17278,9 +17313,13 @@ function toggleNotamItem(hdrEl) {
 // Renders rwyGroups Map (from evalNotams) as collapsible runway/taxiway rows.
 // Each group collapses to show individual NOTAM items.
 // Each item collapses to show raw NOTAM text.
-function renderNotamGroups(rwyGroups) {
+// D-TBD-4-6 (O-TBD-4-24 N1): cause = the ID keys of a pending alert's cause NOTAMs (a Set) or none:
+// a cause row's raw text, its sub-group and its group are drawn open; everything else as before.
+function renderNotamGroups(rwyGroups, cause) {
   if (!rwyGroups || !rwyGroups.size) return '';
   const CHEV = `<svg class="notam-chev" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6.5 6L1 13"/></svg>`;
+  const CHEV_OPEN = CHEV.replace('class="notam-chev"', 'class="notam-chev open"');
+  const _isCause = item => !!(cause && cause.size && item.notamRaw && cause.has(_aptNotamKey(item.notamRaw)));
 
   // ── Sub-category classifier (runway groups only) ──────────────────────
   // Uses item label/rowLabel to bucket each NOTAM into a display category.
@@ -17320,13 +17359,14 @@ function renderNotamGroups(rwyGroups) {
     const ic  = item.level === 'red' ? 'r' : 'y';
     const lbl = esc(item.rowLabel || item.label || '');
     const raw = (item.notamRaw || '').trim();
+    const open = _isCause(item);
     let h = `<div class="notam-item"${extraStyle ? ` style="${extraStyle}"` : ''}>`;
     h += `<div class="notam-item-hdr" onclick="toggleNotamItem(this)">`;
     h += `<span class="notam-dot ${ic}"></span>`;
     h += `<span class="notam-item-label">${lbl}</span>`;
-    if (raw) h += CHEV;
+    if (raw) h += open ? CHEV_OPEN : CHEV;
     h += `</div>`;
-    if (raw) h += `<pre class="notam-raw-text" hidden>${esc(raw)}</pre>`;
+    if (raw) h += `<pre class="notam-raw-text"${open ? '' : ' hidden'}>${esc(raw)}</pre>`;
     h += `</div>`;
     return h;
   }
@@ -17349,13 +17389,14 @@ function renderNotamGroups(rwyGroups) {
     const dotCls = worst === 'red' ? 'r' : 'y';
     if (items.length === 1) return _renderItem(items[0]);
     // Multi-item: collapsible sub-group, indented body
+    const open = items.some(_isCause);
     let h = `<div class="notam-item">`;
     h += `<div class="notam-item-hdr" onclick="toggleNotamItem(this)">`;
     h += `<span class="notam-dot ${dotCls}"></span>`;
     h += `<span class="notam-item-label" style="font-weight:600">${esc(SUB_LABELS[cat])} (${items.length})</span>`;
-    h += CHEV;
+    h += open ? CHEV_OPEN : CHEV;
     h += `</div>`;
-    h += `<div hidden style="padding-left:14px">`;
+    h += `<div${open ? '' : ' hidden'} style="padding-left:14px">`;
     items.forEach(item => { h += _renderItem(item); });
     h += `</div>`;
     h += `</div>`;
@@ -17372,13 +17413,14 @@ function renderNotamGroups(rwyGroups) {
 
     const grpWorst = opItems.reduce((w, i) => (_RANK[i.level] > _RANK[w]) ? i.level : w, 'green');
     const dotCls   = grpWorst === 'red' ? 'r' : 'y';
+    const open     = opItems.some(_isCause);
 
     // ── Taxiway group — flat collapsible (unchanged) ──────────────────
     if (grp.groupType === 'taxiway') {
       h += `<div class="notam-group"><div class="notam-group-hdr" onclick="toggleNotamGroup(this)">`;
       h += `<span class="notam-dot y"></span>`;
-      h += `<span class="notam-group-label">Taxiway NOTAMs</span>${CHEV}</div>`;
-      h += `<div class="notam-group-body" hidden>`;
+      h += `<span class="notam-group-label">Taxiway NOTAMs</span>${open ? CHEV_OPEN : CHEV}</div>`;
+      h += `<div class="notam-group-body"${open ? '' : ' hidden'}>`;
       opItems.forEach(item => { h += _renderItem(item); });
       h += `</div></div>`;
       continue;
@@ -17391,8 +17433,8 @@ function renderNotamGroups(rwyGroups) {
       } else {
         h += `<div class="notam-group"><div class="notam-group-hdr" onclick="toggleNotamGroup(this)">`;
         h += `<span class="notam-dot ${dotCls}"></span>`;
-        h += `<span class="notam-group-label">General NOTAMs</span>${CHEV}</div>`;
-        h += `<div class="notam-group-body" hidden>`;
+        h += `<span class="notam-group-label">General NOTAMs</span>${open ? CHEV_OPEN : CHEV}</div>`;
+        h += `<div class="notam-group-body"${open ? '' : ' hidden'}>`;
         opItems.forEach(item => { h += _renderItem(item); });
         h += `</div></div>`;
       }
@@ -17410,9 +17452,9 @@ function renderNotamGroups(rwyGroups) {
     h += `<div class="notam-group">`;
     h += `<div class="notam-group-hdr" onclick="toggleNotamGroup(this)">`;
     h += `<span class="notam-dot ${dotCls}"></span>`;
-    h += `<span class="notam-group-label">${esc(rwyLabel)}</span>${CHEV}`;
+    h += `<span class="notam-group-label">${esc(rwyLabel)}</span>${open ? CHEV_OPEN : CHEV}`;
     h += `</div>`;
-    h += `<div class="notam-group-body" hidden>`;
+    h += `<div class="notam-group-body"${open ? '' : ' hidden'}>`;
 
     // Render each sub-category in priority order
     for (const cat of ['CLOSED', 'TKOF_MIN', 'APPROACH', 'LIGHTING', 'PROCEDURE', 'OTHER']) {
@@ -17433,7 +17475,11 @@ function renderNotamGroups(rwyGroups) {
 //   3. NOTAM groups — collapsible runway/taxiway structure from rwyGroups
 //   4. SIDs group   — ORIG card only: collapsible, start expanded, LAST
 //   5. Green fallback if none of the above has any operational issues
-function renderAptIssues(status) {
+// D-TBD-4-6: cause = a pending alert's cause (_aptAlertView: keys, rows) or none. Its NOTAMs are drawn
+// open (renderNotamGroups); a cause NOTAM with no row of its own is drawn as a row in General NOTAMs
+// while the alert is pending (O-TBD-4-27 U3).
+function renderAptIssues(status, cause) {
+  const keys = cause ? cause.keys : null;
   // Chevrons: group-level starts expanded (.open); item-level starts collapsed
   const CHEV_OPEN = `<svg class="notam-chev open" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6.5 6L1 13"/></svg>`;
   const CHEV      = `<svg class="notam-chev" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6.5 6L1 13"/></svg>`;
@@ -17443,13 +17489,14 @@ function renderAptIssues(status) {
     const ic  = item.level === 'red' ? 'r' : 'y';
     const lbl = esc(item.rowLabel || item.label || '');
     const raw = (item.notamRaw || '').trim();
+    const open = !!(raw && keys && keys.has(_aptNotamKey(item.notamRaw)));
     let ih = `<div class="notam-item">`;
     ih += `<div class="notam-item-hdr" onclick="toggleNotamItem(this)">`;
     ih += `<span class="notam-dot ${ic}"></span>`;
     ih += `<span class="notam-item-label">${lbl}</span>`;
-    if (raw) ih += CHEV;
+    if (raw) ih += open ? CHEV_OPEN : CHEV;
     ih += `</div>`;
-    if (raw) ih += `<pre class="notam-raw-text" hidden>${esc(raw)}</pre>`;
+    if (raw) ih += `<pre class="notam-raw-text"${open ? '' : ' hidden'}>${esc(raw)}</pre>`;
     ih += `</div>`;
     return ih;
   }
@@ -17482,7 +17529,7 @@ function renderAptIssues(status) {
   // 3a. Runway groups only — renders before SIDs
   if (status.rwyGroups && status.rwyGroups.size) {
     const rwMap  = new Map([...status.rwyGroups].filter(([, g]) => g.groupType === 'runway'));
-    const ng = renderNotamGroups(rwMap);
+    const ng = renderNotamGroups(rwMap, keys);
     if (ng) h += ng;
   }
 
@@ -17492,9 +17539,14 @@ function renderAptIssues(status) {
   if (sidIssues.length) h += _renderSidStarGroup('SIDs', sidIssues);
 
   // 3b. Non-runway groups (taxiways, general) — renders after SIDs
-  if (status.rwyGroups && status.rwyGroups.size) {
-    const restMap = new Map([...status.rwyGroups].filter(([, g]) => g.groupType !== 'runway'));
-    const ng = renderNotamGroups(restMap);
+  const u3 = cause && cause.rows.length ? cause.rows : null;
+  if ((status.rwyGroups && status.rwyGroups.size) || u3) {
+    const restMap = new Map([...(status.rwyGroups || [])].filter(([, g]) => g.groupType !== 'runway'));
+    if (u3) {   // D-TBD-4-6 (O-TBD-4-27 U3): the existing General group, or a new one, as the module would key it
+      const g = restMap.get('GENERAL');
+      restMap.set('GENERAL', { rwy: null, groupType: 'general', label: '', ...(g || {}), items: [...(g ? g.items : []), ...u3] });
+    }
+    const ng = renderNotamGroups(restMap, keys);
     if (ng) h += ng;
   }
 
@@ -17720,6 +17772,7 @@ function buildAirportCards() {
 
     // ── Curfew evaluation for this airport ──
     const cf = evalCurfew(apt.icao, apt.eta, apt.role);
+    const cause = _aptAlertView(apt, data, status), causeLbl = _aptAlertLabel(cause, status, cf.color);   // D-TBD-4-6
     const hasCurfew = cf.color !== 'none';
     const curfewColor = { green:'var(--sys-green)', yellow:'var(--sys-yellow)', red:'var(--sys-red)' }[cf.color] || '';
     const curfewLabel = cf.color === 'red'   ? 'CURFEW' :
@@ -17742,7 +17795,7 @@ function buildAirportCards() {
       <div class="apt-card-header" onclick="toggleAptInputs('${apt.icao}')" aria-expanded="false" role="button">
         <div class="apt-status-indicator" style="background:${dotColor}"></div>
         <div class="apt-card-titles">
-          <div class="${['apt-card-icao', _aptAlertMark(apt.icao, status.color, cf.color)].filter(Boolean).join(' ')}">${apt.icao}</div>
+          ${causeLbl ? '<div style="display:flex;align-items:baseline">' : ''}<div class="${['apt-card-icao', _aptAlertMark(apt.icao, status.color, cf.color)].filter(Boolean).join(' ')}">${apt.icao}</div>${causeLbl ? `<span>${causeLbl}</span></div>` : ''}
           <div class="apt-card-role">${apt.role}</div>
         </div>
         <div class="apt-eta-block">
@@ -17754,7 +17807,7 @@ function buildAirportCards() {
         <svg class="cell-chevron" viewBox="0 0 9 14" aria-hidden="true" style="transform:rotate(90deg)"><path d="M1 1l6.5 6L1 13"/></svg>
       </div>
       <div class="apt-issues-list" id="api-${apt.icao}">
-        ${renderAptIssues(status)}
+        ${renderAptIssues(status, cause)}
       </div>
       ${hasCurfew ? `
       <div class="apt-curfew-row" onclick="showCurfewDetail('${apt.icao}')" role="button" aria-label="Curfew detail for ${apt.icao}" style="border-top:0.5px solid var(--sep)">
@@ -17814,7 +17867,8 @@ function toggleAptInputs(icao) {   // O-156 / O-161: the display groups and sub-
   const card = document.getElementById(`apc-${icao}`), hdr = card.querySelector('.apt-card-header');
   const open = hdr.getAttribute('aria-expanded') !== 'true';
   hdr.setAttribute('aria-expanded', open ? 'true' : 'false');
-  _aptToggleAll(card, open); _aptTogglePaste(document.getElementById(`api-in-${icao}`)); if (open) _aptAlertOpen(icao);   // Item 4: opening clears its alert
+  if (open && _aptAlerts.has(icao)) _aptAlertShowCause(icao); else _aptToggleAll(card, open);   // D-TBD-4-6: a pending card's first tap opens only its cause
+  _aptTogglePaste(document.getElementById(`api-in-${icao}`)); if (open) _aptAlertOpen(icao);   // Item 4: opening clears its alert
 }
 
 function updateApt(icao, field, value) {
@@ -17836,7 +17890,7 @@ function refreshAptCard(icao) {
   const badge = card.querySelector('.apt-badge');
   badge.className = `apt-badge ${sc}`; badge.textContent = sl;
   const issuesList = document.getElementById(`api-${icao}`);
-  if (issuesList) issuesList.innerHTML = renderAptIssues(status);
+  if (issuesList) issuesList.innerHTML = renderAptIssues(status, _aptAlertView(apt, data, status));   // F-82: a pending cause stays open
 }
 
 // ═══════════════════════════════════════════════════════
@@ -18648,10 +18702,75 @@ function _aptAlertMark(icao, cardColor, curfewColor) {
 // drawn as before, and the tab button cleared once no alert is pending.
 function _aptAlertOpen(icao) {
   if (!_aptAlerts.delete(icao)) return;
+  _aptAlertCause.delete(icao);   // D-TBD-4-6: the cause goes with the alert
   const card = document.getElementById(`apc-${icao}`);
   const el = card && card.querySelector('.apt-card-icao');
   if (el) el.classList.remove('nt-red', 'nt-yel');
+  const lbl = el && el.nextElementSibling;   // D-TBD-4-6: the WX / CURFEW words (the only <span> beside the code)
+  if (lbl && lbl.tagName === 'SPAN') lbl.remove();
   _aptAlertSyncTab();
+}
+
+// D-TBD-4-6: what a pending airport's card shows of its cause, or null: { keys: the cause NOTAMs' ID keys
+// (opened where the card has their rows), rows: the cause NOTAMs the card has no row for (the NOTAM
+// module's own items, drawn in General NOTAMs while pending: O-TBD-4-27 U3), wx, curfew (the words) }.
+// A NOTAM no longer in effect has no item, so nothing of it is drawn (O-TBD-4-28). The display must never
+// cost the crew the card: a cause that cannot be read is null, and the card is drawn as without it.
+function _aptAlertView(apt, data, status) {
+  const p = _aptAlerts.has(apt.icao) && _aptAlertCause.get(apt.icao);
+  if (!p || !p.shown) return null;
+  try {
+    const keys = new Set(p.shown.keys), rows = [];
+    if (keys.size && data.notams && data.notams.trim()) {
+      const drawn = new Set();
+      const add = i => { if (i.notamRaw) drawn.add(_aptNotamKey(i.notamRaw)); };
+      for (const g of (status.rwyGroups || new Map()).values()) (g.items || []).filter(i => i.level === 'red' || i.level === 'yellow').forEach(add);
+      (status.sidIssues || []).forEach(add); (status.starIssues || []).forEach(add);
+      _aptNotamEval(apt, data.notams).issues.forEach(i => {
+        if (!i.notamRaw || _aptAlertRank(i.level) < 2) return;
+        const k = _aptNotamKey(i.notamRaw);
+        if (keys.has(k) && !drawn.has(k)) { drawn.add(k); rows.push(i); }
+      });
+    }
+    return { keys, rows, wx: p.shown.wx, curfew: p.shown.curfew };
+  } catch (e) { return null; }
+}
+
+// D-TBD-4-6 (O-TBD-4-26 L1): the words beside a pending airport's code, in the Briefing line's look: WX when
+// its weather got worse, CURFEW when its curfew did, each in its part's current level (red, else yellow, as
+// the marker). '' when there is none. Never an apt-badge: refreshAptCard writes the first .apt-badge.
+function _aptAlertLabel(cause, status, curfewColor) {
+  if (!cause) return '';
+  const word = (w, lvl) => `<span style="color:${lvl === 'red' ? 'var(--sys-red)' : 'var(--sys-yellow)'};font-weight:600;font-size:13px">${esc(w)}</span>`;
+  const words = [];
+  if (cause.wx) words.push(word('WX', (status.wxIssues || []).reduce((w, i) => _aptAlertWorst(w, i.level), 'none')));
+  if (cause.curfew) words.push(word('CURFEW', curfewColor));
+  return words.length ? `<span style="color:var(--label3);margin:0 3px">·</span>${words.join('<span style="color:var(--label4);margin:0 2px">/</span>')}` : '';
+}
+
+// D-TBD-4-6 (O-TBD-4-22 A): the first tap on a pending card draws its issues list afresh with only the
+// cause open (as the card draws it while pending); no other group of the card is touched.
+function _aptAlertShowCause(icao) {
+  const apt = getAllAirports().find(a => a.icao === icao), list = document.getElementById(`api-${icao}`);
+  if (!apt || !list) return;
+  const data = airportData[icao] || { notams: '', weather: '' };
+  const status = evalAirport(icao, apt.eta, data.notams, data.weather, apt.wxWindow, apt.role, S.acftType);
+  list.innerHTML = renderAptIssues(status, _aptAlertView(apt, data, status));
+}
+
+// D-TBD-4-6 (O-TBD-4-20 A): once, after the Airports pill tap that cleared a red icon, the top-most pending
+// card in list order (getAllAirports) is brought to the top of the Airport card's list (#airportGrid).
+// The scroll must never cost the crew the tab switch: a position that cannot be read is no scroll.
+function _aptAlertScrollFirst() {
+  if (!_aptAlertScroll) return;
+  _aptAlertScroll = false;
+  try {
+    const first = getAllAirports().find(a => _aptAlerts.has(a.icao));
+    const grid = document.getElementById('airportGrid'), card = first && document.getElementById(`apc-${first.icao}`);
+    if (!grid || !card) return;
+    const pad = parseFloat(typeof getComputedStyle === 'function' ? getComputedStyle(grid).paddingTop : 0) || 0;
+    grid.scrollTop += card.getBoundingClientRect().top - grid.getBoundingClientRect().top - pad;
+  } catch (e) { /* no scroll */ }
 }
 // ══════════════════════════════════════════════════════
 //  FCIR / ASAP TOGGLE
