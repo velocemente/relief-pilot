@@ -166,7 +166,7 @@ function switchFlightTab(tab, render = true) {
 
   // Trigger data load for the activated tab
   if (!render) return;
-  if (tab === 'airports')  buildAirportCards();
+  if (tab === 'airports')  { buildAirportCards(); _aptAlertScrollFirst(); }
   if (tab === 'alternates') buildAltRouteCards();
   if (tab === 'ofp')        loadOFPPanel();
   _saveResumeView();
@@ -185,6 +185,7 @@ function _aptAlertSyncTab() {
 // once; each airport's marker stays until its card is opened. A resume or a flight load that
 // shows the Airport card (switchFlightTab) is not a selection.
 function _aptAlertSelect() {
+  _aptAlertScroll = _aptAlertIcon && _aptAlerts.size > 0;   // D-TBD-4-6 (O-TBD-4-20): only the tap that clears a red icon
   _aptAlertIcon = false;
   _aptAlertSyncTab();
 }
@@ -612,6 +613,18 @@ let _aptAlerts    = new Set();
 // D-TBD-4-7: the AIRPORT CARD ICON is red (a newer worsening than the crew's last selection of it).
 // In memory with _aptAlerts: not in S, not saved; cleared with them.
 let _aptAlertIcon = false;
+// D-TBD-4-6: per pending airport (ICAO), what its alert is about, for the display only:
+// { base: its _aptAlertSnap() entry from before the alert was raised (O-TBD-4-28 C), last: the causes
+// of its latest worsening edit, shown: the causes drawn }. Levels, rule kinds and NOTAM ID keys only,
+// no text. In memory with _aptAlerts: not in S, not saved; cleared with them.
+let _aptAlertCause  = new Map();
+// D-TBD-4-6 (O-TBD-4-20): the Airports pill tap cleared a red icon; the Airport card it opens scrolls
+// once to the first pending airport. In memory only.
+let _aptAlertScroll = false;
+// D-TBD-4-6 (Q67 B): per airport (ICAO), the NOTAM texts the first tap on its pending card opened, for the next
+// tap on its line to close: { texts, touched (toggled by hand), obs }. In memory only; dropped at any redraw of
+// the card and with _aptAlerts on reset.
+let _aptAlertTexts  = new Map();
 
 // Recalculate DEST ETA and all alt ETAs from current outZ
 // ── IMPORTANT: New flight = clean slate. No data carries between flights. ──
@@ -667,7 +680,8 @@ function resetStateForNewFlight() {
   _ofpTexts = null;
   _ofpPills = null;
   _pdfDocProxy = null;
-  _aptAlerts.clear(); _aptAlertIcon = false; _aptAlertSyncTab();   // Item 4: no status-change alert carries to another flight
+  _aptAlerts.clear(); _aptAlertCause.clear(); _aptAlertScroll = false; _aptAlertIcon = false; _aptAlertSyncTab();   // Item 4: no status-change alert carries to another flight
+  _aptAlertTextsDrop();   // D-TBD-4-6 (Q67 B)
   _fcirActive = false;
   window._flightDateISO = '';
   _tlClear();
