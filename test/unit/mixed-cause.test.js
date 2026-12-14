@@ -763,17 +763,23 @@ const CHANGED_014 = new Set([
 ]);
 test('TC-198-014 the look freeze: pending draws and draws after tap 1 whose cause is unchanged are byte-identical to main; changed cards open every NOTAM the last edit drew', async () => {
   const got = new Map();
-  for (const c of LF_CASES) (await lfRun(c)).forEach(r => got.set(r.card, r));
+  for (const c of LF_CASES) {
+    const res = await lfRun(c);
+    assert.ok(res.length > 0, `${c.name}: premise: at least one card is pending at the end`);
+    res.forEach(r => got.set(r.card, r));
+  }
   const names = [...got.keys()];
   assert.deepEqual(names.filter(n => !CHANGED_014.has(n) && !(`${n} pending` in PIN_014)), [], 'every card is pinned or listed as changed');
   assert.deepEqual([...CHANGED_014].filter(n => !got.has(n)), [], 'every changed card is drawn pending');
-  for (const [n, r] of got) {
-    if (CHANGED_014.has(n)) {
-      // The cause changes (a NOTAM that came back, or the word of the last edit): this file's oracle instead.
-      assert.equal(r.freshOpen, r.fresh, `${n}: every NOTAM text the last edit newly drew is open after the pill`);
-      continue;
-    }
-    assert.equal(r.pending, PIN_014[`${n} pending`], `${n}: the pending draw is byte-identical to main`);
-    assert.equal(r.tap1, PIN_014[`${n} after tap 1`], `${n}: the draw after tap 1 is byte-identical to main`);
+  // Every pinned card is drawn pending, byte-identical to main, pending and after tap 1.
+  for (const [k, v] of Object.entries(PIN_014)) {
+    const n = k.replace(/ (pending|after tap 1)$/, ''), r = got.get(n);
+    assert.ok(r, `${n}: pending, as on main`);
+    assert.equal(/ pending$/.test(k) ? r.pending : r.tap1, v, `${k}: byte-identical to main`);
+  }
+  // The cause changes (a NOTAM that came back, or the word of the last edit): this file's oracle instead.
+  for (const n of CHANGED_014) {
+    const r = got.get(n);
+    assert.equal(r.freshOpen, r.fresh, `${n}: every NOTAM text the last edit newly drew is open after the pill`);
   }
 });
