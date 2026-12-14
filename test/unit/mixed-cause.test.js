@@ -688,12 +688,13 @@ const LF_CASES = [
   { name: 'L14 history', label: 'L14', steps: [['OUT', 225], ['tap', 'DEST'], ['OUT', 690], ['OUT', 240]] },
   { name: 'L18 history', label: 'L18', steps: [['OUT', 135], ['tap', 'ORIG'], ['tap', 'ORIG'], ['OUT', -285], ['OUT', -270]] },
   { name: 'L06 history', label: 'L06', steps: [['OUT', -150], ['OUT', -135]] },
-  { name: 'L06 sweep a', label: 'L06', steps: [['OUT', -180], ['OUT', 60]] },
-  { name: 'L06 sweep b', label: 'L06', steps: [['OUT', -180], ['OFF', 180]] },
-  { name: 'L06 sweep c', label: 'L06', steps: [['OFF', 60], ['OUT', -60]] },
-  { name: 'L11 sweep a', label: 'L11', steps: [['OFF', -120], ['OUT', -120]] },
-  { name: 'L11 sweep b', label: 'L11', steps: [['OFF', -180], ['OFF', 180]] },
-  { name: 'L06 step a', label: 'L06', steps: [['OUT+', -180], ['OUT+', 60]] },
+  // The diagnosis's chain sweep, read as steps (each edit moves OUT or OFF from where it stands; OFF from OUT + taxi
+  // when it is not set): four L06 runs whose DEST is drawn collapsed on main, and an L11 run with its cause unchanged.
+  { name: 'L06 chain2 a', label: 'L06', steps: [['OUT+', -180], ['OUT+', 60]] },
+  { name: 'L06 chain2 b', label: 'L06', steps: [['OUT+', -180], ['OFF+', 60]] },
+  { name: 'L06 chain2 c', label: 'L06', steps: [['OFF+', -180], ['OUT+', -60]] },
+  { name: 'L06 chain2 d', label: 'L06', steps: [['OFF+', -180], ['OFF+', 60]] },
+  { name: 'L11 chain2 a', label: 'L11', steps: [['OFF+', -120], ['OUT+', -120]] },
 ];
 
 // Digests taken on main (8a59eaa) with this runner: every card whose shown cause the change leaves as it is.
@@ -736,16 +737,10 @@ const PIN_014 = {
   "L14 history EN ROUTE ALT #3 after tap 1": "5d0e06ba9dc79d1b60da1070eef305452bad198bb6017185b6de3e0b65637f9b",
   "L18 history EN ROUTE ALT #2 pending": "9d712180a24468935095adfb32c651d499d323f1c635eea231b23d7a69c3ae4b",
   "L18 history EN ROUTE ALT #2 after tap 1": "4bc78e1be7178d33ce8011b53cfb36e9638e0f6c0bcbe2d31b91f3ac02dc10d3",
-  "L06 sweep a DEST #1 pending": "e8f5ddab8b5c57678a6c55f706909118ba4c8e48176b73c94cab69a77d8e215f",
-  "L06 sweep a DEST #1 after tap 1": "8ee54b5556361485e9b852c3497073f14ca87d58a3720d11b6d099c0e3144c09",
-  "L06 sweep b DEST #1 pending": "73902e2bc61ee6a49c8fa5fc1522a4ad46e943aa198298c7ae9de37aefd51a41",
-  "L06 sweep b DEST #1 after tap 1": "5c5f5e7005ba46d05d4d357ed13a132e083debd663363d0e8d615ee22647bced",
-  "L06 sweep c DEST #1 pending": "4cf594f49d8fae330e538d2591778e48a486a12e8c2b4a502dd160d3918768f2",
-  "L06 sweep c DEST #1 after tap 1": "d2321b83b64662e996d4ebc1a9f30b42394d2bc9d083680a4cb4d47df04e5948",
-  "L11 sweep a DEST ALT #1 pending": "0055072895f13c029ea311dd6f5e175e62ef400f4f7fc08b3c87ede04176b542",
-  "L11 sweep a DEST ALT #1 after tap 1": "c601b75665c80e44f5b35325adffbdbb6dd2e571fef250dbca788dccc7474515",
-  "L11 sweep a EN ROUTE ALT #2 pending": "1f3823c3aa17f4de302de0ffe1a1acb62509f6610f7b6057d170f2a84d100316",
-  "L11 sweep a EN ROUTE ALT #2 after tap 1": "b97707a3e77df51f4e8e1f7bebe7ad394c8aa954d98932c8004b7105353d1de4",
+  "L11 chain2 a DEST ALT #1 pending": "0055072895f13c029ea311dd6f5e175e62ef400f4f7fc08b3c87ede04176b542",
+  "L11 chain2 a DEST ALT #1 after tap 1": "c601b75665c80e44f5b35325adffbdbb6dd2e571fef250dbca788dccc7474515",
+  "L11 chain2 a EN ROUTE ALT #2 pending": "1f3823c3aa17f4de302de0ffe1a1acb62509f6610f7b6057d170f2a84d100316",
+  "L11 chain2 a EN ROUTE ALT #2 after tap 1": "b97707a3e77df51f4e8e1f7bebe7ad394c8aa954d98932c8004b7105353d1de4",
 };
 const CHANGED_014 = new Set([
   "syn H_WX history DEST #1",
@@ -759,7 +754,10 @@ const CHANGED_014 = new Set([
   "L14 history EN ROUTE ALT #2",
   "L18 history ORIG #1",
   "L06 history DEST #1",
-  "L06 step a DEST #1",
+  "L06 chain2 a DEST #1",
+  "L06 chain2 b DEST #1",
+  "L06 chain2 c DEST #1",
+  "L06 chain2 d DEST #1",
 ]);
 test('TC-198-014 the look freeze: pending draws and draws after tap 1 whose cause is unchanged are byte-identical to main; changed cards open every NOTAM the last edit drew', async () => {
   const got = new Map();
