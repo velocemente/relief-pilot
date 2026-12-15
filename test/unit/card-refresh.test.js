@@ -1,0 +1,366 @@
+'use strict';
+/**
+ * TC-198 (bug window) — F-80 and DEF-TBD-4-1 (both S2; the Exec, 15 Dec: "A fix two, waive rest"; "Ensure this fix
+ * is for a pattern"). The class: after the crew types or pastes into an airport card's NOTAM or WX box,
+ * refreshAptCard() (src/airports.html) redraws the card; it must draw what buildAirportCards() draws for the same
+ * airport and the same text (the card after a tab switch). Two members were seen on main (c6a6a49):
+ *   F-80          the status was written into the first .apt-badge, which on an EWINS airport is the EWINS badge:
+ *                 "EWINS" was lost and the status badge kept its old status.
+ *   DEF-TBD-4-1   the card was re-evaluated without the OFP weather window (null where the build passes
+ *                 apt.wxWindow): a CFS alternate's weather rows could read Open, or drop a yellow row.
+ *
+ *   TC-198-015  equivalence, every role (ORIG, DEST, DEST / EN ROUTE / TKOF ALT, CFS ALT with and without an OFP
+ *               weather window), not EWINS: a no-op edit and edits through the WX and NOTAM boxes that move the
+ *               status green→red, red→green, green→yellow, yellow→red, red→yellow, yellow→unknown,
+ *               unknown→green: the typed card equals the card built from the same text
+ *   TC-198-016  equivalence, the same roles under EWINS (with and without an OFP weather window): a no-op edit in
+ *               the WX box and NOTAM edits in each direction: the typed card equals the built card
+ *   TC-198-017  F-80 positive: an EWINS airport keeps its EWINS badge and its status badge shows the new status
+ *   TC-198-018  F-80 negative: a non-EWINS airport has its single badge, written as on main
+ *   TC-198-019  DEF-TBD-4-1 positive: a CFS alternate whose OFP window selects a TEMPO period: after typing, the
+ *               weather rows are the built rows (no Open where the build shows a condition; a yellow row on a
+ *               card held red by a NOTAM is not dropped); the weather never reads better than at build
+ *   TC-198-020  DEF-TBD-4-1 negative: an airport with no window: the rows after typing are byte-identical to the
+ *               rows main (c6a6a49) draws for the same typing
+ *
+ * Synthetic flights only (invented codes ZZRA…ZZRI, NOTAMs and TAFs). No fixture is read. All times are UTC.
+ * The oracle is the app's own build path (the card buildAirportCards() draws from the same text), never the
+ * refresh path under test.
+ */
+
+const test   = require('node:test');
+const assert = require('node:assert/strict');
+const vm     = require('vm');
+const crypto = require('crypto');
+const { loadApp } = require('../harness');
+const { peek } = require('../lib/app-path');
+
+const run = (app, code) => vm.runInContext(code, app.sandbox);
+const unEsc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+
+// ══ A small DOM ═══════════════════════════════════════════════════════════════
+// Enough of the DOM for the airport card as the app writes it: elements with ordered attributes, text kept as
+// written (entities not decoded), serialization that gives back the parsed string byte for byte.
+const MO = { all: new Set() };
+class FakeMutationObserver {   // records are queued; handed over by flush() (the callback) or takeRecords()
+  constructor(cb) { this.cb = cb; this.q = []; this.targets = new Map(); MO.all.add(this); }
+  observe(t, opts) { this.targets.set(t, opts); (t._obs || (t._obs = new Set())).add(this); }
+  disconnect() { for (const t of this.targets.keys()) t._obs.delete(this); this.targets.clear(); this.q = []; }
+  takeRecords() { return this.q.splice(0); }
+}
+const flush = () => MO.all.forEach(o => { if (o.q.length) o.cb(o.q.splice(0), o); });
+
+class Text { constructor(t) { this.text = t; this.parentNode = null; } get html() { return this.text; } }
+class El {
+  constructor(tag, attrs = [], selfClose = false) {
+    this.tag = tag; this.tagName = tag.toUpperCase(); this.attrs = attrs; this.selfClose = selfClose;
+    this.childNodes = []; this.parentNode = null; this.style = {};
+  }
+  _a(n) { return this.attrs.find(a => a[0] === n); }
+  getAttribute(n) { const a = this._a(n); return a ? (a[1] === null ? '' : a[1]) : null; }
+  hasAttribute(n) { return !!this._a(n); }
+  _note(n) {
+    if (!this._obs) return;
+    for (const o of this._obs) {
+      const opts = o.targets.get(this);
+      if (opts && opts.attributes && (!opts.attributeFilter || opts.attributeFilter.includes(n))) o.q.push({ type: 'attributes', target: this, attributeName: n });
+    }
+  }
+  setAttribute(n, v) { const a = this._a(n); if (a) a[1] = String(v); else this.attrs.push([n, String(v)]); this._note(n); }
+  removeAttribute(n) { const i = this.attrs.findIndex(a => a[0] === n); if (i >= 0) { this.attrs.splice(i, 1); this._note(n); } }
+  get className() { return this.getAttribute('class') || ''; }
+  set className(v) { this.setAttribute('class', v); }
+  get id() { return this.getAttribute('id') || ''; }
+  set id(v) { this.setAttribute('id', v); }
+  get classList() {
+    const get = () => this.className.split(/\s+/).filter(Boolean);
+    const put = l => this.setAttribute('class', l.join(' '));
+    return {
+      contains: c => get().includes(c),
+      add: (...c) => { const l = get(); c.forEach(x => { if (!l.includes(x)) l.push(x); }); put(l); },
+      remove: (...c) => put(get().filter(x => !c.includes(x))),
+      toggle: (c, force) => { const on = force === undefined ? !get().includes(c) : !!force; if (on) { if (!get().includes(c)) put([...get(), c]); } else put(get().filter(x => x !== c)); return on; },
+    };
+  }
+  get children() { return this.childNodes.filter(n => n instanceof El); }
+  _sib(d) { const p = this.parentNode; if (!p) return null; const k = p.children; return k[k.indexOf(this) + d] || null; }
+  get nextElementSibling() { return this._sib(1); }
+  get previousElementSibling() { return this._sib(-1); }
+  remove() { if (this.parentNode) { const p = this.parentNode; p.childNodes.splice(p.childNodes.indexOf(this), 1); this.parentNode = null; } }
+  contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
+  _all() { const out = []; const walk = e => e.children.forEach(c => { out.push(c); walk(c); }); walk(this); return out; }
+  _match(sel) {
+    return sel.split(',').map(s => s.trim()).some(s => {
+      const m = s.match(/^([a-z]*)((?:\.[\w-]+)*)$/i);
+      if (!m) throw new Error(`selector not supported here: ${s}`);
+      if (m[1] && m[1].toUpperCase() !== this.tagName) return false;
+      return m[2].split('.').filter(Boolean).every(c => this.classList.contains(c));
+    });
+  }
+  querySelectorAll(sel) { return this._all().filter(e => e._match(sel)); }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  getBoundingClientRect() { return { top: 100 }; }
+  get textContent() { return this.childNodes.map(n => (n instanceof El ? n.textContent : unEsc(n.text))).join(''); }
+  set textContent(v) { this.childNodes = [new Text(String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'))]; this.childNodes[0].parentNode = this; }
+  get html() {
+    const at = this.attrs.map(([n, v]) => (v === null || v === '' ? ` ${n}` : ` ${n}="${v}"`)).join('');
+    return this.selfClose ? `<${this.tag}${at}/>` : this.isVoid ? `<${this.tag}${at}>` : `<${this.tag}${at}>${this.innerHTML}</${this.tag}>`;
+  }
+  get outerHTML() { return this.html; }
+  get innerHTML() { return this.childNodes.map(n => n.html).join(''); }
+  set innerHTML(s) {
+    this.childNodes.forEach(n => { n.parentNode = null; });
+    this.childNodes = [];
+    const re = /<\/([a-zA-Z0-9]+)\s*>|<([a-zA-Z0-9]+)((?:\s+[^\s=>\/]+(?:="[^"]*")?)*)\s*(\/?)>|([^<]+)/g;
+    const stack = [this];
+    let m, at = 0;
+    while ((m = re.exec(s))) {
+      if (m.index !== at) throw new Error(`cannot parse at ${at}`);
+      at = re.lastIndex;
+      const top = stack[stack.length - 1];
+      if (m[5] !== undefined) { const t = new Text(m[5]); t.parentNode = top; top.childNodes.push(t); }
+      else if (m[1]) { if (top.tag !== m[1] || stack.length === 1) throw new Error(`unbalanced </${m[1]}>`); stack.pop(); }
+      else {
+        const attrs = [...m[3].matchAll(/\s+([^\s=>\/]+)(?:="([^"]*)")?/g)].map(a => [a[1], a[2] === undefined ? null : a[2]]);
+        const e = new El(m[2], attrs, m[4] === '/'); e.parentNode = top; top.childNodes.push(e);
+        e.isVoid = !e.selfClose && /^(br|hr|img|input|wbr)$/i.test(m[2]);   // no end tag in HTML
+        if (!e.selfClose && !e.isVoid) stack.push(e);
+      }
+    }
+    if (at !== s.length || stack.length !== 1) throw new Error('unbalanced markup');
+  }
+}
+
+// ── The page: #airportGrid and the cards buildAirportCards() writes into it, as small-DOM elements ──
+function page(app) {
+  const fakes = {};
+  const doc = app.sandbox.document;
+  app.sandbox.document = new Proxy(doc, {
+    get: (t, p) => (p === 'getElementById' ? (id => (id in fakes ? fakes[id] : fakes.__lookup(id)) || t.getElementById(id))
+      : p === 'createElement' ? (tag => new El(tag)) : t[p]),
+  });
+  app.sandbox.MutationObserver = FakeMutationObserver;
+  const cards = new Map();
+  fakes.airportGrid = { scrollTop: 0, querySelectorAll: () => [], appendChild: c => cards.set(c.id, c), getBoundingClientRect: () => ({ top: 100 }) };
+  fakes.emptyAirports = { style: {} };
+  fakes.__lookup = id => {
+    if (cards.has(id)) return cards.get(id);
+    for (const c of cards.values()) { const e = c._all().find(x => x.id === id); if (e) return e; }
+    return null;
+  };
+  return { card: icao => cards.get(`apc-${icao}`) };
+}
+
+// What the crew sees of a card: its markup, with the status dot in the colour it shows (refreshAptCard sets the
+// dot through .style, the build through the style attribute; the small DOM serializes only the attribute), and
+// without the whitespace-only text between the items of the issues list (a flex column: such text is never
+// drawn; the build's template indents the list, refreshAptCard writes it unindented).
+function view(card) {
+  const dot = card.querySelector('.apt-status-indicator');
+  const was = dot.getAttribute('style');
+  const shown = dot.style.background || (was.match(/background:([^;]*)/) || [])[1];
+  dot.setAttribute('style', `background:${shown}`);
+  const lists = card.querySelectorAll('.apt-issues-list').map(l => [l, l.childNodes]);
+  lists.forEach(([l, kids]) => { l.childNodes = kids.filter(n => n instanceof El || /\S/.test(n.text)); });
+  const html = card.outerHTML;
+  lists.forEach(([l, kids]) => { l.childNodes = kids; });
+  dot.setAttribute('style', was);
+  return html;
+}
+// The header's badges, as text and class: [[class, text], …].
+const badges = card => card.querySelectorAll('.apt-badge').map(b => [b.className, b.textContent]);
+// The weather rows: the flat .apt-issue rows of the issues list, as drawn.
+const wxRows = card => card.querySelector('.apt-issues-list').children.filter(e => e.classList.contains('apt-issue')).map(e => e.outerHTML);
+const RANK = { g: 1, y: 2, r: 3 };
+const wxWorst = rows => rows.reduce((w, r) => Math.max(w, RANK[(r.match(/class="apt-issue (\w)/) || [])[1]] || 0), 0);
+
+// The crew types into the box (the textarea's oninput); then the card as typed, and the card as the build draws it
+// from the same text (the tab switch), taken from the same flight.
+function type(app, pg, icao, field, value) {
+  run(app, 'updateApt')(icao, field, value);
+  const card = pg.card(icao);
+  const typed = { html: view(card), badges: badges(card), rows: wxRows(card) };
+  app.switchFlightTab('airports');
+  const b = pg.card(icao);
+  assert.notEqual(b, card, 'premise: the tab switch built a new card');
+  const built = { html: view(b), badges: badges(b), rows: wxRows(b) };
+  return { typed, built };
+}
+
+// ══ Synthetic flight ═══════════════════════════════════════════════════════════
+// OUT 0900Z, 09 MAR 26. ORIG ZZRA (0900), DEST ZZRB (1430), DEST ALT ZZRC (1500), EN ROUTE ALT ZZRD (1220),
+// TKOF ALT ZZRE (1000), CFS ALT ZZRF (ETA 1200, OFP window 1500Z-1700Z), CFS ALT ZZRG (ETA 1200, no window printed).
+const APTS = [
+  { icao: 'ZZRA', role: 'ORIG' }, { icao: 'ZZRB', role: 'DEST' },
+  { icao: 'ZZRC', role: 'DEST ALT', off: 360 }, { icao: 'ZZRD', role: 'EN ROUTE ALT', off: 200 },
+  { icao: 'ZZRE', role: 'TKOF ALT', off: 60 },
+  { icao: 'ZZRF', role: 'CFS ALT', eta: '1200', win: '1500Z-1700Z' }, { icao: 'ZZRG', role: 'CFS ALT', eta: '1200', win: null },
+];
+const addHM = (hhmm, m) => { const t = (parseInt(hhmm.slice(0, 2), 10) * 60 + parseInt(hhmm.slice(2), 10) + m) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + String(t % 60).padStart(2, '0'); };
+function flight(data = {}, html) {
+  const app = loadApp(html ? { html } : undefined);
+  run(app, 'resetStateForNewFlight()');
+  Object.assign(app.S, {
+    fltNum: 'ZZR1', date: '09 MAR 26', outZ: '0900', origIcao: 'ZZRA', destIcao: 'ZZRB', etaDest: '1430',
+    destEtaOffsetMins: 330, tripMinutes: 310, taxiMins: 20, acftType: 'B744',
+    altData: APTS.filter(a => a.role !== 'ORIG' && a.role !== 'DEST').map(a => a.win !== undefined
+      ? { icao: a.icao, role: a.role, ofpEta: a.eta, ofpOffsetMins: null, currentEta: a.eta, wxWindow: a.win, etpName: 'ETP1' }
+      : { icao: a.icao, role: a.role, ofpEta: addHM('0900', a.off), ofpOffsetMins: a.off, currentEta: addHM('0900', a.off) }),
+  });
+  app.sandbox.window._flightDateISO = '2026-03-09';
+  const ad = peek(app, 'airportData');
+  APTS.forEach(a => { ad[a.icao] = Object.assign({ notams: '', weather: '' }, data[a.icao] || {}); });
+  run(app, '_tlBuild()');
+  const pg = page(app);
+  app.switchFlightTab('airports');
+  return { app, pg };
+}
+// TAFs. Prevailing: OPEN (green), BKN015 (OPERATIONAL, yellow), FG BKN002 (red). In the CFS window only
+// (TEMPO 1500–1700Z, outside ETA ± 60 min): the same conditions, read only through the OFP window.
+const taf = (icao, base, tempo) => `TAF ${icao} 090600Z 0906/1012 27010KT ${base}\n${tempo ? `TEMPO 0915/0917 ${tempo}\n` : ''}`;
+const WX = {
+  green:  icao => taf(icao, '9999 SCT030'),
+  yellow: icao => taf(icao, '9999 BKN015'),
+  red:    icao => taf(icao, '0800 FG BKN002'),
+};
+const WX_WIN = {
+  green:  icao => taf(icao, '9999 SCT030'),
+  yellow: icao => taf(icao, '9999 SCT030', '9999 BKN015'),
+  red:    icao => taf(icao, '9999 SCT030', '0800 FG BKN002'),
+};
+// NOTAMs in effect all day: a runway closure (red at every role here) and a PAPI (yellow at the arrival roles).
+const nt = (icao, id, text) => `- ${icao} ${id} 09MAR0000-10MAR2359\n${text}\n`;
+const CLSD = icao => nt(icao, 'A0001/26', 'RWY 10/28 CLSD');
+const PAPI = icao => nt(icao, 'A0002/26', 'RWY 10/28 PAPI U/S');
+const LBL = { green: 'CLEAR', yellow: 'REVIEW', red: 'ALERT', unknown: 'NO DATA' };
+
+// ══ TC-198-015 ════════════════════════════════════════════════════════════════
+test('TC-198-015 equivalence, not EWINS: every role, with and without an OFP window; a no-op edit and each status direction: the typed card is the built card', () => {
+  const { app, pg } = flight(Object.fromEntries(APTS.map(a => [a.icao, { weather: (a.win ? WX_WIN : WX).green(a.icao) }])));
+  for (const a of APTS) {
+    const W = a.win ? WX_WIN : WX, i = a.icao;
+    const steps = [
+      ['no-op',            'weather', W.green(i) + ' ',  'green'],
+      ['green → red',      'weather', W.red(i),          'red'],
+      ['red → green',      'weather', W.green(i),        'green'],
+      ['green → yellow',   'weather', W.yellow(i),       'yellow'],
+      ['yellow → red',     'notams',  CLSD(i),           'red'],
+      ['red → yellow',     'notams',  '',                'yellow'],
+      ['yellow → red',     'weather', W.red(i),          'red'],
+      ['red → yellow',     'weather', W.yellow(i),       'yellow'],
+      ['yellow → unknown', 'weather', '',                'unknown'],
+      ['unknown → green',  'weather', W.green(i),        'green'],
+    ];
+    for (const [what, field, value, color] of steps) {
+      const { typed, built } = type(app, pg, i, field, value);
+      const at = `${a.role} ${i}${a.win ? ' (OFP window)' : ''}, ${what} (${field})`;
+      assert.equal(built.badges[built.badges.length - 1][1], LBL[color], `${at}: premise: the built status`);
+      assert.equal(typed.html, built.html, `${at}: the typed card is the built card`);
+    }
+  }
+});
+
+// ══ TC-198-016 ════════════════════════════════════════════════════════════════
+// EWINS: the E-WINS forecast controls the weather (the WX box does not change it); the status moves through the
+// NOTAM box. ZZRF: the E-WINS forecast read through the airport's OFP window (no E-WINS window printed);
+// ZZRG: through the E-WINS window; the others: prevailing, no window.
+test('TC-198-016 equivalence, EWINS: every role, with and without a window; a no-op WX edit and NOTAM edits in each direction: the typed card is the built card', () => {
+  const ew = a => a.icao === 'ZZRF' ? { ewinsWeather: WX_WIN.yellow(a.icao), ewinsWindow: '' }
+                : a.icao === 'ZZRG' ? { ewinsWeather: WX_WIN.yellow(a.icao), ewinsWindow: '1500Z-1700Z' }
+                : { ewinsWeather: WX.green(a.icao), ewinsWindow: '' };
+  const { app, pg } = flight(Object.fromEntries(APTS.map(a => [a.icao, Object.assign({ weather: WX.red(a.icao) }, ew(a))])));
+  for (const a of APTS) {
+    const i = a.icao, base = a.icao === 'ZZRF' || a.icao === 'ZZRG' ? 'yellow' : 'green';
+    const steps = [
+      ['no-op (WX box)',   'weather', WX.red(i) + ' ',   base],
+      ['WX box changed',   'weather', WX.green(i),       base],
+      ['→ red',            'notams',  CLSD(i),           'red'],
+      ['red →',            'notams',  '',                base],
+      ['→ red, again',     'notams',  PAPI(i) + CLSD(i), 'red'],
+      ['red → PAPI only',  'notams',  PAPI(i),           null],
+      ['PAPI → none',      'notams',  '',                base],
+    ];
+    for (const [what, field, value, color] of steps) {
+      const { typed, built } = type(app, pg, i, field, value);
+      const at = `EWINS ${a.role} ${i}, ${what} (${field})`;
+      assert.equal(built.badges[0][1], 'EWINS', `${at}: premise: built with the EWINS badge`);
+      if (color) assert.equal(built.badges[built.badges.length - 1][1], LBL[color], `${at}: premise: the built status`);
+      assert.equal(typed.html, built.html, `${at}: the typed card is the built card`);
+    }
+  }
+});
+
+// ══ TC-198-017 ════════════════════════════════════════════════════════════════
+test('TC-198-017 F-80 positive: an EWINS airport keeps its EWINS badge and its status badge shows the new status', () => {
+  const { app, pg } = flight({ ZZRB: { weather: WX.red('ZZRB'), ewinsWeather: WX.green('ZZRB'), ewinsWindow: '' } });
+  const ewins = pg.card('ZZRB').querySelector('.apt-badge').outerHTML;
+  assert.deepEqual(badges(pg.card('ZZRB')), [['apt-badge', 'EWINS'], ['apt-badge g', 'CLEAR']], 'premise: as built');
+  run(app, 'updateApt')('ZZRB', 'notams', CLSD('ZZRB'));
+  assert.deepEqual(badges(pg.card('ZZRB')), [['apt-badge', 'EWINS'], ['apt-badge r', 'ALERT']], 'green → red: EWINS kept, the status badge red');
+  assert.equal(pg.card('ZZRB').querySelector('.apt-badge').outerHTML, ewins, 'the EWINS badge as built (text, colour, spacing)');
+  run(app, 'updateApt')('ZZRB', 'notams', PAPI('ZZRB'));
+  assert.deepEqual(badges(pg.card('ZZRB')), [['apt-badge', 'EWINS'], ['apt-badge y', 'REVIEW']], 'red → yellow');
+  run(app, 'updateApt')('ZZRB', 'weather', WX.red('ZZRB') + ' ');
+  assert.deepEqual(badges(pg.card('ZZRB')), [['apt-badge', 'EWINS'], ['apt-badge y', 'REVIEW']], 'a WX box edit (one space): both badges kept');
+  run(app, 'updateApt')('ZZRB', 'notams', '');
+  assert.deepEqual(badges(pg.card('ZZRB')), [['apt-badge', 'EWINS'], ['apt-badge g', 'CLEAR']], 'yellow → green');
+  assert.equal(pg.card('ZZRB').querySelector('.apt-badge').outerHTML, ewins, 'the EWINS badge as built');
+});
+
+// ══ TC-198-018 ════════════════════════════════════════════════════════════════
+test('TC-198-018 F-80 negative: a non-EWINS airport has its single badge, written as on main', () => {
+  const { app, pg } = flight({ ZZRB: { weather: WX.green('ZZRB') } });
+  assert.deepEqual(badges(pg.card('ZZRB')), [['apt-badge g', 'CLEAR']], 'premise: one badge');
+  run(app, 'updateApt')('ZZRB', 'weather', WX.red('ZZRB'));
+  assert.deepEqual(badges(pg.card('ZZRB')), [['apt-badge r', 'ALERT']], 'green → red: one badge, red');
+  run(app, 'updateApt')('ZZRB', 'weather', WX.yellow('ZZRB'));
+  assert.deepEqual(badges(pg.card('ZZRB')), [['apt-badge y', 'REVIEW']], 'red → yellow');
+  run(app, 'updateApt')('ZZRB', 'weather', '');
+  assert.deepEqual(badges(pg.card('ZZRB')), [['apt-badge u', 'NO DATA']], 'yellow → unknown');
+  assert.equal(pg.card('ZZRB').querySelector('.apt-status-indicator').style.background, 'var(--label3)', 'the dot as main writes it');
+});
+
+// ══ TC-198-019 ════════════════════════════════════════════════════════════════
+test('TC-198-019 DEF-TBD-4-1 positive: a CFS alternate read through its OFP window: after typing, its weather rows are the built rows, never better', () => {
+  // A: TEMPO fog only inside the OFP window (1500–1700Z), clear at ETA ± 60 min: the build shows the condition.
+  // B: the card held red by a runway closure, TEMPO BKN015 inside the window: the build shows the yellow rows.
+  for (const [what, d, color] of [
+    ['A (condition, no NOTAM)', { weather: WX_WIN.red('ZZRF') }, 'red'],
+    ['B (red card, yellow rows)', { weather: WX_WIN.yellow('ZZRF'), notams: CLSD('ZZRF') }, 'red'],
+  ]) {
+    const { app, pg } = flight({ ZZRF: d });
+    const atBuild = wxRows(pg.card('ZZRF'));
+    assert.ok(atBuild.length && atBuild.every(r => !/Open/.test(r)), `${what}: premise: the build shows a condition, no Open`);
+    assert.ok(atBuild.some(r => /class="apt-issue (r|y)"[^>]*>[^<]*TEMPO/.test(r)), `${what}: premise: the TEMPO row from the window`);
+    for (const [field, value] of [['weather', d.weather + ' '], ['notams', (d.notams || '') + ' ']]) {
+      const { typed, built } = type(app, pg, 'ZZRF', field, value);
+      assert.deepEqual(typed.rows, built.rows, `${what}, typed in ${field}: the rows are the built rows`);
+      assert.deepEqual(typed.rows, atBuild, `${what}, typed in ${field}: the rows are the rows first shown`);
+      assert.ok(!typed.rows.some(r => /Open/.test(r)), `${what}, typed in ${field}: no Open`);
+      assert.ok(wxWorst(typed.rows) >= wxWorst(built.rows), `${what}, typed in ${field}: never better than at build`);
+      assert.equal(typed.badges[0][1], LBL[color], `${what}, typed in ${field}: the status`);
+    }
+  }
+});
+
+// ══ TC-198-020 ════════════════════════════════════════════════════════════════
+// Digest of every no-window airport's weather rows and issues list after the typing below, taken on main
+// (c6a6a49) with this runner: unchanged by this fix.
+const MAIN_NO_WINDOW = 'ed8402d61cb54f50cf01a14ef6358ed2de19fd531794e65615de388035acfb2d';
+test('TC-198-020 DEF-TBD-4-1 negative: an airport with no OFP window: the rows after typing are byte-identical to main\'s', () => {
+  const noWin = APTS.filter(a => !a.win);
+  const { app, pg } = flight(Object.fromEntries(noWin.map(a => [a.icao, { weather: WX.green(a.icao) }])));
+  const out = [];
+  for (const a of noWin) {
+    const i = a.icao;
+    for (const [field, value] of [['weather', WX_WIN.red(i)], ['weather', WX.yellow(i)], ['notams', CLSD(i)], ['weather', WX.red(i)], ['weather', '']]) {
+      run(app, 'updateApt')(i, field, value);
+      out.push([i, field, pg.card(i).querySelector('.apt-issues-list').outerHTML]);
+      const { typed, built } = type(app, pg, i, field, value);
+      assert.deepEqual(typed.rows, built.rows, `${a.role} ${i} (${field}): the typed rows are the built rows`);
+    }
+  }
+  if (process.env.PB_PRINT_DIGEST) console.log('DIGEST', sha(JSON.stringify(out)));
+  assert.equal(sha(JSON.stringify(out)), MAIN_NO_WINDOW, 'the no-window rows as main draws them');
+});
