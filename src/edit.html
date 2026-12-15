@@ -322,22 +322,30 @@ function _aptAlertCauses(b, a) {
 // (again, if it was selected: D-TBD-4-7); an improved one loses its pending alert; an unchanged
 // one keeps what it had (D-TBD-4-4).
 // D-TBD-4-6 (O-TBD-4-28 C, falling back to A): a pending airport keeps the status from before its
-// alert was raised (a later worsening does not replace it); after every edit its causes are the
+// alert was raised (a later worsening does not replace it); after every edit its NOTAM causes are the
 // current status against that, or, when that finds none, those of its latest worsening edit.
+// F-89 / F-90 (Q83 = O-TBD-4-34 B): while pending it also keeps every NOTAM a worsening edit newly
+// brought into effect (came: not in effect before that edit), and shows those still in effect after
+// each edit; its words are those of the current status and of its latest worsening edit.
 function _aptAlertApply(before, after) {
   if (!before || !after) return;
   Object.keys(after).forEach(icao => {
     const d = _aptAlertDiff(before[icao], after[icao]);
     if (d === 'worse') {
       const was = _aptAlerts.has(icao) && _aptAlertCause.get(icao);
-      _aptAlertCause.set(icao, { base: was ? was.base : before[icao], last: _aptAlertCauses(before[icao], after[icao]) });
+      const last = _aptAlertCauses(before[icao], after[icao]);
+      const came = last.keys.filter(k => !(k in ((before[icao] || {}).notamIds || {})));
+      _aptAlertCause.set(icao, { base: was ? was.base : before[icao], last, came: [...new Set([...((was && was.came) || []), ...came])] });
       _aptAlerts.add(icao); _aptAlertIcon = true;
     }
     else if (d === 'better') { _aptAlerts.delete(icao); _aptAlertCause.delete(icao); }
     const p = _aptAlerts.has(icao) && _aptAlertCause.get(icao);
     if (p) {
       const now = _aptAlertCauses(p.base, after[icao]);
-      p.shown = now.wx || now.curfew || now.keys.length ? now : p.last;
+      const keys = now.wx || now.curfew || now.keys.length ? now.keys : p.last.keys;
+      const inEffect = (after[icao] && after[icao].notamIds) || {};
+      p.shown = { wx: now.wx || p.last.wx, curfew: now.curfew || p.last.curfew,
+                  keys: [...new Set([...keys, ...p.came.filter(k => k in inEffect)])] };
     }
   });
   _aptAlertSyncTab();
