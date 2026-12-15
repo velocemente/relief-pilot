@@ -17899,12 +17899,12 @@ function refreshAptCard(icao) {
   const card = document.getElementById(`apc-${icao}`); if (!card) return;
   const apt = getAllAirports().find(a=>a.icao===icao); if (!apt) return;
   const data = airportData[icao]||{notams:'',weather:''};
-  const status = evalAirport(icao, apt.eta, data.notams, data.weather, null, apt && apt.role, S.acftType);
+  const status = evalAirport(icao, apt.eta, data.notams, data.weather, apt.wxWindow, apt && apt.role, S.acftType);   // DEF-TBD-4-1: the OFP weather window, as built
   const sc = {green:'g',yellow:'y',red:'r',unknown:'u'}[status.color];
   const sl = {green:'CLEAR',yellow:'REVIEW',red:'ALERT',unknown:'NO DATA'}[status.color];
   const dotColor={green:'var(--sys-green)',yellow:'var(--sys-yellow)',red:'var(--sys-red)',unknown:'var(--label3)'}[status.color];
   card.querySelector('.apt-status-indicator').style.background = dotColor;
-  const badge = card.querySelector('.apt-badge');
+  let badge = card.querySelector('.apt-badge'), next = badge.nextElementSibling; if (next && next.classList.contains('apt-badge')) badge = next;   // F-80: the status badge (an EWINS airport draws its EWINS badge first)
   badge.className = `apt-badge ${sc}`; badge.textContent = sl;
   const issuesList = document.getElementById(`api-${icao}`);
   if (issuesList) issuesList.innerHTML = renderAptIssues(status, _aptAlertView(apt, data, status));   // F-82: a pending cause stays open
