@@ -233,7 +233,6 @@ function parseOFP() {
   if (!result) return;
   // Step 5f display (O-173 A): the advisory rules, after the format parser (both formats; NavBlue empty, D118).
   const _adv = _ofpAdvisories(result);
-  const _pilots = _ofpPilotCount(result);
 
   // Merge parsed airportData into global (preserves any user edits already present)
   Object.keys(result.airportData || {}).forEach(icao => {
@@ -259,11 +258,62 @@ function parseOFP() {
 
   window._flightDateISO = result.flightDateISO || '';
 
+  // Parser findings (FlightKeys only; the NavBlue call returns none), then the advisory rules' WARNs
+  // (O-177 / O-178: on OFP Alerts as every other WARN, D92 / D125, texts as the module returns them;
+  // NavBlue: none). Saved with S; a flight saved without them has no list (O-76).
+  const _advFindings = _adv && Array.isArray(_adv.findings) ? _adv.findings : [];
+  if (Array.isArray(result.findings) || _advFindings.length)
+    S.ofpFindings = (Array.isArray(result.findings) ? result.findings : []).concat(_advFindings);
+  // The OFP's fields (_ofpStateFrom), then the crew's entries reset and the fields that read S.
   Object.assign(S, {
+    ..._ofpStateFrom(result),
+    dateEnteredByCrew: false,
+    oeiSelectedRwy: result.oeiData.length ? (S.oeiSelectedRwy || '') : '',
+    activePhase: 'preflight',
+    offZ: '', preAtisLetter:'', preAtisNotes:'', preParkingNotes:'',
+    descAtisLetter:'', descAtisNotes:'', descParkingNotes:'',
+    enrouteScratch:'', oeiVal:'', stabTrim:'', gaFuel:'',
+    userNotes:'', fcirAsap:false, fcirNarrative:'',
+  });
+  // Step 5e-2 display PR 2 (FlightKeys only; the NavBlue call returns none of these, D47).
+  if (Array.isArray(result.firRaw)) {
+    // Step 5f display: the Dispatch contact and RAIM texts (not saved, D107); O-184: with the flight, flags
+    // only (a Dispatch contact printed, a RAIM attention record shown), set only when true. O-179: the OFP
+    // Remarks group also opens on a positive VA remark or a RAIM attention record (a flag, saved; no text).
+    _ofpTexts = _ofpRemarkTexts(result, _adv);
+    if (_ofpTexts.dispatch) S.dispatchPrinted = true;
+    if (_ofpTexts.raim.length) S.raimAttention = true;
+    if (_adv && _adv.openOfpRemarks === true) S.ofpRemarksOpen = true;
+    // O-107: the RAW views from the PDF just read; pasted text has no RAW (D95). O-180: volcanic groups open.
+    _rawViews = pdfPages ? _ofpRawViews(result) : null;
+    if (_rawViews) S.rawIndex = _ofpRawIndex(_rawViews, _ofpVolcanicOpen(_adv));
+    // Sprint 1b PR-2: the bookmark pills from the PDF just read (not saved); pasted text has none.
+    _ofpPills = pdfPages ? _ofpBookmarkPills(result.sections, result.volcanicAsh) : null;
+  }
+  // Reset override entries on each new OFP import
+  S.blockFuelEntered = null; S.zfwEntered = null; S.togwEntered = null;
+  // Preserve crewVerified across re-imports; reset buffer only on first import
+  if (!S.crewVerified) S.crewRestBuffer = 60;
+  // D51: dated OUT and downline times (OUT on the DOF date + OFP offsets).
+  _tlBuild();
+
+  renderNote();
+  saveFlight();
+  // D57: no readable flight date → the date pop-up, prefilled with today's UTC date.
+  if (!S.date) openEdit('date');
+  return true;
+}
+
+// Item 6 PR 1: the OFP's fields of S, from the format parser's result. Pure: reads neither S, airportData,
+// the DOM, the clock nor storage, changes nothing; the crew's entries, the fields that read S, the findings
+// (ofpFindings) and the unsaved views stay in parseOFP(). Keys in the order parseOFP() writes them; a key
+// that parseOFP() sets only on a condition is absent when it does not hold.
+function _ofpStateFrom(result) {
+  const pilots = _ofpPilotCount(result);
+  const o = {
     fltNum:     result.fltNum,
     // D57: no readable flight date → no date; the crew enters it (S.dateEnteredByCrew).
     date:       result.flightDateISO ? result.dateStr : '',
-    dateEnteredByCrew: false,
     outZ:       result.offFromOFP,
     etaDest:    result.etaDest,
     origIcao:   result.origIcao,
@@ -276,8 +326,8 @@ function parseOFP() {
     fresFuel:   fuelK(result.fresFuelRaw),
     ballastFuel: result.ballastFuel,
     // D62, O-124: one chip per pilot with its printed role; the OFP's crew names are not kept.
-    crewMembers:   _crewChips(_pilots, _ofpPilotCrew(result), result.operatingPilots === undefined),
-    operatingPilots: _pilots,
+    crewMembers:   _crewChips(pilots, _ofpPilotCrew(result), result.operatingPilots === undefined),
+    operatingPilots: pilots,
     dispatchContact: _ofpDispatchContact(result),
     tocOffsetMins: result.tocOffsetMins,
     togwActual: result.togwActual,
@@ -296,7 +346,6 @@ function parseOFP() {
     natTrack:       result.natTrack   || null,
     natMessages:    _ofpNatMessages(result),
     oeiData:    result.oeiData,
-    oeiSelectedRwy: result.oeiData.length ? (S.oeiSelectedRwy || '') : '',
     hasPerishables: result.hasPerishables,
     dotExemption:   result.dotExemption   || null,
     hasTemperatureControl: result.hasTemperatureControl,
@@ -318,11 +367,6 @@ function parseOFP() {
     porMinf:     result.porMinf,
     alt1Fuel:    result.alt1Fuel,
     destRemf:    result.destRemf,
-    activePhase: 'preflight',
-    offZ: '', preAtisLetter:'', preAtisNotes:'', preParkingNotes:'',
-    descAtisLetter:'', descAtisNotes:'', descParkingNotes:'',
-    enrouteScratch:'', oeiVal:'', stabTrim:'', gaFuel:'',
-    userNotes:'', fcirAsap:false, fcirNarrative:'',
     ...deriveCallsign(result.fltNum),
     // FPL field 9 wake turbulence category overrides deriveCallsign's default.
     // /H = Heavy (all B744/B748/B767/B777); /J = Super (A380).
@@ -332,62 +376,33 @@ function parseOFP() {
     ...(result.parsedVerbalCallsign ? {
       verbalCallsign: result.parsedVerbalCallsign,
     } : {}),
-  });
-  // Parser findings (FlightKeys only; the NavBlue call returns none), then the advisory rules' WARNs
-  // (O-177 / O-178: on OFP Alerts as every other WARN, D92 / D125, texts as the module returns them;
-  // NavBlue: none). Saved with S; a flight saved without them has no list (O-76).
-  const _advFindings = _adv && Array.isArray(_adv.findings) ? _adv.findings : [];
-  if (Array.isArray(result.findings) || _advFindings.length)
-    S.ofpFindings = (Array.isArray(result.findings) ? result.findings : []).concat(_advFindings);
+  };
   // Step 5e-2 display PR 2 (FlightKeys only; the NavBlue call returns none of these, D47).
   if (Array.isArray(result.firRaw)) {
-    S.ofpFormat = 'flightkeys';
-    S.securityMessages = (result.securityMessages || []).map(m => String((m && m.text) || '')).filter(Boolean);   // D45
-    S.permits = (result.permits || []).map(p => ({ type: String(p.type || ''), country: String(p.country || ''),
+    o.ofpFormat = 'flightkeys';
+    o.securityMessages = (result.securityMessages || []).map(m => String((m && m.text) || '')).filter(Boolean);   // D45
+    o.permits = (result.permits || []).map(p => ({ type: String(p.type || ''), country: String(p.country || ''),
       reference: String(p.reference || ''), route: String(p.route || ''), restriction: String(p.restriction || ''),
       adc: String(p.adc || ''), missing: !!p.missing }));
-    S.catIiIiiRestrictions = (result.catIiIiiRestrictions || []).map(c => ({ airport: c.airport || null,
+    o.catIiIiiRestrictions = (result.catIiIiiRestrictions || []).map(c => ({ airport: c.airport || null,
       category: String(c.category || ''), runways: Array.isArray(c.runways) ? c.runways.map(String) : [],
       text: String(c.text || ''), source: String(c.source || '') }));
     // O-127 (Exec, C): the OFP remark records shown in "OFP Remarks" on the Preflight card, as the parser
     // groups them (D63 / D63a, line breaks kept), in release order: PCF reasons, extra-fuel reasons, route,
     // ADHOC penalty. Every other record without a NavBlue slot stays on the OFP tab.
-    S.ofpRemarks = (result.ofpRemarks || []).filter(r => r && _OFP_REMARKS_SHOWN.includes(r.category) && r.text)
+    o.ofpRemarks = (result.ofpRemarks || []).filter(r => r && _OFP_REMARKS_SHOWN.includes(r.category) && r.text)
       .map(r => ({ category: String(r.category), text: String(r.text) }));
-    // Step 5f display: the Dispatch contact and RAIM texts (not saved, D107); O-184: with the flight, flags
-    // only (a Dispatch contact printed, a RAIM attention record shown), set only when true. O-179: the OFP
-    // Remarks group also opens on a positive VA remark or a RAIM attention record (a flag, saved; no text).
-    _ofpTexts = _ofpRemarkTexts(result, _adv);
-    if (_ofpTexts.dispatch) S.dispatchPrinted = true;
-    if (_ofpTexts.raim.length) S.raimAttention = true;
-    if (_adv && _adv.openOfpRemarks === true) S.ofpRemarksOpen = true;
-    // O-107: the RAW views from the PDF just read; pasted text has no RAW (D95). O-180: volcanic groups open.
-    _rawViews = pdfPages ? _ofpRawViews(result) : null;
-    if (_rawViews) S.rawIndex = _ofpRawIndex(_rawViews, _ofpVolcanicOpen(_adv));
-    // Sprint 1b PR-2: the bookmark pills from the PDF just read (not saved); pasted text has none.
-    _ofpPills = pdfPages ? _ofpBookmarkPills(result.sections, result.volcanicAsh) : null;
   }
   if (result.zfwIncrFactor != null)
-    S.zfwIncrFactor = result.zfwIncrFactor;
-  S.rawOFP = result.rawOFP || '';  // retained for ENR Timeline V2 navlog extraction
-  S.taxiFuel = fuelK(result.taxiFuelRaw);
+    o.zfwIncrFactor = result.zfwIncrFactor;
+  o.rawOFP = result.rawOFP || '';  // retained for ENR Timeline V2 navlog extraction
+  o.taxiFuel = fuelK(result.taxiFuelRaw);
   // Raw integer fuel values for cascade arithmetic
-  S.blockFuelRaw = parseInt((result.blockFuelRaw||'').replace(/[^0-9]/g,''),10) || 0;
-  S.minfFuelRaw  = parseInt((result.minfFuelRaw||'').replace(/[^0-9]/g,''),10) || 0;
-  S.destRemfRaw  = parseInt((result.destRemf||'').replace(/[^0-9]/g,''),10) || 0;
-  S.taxiFuelRaw  = parseInt((result.taxiFuelRaw||'').replace(/[^0-9]/g,''),10) || 0;
-  // Reset override entries on each new OFP import
-  S.blockFuelEntered = null; S.zfwEntered = null; S.togwEntered = null;
-  // Preserve crewVerified across re-imports; reset buffer only on first import
-  if (!S.crewVerified) S.crewRestBuffer = 60;
-  // D51: dated OUT and downline times (OUT on the DOF date + OFP offsets).
-  _tlBuild();
-
-  renderNote();
-  saveFlight();
-  // D57: no readable flight date → the date pop-up, prefilled with today's UTC date.
-  if (!S.date) openEdit('date');
-  return true;
+  o.blockFuelRaw = parseInt((result.blockFuelRaw||'').replace(/[^0-9]/g,''),10) || 0;
+  o.minfFuelRaw  = parseInt((result.minfFuelRaw||'').replace(/[^0-9]/g,''),10) || 0;
+  o.destRemfRaw  = parseInt((result.destRemf||'').replace(/[^0-9]/g,''),10) || 0;
+  o.taxiFuelRaw  = parseInt((result.taxiFuelRaw||'').replace(/[^0-9]/g,''),10) || 0;
+  return o;
 }
 
 //  TIMEZONE HELPERS

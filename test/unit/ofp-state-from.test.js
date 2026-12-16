@@ -1,8 +1,9 @@
 'use strict';
 /**
  * TC-198-021 to -028 — Item 6 PR 1 (refactor, no behaviour change): the OFP-to-state mapping moved out of
- * parseOFP() into one pure function, _ofpStateFrom(result, adv) (src/ofp-parse.html). parseOFP() applies its
- * result to S, then resets the crew's entries and writes the fields that read S, as before.
+ * parseOFP() into one pure function, _ofpStateFrom(result) (src/ofp-parse.html). parseOFP() applies its
+ * result to S, then resets the crew's entries and writes the fields that read S, as before; the findings
+ * (ofpFindings) stay in parseOFP() (TC-174-022 breaks that line by its text; O-TBD-6-8).
  *
  *   TC-198-021  every field the function gives equals the value S holds after the app's full import (26 x 1)
  *   TC-198-022  slot time: positive L16 (not empty, equals S); negative every other package (null, as S)
@@ -31,14 +32,14 @@ const { importFixture, readManifest, requireFixtures, peek } = require('../lib/a
 const CREW_RESETS = ['dateEnteredByCrew', 'activePhase', 'offZ', 'preAtisLetter', 'preAtisNotes', 'preParkingNotes',
   'descAtisLetter', 'descAtisNotes', 'descParkingNotes', 'enrouteScratch', 'oeiVal', 'stabTrim', 'gaFuel',
   'userNotes', 'fcirAsap', 'fcirNarrative', 'blockFuelEntered', 'zfwEntered', 'togwEntered'];
-// group (c): what stays in parseOFP() because it reads S or the import's unsaved views
-const STAYS = ['oeiSelectedRwy', 'crewRestBuffer', 'dispatchPrinted', 'raimAttention', 'ofpRemarksOpen', 'rawIndex'];
+// group (c): what stays in parseOFP(): it reads S or the import's unsaved views; ofpFindings (O-TBD-6-8)
+const STAYS = ['ofpFindings', 'oeiSelectedRwy', 'crewRestBuffer', 'dispatchPrinted', 'raimAttention', 'ofpRemarksOpen', 'rawIndex'];
 
 const deepFreeze = o => { Object.values(o).forEach(v => { if (v && typeof v === 'object' && !Object.isFrozen(v)) deepFreeze(v); }); return Object.freeze(o); };
 const isEmptyArray = v => Array.isArray(v) && v.length === 0;
 
-// Every FlightKeys package imported once, by label; a fresh parser result (and advisory result) of the same
-// PDF text and positioned items, and the function's output for it.
+// Every FlightKeys package imported once, by label; a fresh parser result of the same PDF text and positioned
+// items, and the function's output for it.
 let _all = null;
 function all() {
   if (_all) return _all;
@@ -51,9 +52,9 @@ function all() {
       const imp = await importFixture(fx, dir);
       const app = imp.app;
       const fn = peek(app, '_ofpStateFrom');
-      const parse = () => { const r = app._ofpParse(peek(app, 'pdfRawText'), peek(app, 'pdfPages')); return { r, adv: app._ofpAdvisories(r) }; };
-      const { r, adv } = parse();
-      out.push({ label, app, S: app.S, fn, parse, result: r, adv, o: fn(r, adv) });
+      const parse = () => app._ofpParse(peek(app, 'pdfRawText'), peek(app, 'pdfPages'));
+      const r = parse();
+      out.push({ label, app, S: app.S, fn, parse, result: r, o: fn(r) });
     }
     return out;
   })();
@@ -147,10 +148,9 @@ test('TC-198-026 block fuel, minimum fuel, crew: positive every package; negativ
   // empty values S holds after resetStateForNewFlight() (what a flight without them keeps), not undefined.
   const blank = loadApp(); blank.resetStateForNewFlight();
   const f = byLabel(list, 'L01');
-  const { r, adv } = f.parse();
-  const bare = { ...r, operatingPilots: null, crewMembers: [] };
+  const bare = { ...f.parse(), operatingPilots: null, crewMembers: [] };
   delete bare.blockFuelRaw; delete bare.minfFuelRaw;
-  const o = f.fn(bare, adv);
+  const o = f.fn(bare);
   for (const k of ['blockFuel', 'minfFuel', 'blockFuelRaw', 'minfFuelRaw', 'operatingPilots']) {
     assert.ok(o[k] !== undefined, `${k} not undefined`);
     assert.equal(o[k], blank.S[k], `${k} as S holds without it`);
@@ -168,14 +168,13 @@ test('TC-198-027 purity: input unchanged, repeatable, S and the stores untouched
       apt: JSON.stringify(peek(app, 'airportData')), tl: JSON.stringify(peek(app, '_tl')),
       flights: JSON.stringify(app.getFlights()), win: app.sandbox.window._flightDateISO };
     // the input is not changed
-    const { r, adv } = f.parse();
-    const rIn = JSON.stringify(r), advIn = JSON.stringify(adv);
-    const o1 = f.fn(r, adv);
+    const r = f.parse();
+    const rIn = JSON.stringify(r);
+    const o1 = f.fn(r);
     assert.equal(JSON.stringify(r), rIn, `${f.label}: the parser result is not changed`);
-    assert.equal(JSON.stringify(adv), advIn, `${f.label}: the advisory result is not changed`);
     // a deep-frozen input gives the same output, twice
-    const fz = f.parse(); deepFreeze(fz.r); if (fz.adv) deepFreeze(fz.adv);
-    const o2 = f.fn(fz.r, fz.adv), o3 = f.fn(fz.r, fz.adv);
+    const fz = deepFreeze(f.parse());
+    const o2 = f.fn(fz), o3 = f.fn(fz);
     assert.deepStrictEqual(o2, o3, `${f.label}: two calls on the same input`);
     assert.equal(JSON.stringify(o2), JSON.stringify(o1), `${f.label}: frozen input, same output`);
     assert.deepStrictEqual(Object.keys(o2), Object.keys(o1), `${f.label}: same keys, same order`);
@@ -197,14 +196,13 @@ test('TC-198-028 conditional keys: absent from the output when parseOFP() would 
   const list = await all();
   const f = byLabel(list, 'L01');
   // positive: the FlightKeys package has them
-  for (const k of ['ofpFindings', 'ofpFormat', 'securityMessages', 'permits', 'catIiIiiRestrictions', 'ofpRemarks'])
+  for (const k of ['ofpFormat', 'securityMessages', 'permits', 'catIiIiiRestrictions', 'ofpRemarks'])
     assert.ok(Object.prototype.hasOwnProperty.call(f.o, k), `${k} present for a FlightKeys package`);
-  // negative: no firRaw, no findings, no advisory result, no ZFW factor, no printed verbal callsign
-  const { r } = f.parse();
-  const bare = { ...r, zfwIncrFactor: null };
-  delete bare.firRaw; delete bare.findings; delete bare.parsedVerbalCallsign;
-  const o = f.fn(bare, null);
-  for (const k of ['ofpFindings', 'ofpFormat', 'securityMessages', 'permits', 'catIiIiiRestrictions', 'ofpRemarks', 'zfwIncrFactor'])
+  // negative: no firRaw, no ZFW factor, no printed verbal callsign
+  const bare = { ...f.parse(), zfwIncrFactor: null };
+  delete bare.firRaw; delete bare.parsedVerbalCallsign;
+  const o = f.fn(bare);
+  for (const k of ['ofpFormat', 'securityMessages', 'permits', 'catIiIiiRestrictions', 'ofpRemarks', 'zfwIncrFactor'])
     assert.ok(!Object.prototype.hasOwnProperty.call(o, k), `${k} absent`);
   const cs = f.app.deriveCallsign(bare.fltNum);
   assert.equal(o.verbalCallsign, cs.verbalCallsign, 'verbalCallsign from the flight number');
