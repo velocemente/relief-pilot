@@ -8675,8 +8675,9 @@ function _ofpRevise(next, prev, read) {
     } else _aptAlertSyncTab();
     S.ofpRevisionChanges = { status: !prev ? 'previous-unavailable' : rows.length ? 'changes' : 'no-changes',
       from: prev && prev.revision ? prev.revision.revision : null, to: next.revision ? next.revision.revision : null, rows };
-    renderNote();
+    _ofpReviseRedraw();
     saveFlight(open ? open.id : undefined);
+    _saveResumeView();
   } catch (err) {
     undo();
     return { ok: false, code: 'failed' };
@@ -8708,8 +8709,15 @@ function _ofpReviseUndo() {
     if (tog) tog.checked = _fcirActive;
     const lbl = document.getElementById('fcirLabel');
     if (lbl) lbl.classList.toggle('active', _fcirActive);
-    try { renderNote(); } catch (e) {}
+    try { _ofpReviseRedraw(); } catch (e) {}
   };
+}
+// The open screens drawn again from the flight now open (the note, an open Airports tab, an open OFP viewer, as
+// loadFlight() and _ofpRederive() redraw them): nothing new is drawn.
+function _ofpReviseRedraw() {
+  _rerenderOpen();
+  const ofpPanel = document.getElementById('fpanel-ofp');
+  if (ofpPanel && ofpPanel.classList.contains('active')) { clearOFPPanel(); loadOFPPanel(); }
 }
 
 // ── Native iOS Share entry point ──────────────────────────────────────────────

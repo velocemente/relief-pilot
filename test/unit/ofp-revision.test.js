@@ -227,7 +227,9 @@ test('TC-198-031 slot time (L16): positive moved and removed; negative a revisio
   const base = () => { const d = doc('L16'); assert.ok(replaceIn(d, /NOT BEFORE \d{4}Z/, 'NOT BEFORE 1200Z') >= 1); return d; };
   const moved = bump(base(), 3); replaceIn(moved, /NOT BEFORE 1200Z/, 'NOT BEFORE 1230Z');
   let env = await opened(base(), 'old');
+  enterEverything(env);
   let r = await revise(env, moved, 'new');
+  assertAsFresh(env, await fresh(moved), KEEP, 'slot (oracle)');
   const s = rowsOf(r, 'Times').find(x => x.field === 'slotTime');
   assert.equal(s.code, 'changed'); assert.match(s.old, /1200Z/); assert.match(s.new, /1230Z/);
   assert.match(env.app.S.slotTime, /1230Z/);
@@ -247,7 +249,9 @@ test('TC-198-032 DOT exemption (L22): positive the number changed; negative an u
   const base = () => { const d = doc('L22'); assert.ok(replaceIn(d, /^NO \d+[A-Z]?\.$/, 'NO 11111A.') >= 1); return d; };
   const nd = bump(base(), 4); replaceIn(nd, /^NO 11111A\.$/, 'NO 22222A.');
   let env = await opened(base(), 'old');
+  enterEverything(env);
   let r = await revise(env, nd, 'new');
+  assertAsFresh(env, await fresh(nd), KEEP, 'DOT (oracle)');
   const row = rowsOf(r, 'Alternates').find(x => x.field === 'dotExemption');
   assert.equal(row.code, 'changed');
   assert.match(row.old.number, /11111A/); assert.match(row.new.number, /22222A/);
@@ -266,7 +270,10 @@ test('TC-198-033 CAT II/III (L14): positive one airport removed, and added (reve
   const less = clone(full);
   assert.ok(dropLines(less, t => t.startsWith(last + ' CAT ')) >= 1);
   let env = await opened(full, 'old');
-  let r = await revise(env, bump(less, 2), 'new');
+  enterEverything(env);
+  const lessRev = bump(clone(less), 2);
+  let r = await revise(env, lessRev, 'new');
+  assertAsFresh(env, await fresh(lessRev), KEEP, 'CAT II/III (oracle)');
   let rows = rowsOf(r, 'CAT II/III');
   assert.deepStrictEqual(rows.map(x => [x.field, x.key, x.code]), [['catIiIiiApproaches', last, 'removed']], 'only that airport');
   assert.equal(rows[0].new, null);
@@ -287,7 +294,9 @@ test('TC-198-034 ETOPS (L22): positive entry +10 min; negative the exit unchange
     if (k > 0 && p.items[w[k - 1]].str === 'ETOPS' && w[k + 1] !== undefined) { p.items[w[k + 1]].str = v; n++; } })); return n; };
   assert.ok(setEntry(od, '05.00') >= 1); assert.ok(setEntry(nd, '05.10') >= 1);
   const env = await opened(od, 'old');
+  enterEverything(env);
   const r = await revise(env, nd, 'new');
+  assertAsFresh(env, await fresh(nd), KEEP, 'ETOPS (oracle)');
   const e = rowsOf(r, 'ETOPS');
   assert.deepStrictEqual(e.find(x => x.field === 'etopsEntry'), { group: 'ETOPS', field: 'etopsEntry', code: 'changed', old: '05:00', new: '05:10', delta: 10 });
   assert.equal(e.filter(x => x.field === 'etopsExit').length, 0, 'negative: exit not listed');
@@ -307,8 +316,11 @@ test('TC-198-035 crew (L14): positive 3 -> 4 pilots (chips rebuilt, crewVerified
     p.items = p.items.filter((_, i) => !drop.has(i)); });
   const env = await opened(three, 'old');
   assert.equal(env.app.S.operatingPilots, 3);
-  env.app.S.crewVerified = true; env.app.saveFlight();
-  const r = await revise(env, bump(clone(full), 2), 'new');
+  enterEverything(env);
+  assert.equal(env.app.S.crewVerified, true);
+  const fullRev = bump(clone(full), 2);
+  const r = await revise(env, fullRev, 'new');
+  assertAsFresh(env, await fresh(fullRev), KEEP, 'crew (oracle)');
   const c = rowsOf(r, 'Crew');
   assert.deepStrictEqual(c.find(x => x.field === 'operatingPilots'), { group: 'Crew', field: 'operatingPilots', code: 'changed', old: 3, new: 4, delta: 1 });
   assert.equal(env.app.S.crewMembers.length, 4); assert.equal(env.app.S.crewVerified, false);
@@ -363,13 +375,34 @@ test('TC-198-036 airports: NOTAM ID changed, TAF worsened, curfew moved, crew-pa
   const nd2 = bump(doc('L14'), 2);
   replaceIn(nd2, new RegExp('\\b' + esc(id) + '\\b'), 'Z9901/26');
   const f2 = await fresh(nd2), env2 = await opened(od, 'old');
+  enterEverything(env2);
+  // a pending alert (with its cause and the red icon) on an airport the revision leaves unchanged is carried over
+  const keepI = Object.keys(f2.snap).find(i => i !== dest);
+  const cause = { base: f0.snap[keepI], last: { wx: true, curfew: false, keys: [] }, came: [] };
+  vm.runInContext(`_aptAlerts.add(${JSON.stringify(keepI)}); _aptAlertCause.set(${JSON.stringify(keepI)}, ${JSON.stringify(cause)}); _aptAlertIcon = true;`, env2.app.sandbox);
   const r2 = await revise(env2, nd2, 'new');
+  assertAsFresh(env2, f2, KEEP, 'airports (oracle)');
+  assert.ok(clone(read(env2, '[..._aptAlerts]')).includes(keepI), 'pending alert kept');
+  const c2 = clone(read(env2, `_aptAlertCause.get(${JSON.stringify(keepI)})`));
+  assert.deepStrictEqual([c2.base, c2.last, c2.came], [cause.base, cause.last, cause.came], 'its cause kept');
+  assert.equal(read(env2, '_aptAlertIcon'), true, 'the red icon kept');
   const listed = new Set(r2.changes.rows.filter(x => ['NOTAMs', 'Weather', 'Curfew'].includes(x.group)).map(x => x.key.split(' ')[0]));
   assert.deepStrictEqual([...listed], [dest], 'only the destination listed');
   const others = Object.keys(f2.snap).filter(i => i !== dest);
   assert.ok(others.length >= 1);
   others.forEach(i => assert.deepStrictEqual(f2.snap[i], f0.snap[i], `${i}: status kept`));
-  assert.ok(clone(read(env2, '[..._aptAlerts]')).every(i => i === dest), 'no new alert elsewhere');
+  assert.ok(clone(read(env2, '[..._aptAlerts]')).every(i => i === dest || i === keepI), 'no new alert elsewhere');
+  // better clears: the worsened package open with its alerts pending, revised back: an airport now better loses its alert
+  const back = bump(doc('L14'), 3), fb = await fresh(back);
+  const better = Object.keys(fb.snap).filter(i => fb.env.app._aptAlertDiff(f1.snap[i], fb.snap[i]) === 'better');
+  const sameI = Object.keys(fb.snap).filter(i => fb.env.app._aptAlertDiff(f1.snap[i], fb.snap[i]) === 'same');
+  assert.ok(better.length >= 1 && sameI.length >= 1);
+  const env3 = await opened(nd, 'worse');
+  vm.runInContext(`${JSON.stringify(better.concat(sameI[0]))}.forEach(i => _aptAlerts.add(i)); _aptAlertIcon = true;`, env3.app.sandbox);
+  await revise(env3, back, 'back');
+  const worseBack = Object.keys(fb.snap).filter(i => fb.env.app._aptAlertDiff(f1.snap[i], fb.snap[i]) === 'worse');
+  assert.deepStrictEqual(clone(read(env3, '[..._aptAlerts]')).sort(), [sameI[0], ...worseBack].sort(), 'better cleared, unchanged kept, worse alerted');
+  better.forEach(i => assert.ok(!clone(read(env3, '[..._aptAlerts]')).includes(i), `${i}: better, cleared`));
 
   // L06 -> L07 (a real pair, two legs): a pending alert of an airport the revision removes is dropped; added airports listed, not alerted
   const e6 = await opened(doc('L06'), 'l06');
@@ -427,12 +460,14 @@ test('TC-198-039 identity (D-TBD-6-9): another Flight ID, callsign, date, origin
   const cs = s => s.verbalCallsign || s.radioCallsign;
   assert.notEqual(fo.S.fltNum, fn.S.fltNum); assert.notEqual(cs(fo.S), cs(fn.S)); assert.notEqual(fo.S.date, fn.S.date);
   const env = await opened(doc('L01'), 'old');
+  enterEverything(env);
   // other saved flights (distinct ids): the open one is in the middle
   const other = { id: 'f_other', fltNum: 'OTHER', date: 'X', at: '', state: {}, aptData: {}, timeline: {} };
   env.app.putFlights([other].concat(env.app.getFlights()).concat([{ ...other, id: 'f_other2' }]));
   const openId = env.app.getFlights()[1].id;
   const r = await revise(env, doc('L22'), 'new');
   assert.equal(r.ok, true);
+  assertAsFresh(env, fn, KEEP, 'identity (oracle)');
   const idr = rowsOf(r, 'Identity');
   assert.deepStrictEqual(idr.find(x => x.field === 'fltNum'), { group: 'Identity', field: 'fltNum', code: 'identity-changed', old: fo.S.fltNum, new: fn.S.fltNum });
   assert.deepStrictEqual(idr.find(x => x.field === 'callsign'), { group: 'Identity', field: 'callsign', code: 'identity-changed', old: cs(fo.S), new: cs(fn.S) });
