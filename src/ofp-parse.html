@@ -221,6 +221,151 @@ function _ofpRemarkTexts(result, adv) {
 
 const _OFP_REMARKS_SHOWN = ['pcf', 'extraFuel', 'route', 'adhocPenalty'];   // O-127
 
+// Item 6 PR 2 (D-TBD-6-7): what parseOFP() reads from the parser result and the advisory rules for the findings
+// (S.ofpFindings, as OFP Alerts shows them: _ofpShownFindings), the Dispatch contact and RAIM flags and the OFP
+// Remarks open state, read with the same expressions (parseOFP() itself is unchanged).
+function _ofpRevisionReads(result) {
+  const adv = _ofpAdvisories(result);
+  const found = (Array.isArray(result.findings) ? result.findings : []).concat(adv && Array.isArray(adv.findings) ? adv.findings : []);
+  const fk = Array.isArray(result.firRaw), t = fk ? _ofpRemarkTexts(result, adv) : null;
+  return { shown: _ofpShownFindings(found), dispatchPrinted: !!(t && t.dispatch), raimAttention: !!(t && t.raim.length),
+           ofpRemarksOpen: fk && !!adv && adv.openOfpRemarks === true };
+}
+
+// ── Item 6 PR 2: the revised OFP's change list (data with codes; PR 3 gives them words) ──────────────────
+// Parse result against parse result, never S against S (scoping §5): the old OFP as its PDF reads, the revision as
+// read aside. The OFP's fields are compared as the import maps them (_ofpStateFrom); the findings, the Dispatch
+// contact and RAIM flags and the OFP Remarks open state as parseOFP() reads them from the parser result and the
+// advisory rules (D-TBD-6-7); the airports from the parser's airportData. Natural keys (NOTAM ID, D43; airport;
+// role + airport; ETP name; MEL code). A row: { group, field, key?, code, old?, new?, delta? }, code added /
+// removed / changed / identity-changed / crew-text-replaced. Unchanged fields are not listed; a field added or
+// removed is always listed, with null for the side that has none. Deltas are signed: minutes for times, the OFP
+// unit for fuel and weights. Values and keys only: no NOTAM, remark, MEL or weather text (a text that changed is
+// listed without it), no crew name (D62: the crew is read through the rest chips, roles only).
+// aptBefore: the open flight's airportData; its NOTAM or weather text that differs from the old OFP's own (the crew
+// pasted newer text) is listed as crew-text-replaced.
+function _ofpRevisionDiff(prev, next, aptBefore) {
+  const rows = [];
+  const A = _ofpStateFrom(prev), B = _ofpStateFrom(next);
+  const has = v => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length) &&
+    !(typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
+  const same = (a, b) => JSON.stringify(has(a) ? a : null) === JSON.stringify(has(b) ? b : null);
+  const code = (a, b) => !has(a) ? 'added' : !has(b) ? 'removed' : 'changed';
+  // one field: old and new as given (shown: false → the field is text: listed without it), a signed delta
+  const val = (group, field, a, b, delta, shown = true, key) => {
+    if (same(a, b)) return;
+    const c = code(a, b), r = key === undefined ? { group, field, code: c } : { group, field, key, code: c };
+    if (shown) { r.old = has(a) ? a : null; r.new = has(b) ? b : null; }
+    if (c === 'changed' && delta) { const d = delta(a, b); if (d !== null) r.delta = d; }
+    rows.push(r);
+  };
+  // a keyed list: { key: value } → a row per key added, removed or changed (field, key)
+  const keyed = (group, field, ma, mb, delta, shown = true) => {
+    const keys = [...new Set([...Object.keys(ma), ...Object.keys(mb)])];
+    keys.forEach(k => {
+      const a = k in ma ? ma[k] : null, b = k in mb ? mb[k] : null;
+      if (k in ma && k in mb && same(a, b)) return;
+      const c = !(k in ma) ? 'added' : !(k in mb) ? 'removed' : 'changed', r = { group, field, key: k, code: c };
+      if (shown) { r.old = a; r.new = b; }
+      if (c === 'changed' && delta) { const d = delta(a, b); if (d !== null) r.delta = d; }
+      rows.push(r);
+    });
+  };
+  const num = v => { const n = parseFloat(String(v === null || v === undefined ? '' : v).replace(/[^0-9.+-]/g, '')); return isNaN(n) ? null : n; };
+  const dNum = (a, b) => { const x = num(a), y = num(b); return x === null || y === null ? null : Math.round((y - x) * 1000) / 1000; };
+  const hm = t => /^\d{4}$/.test(t || '') && +t.slice(2) < 60 ? +t.slice(0, 2) * 60 + +t.slice(2) : null;
+  const dHm = (a, b) => { const x = hm(a), y = hm(b); return x === null || y === null ? null : ((y - x + 2160) % 1440) - 720; };
+  const hash = t => { const s = String(t || '').replace(/\s+/g, ' ').trim(); let x = 0;
+    for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return (x >>> 0).toString(36) + '.' + s.length; };
+  const map = (list, key, value) => { const m = {}; (Array.isArray(list) ? list : []).forEach(x => { if (x) m[key(x)] = value(x); }); return m; };
+
+  // Identity (D-TBD-6-9: a different Flight ID or callsign is listed, never refused)
+  const cs = s => s.verbalCallsign || s.radioCallsign || '';
+  if (!same(A.fltNum, B.fltNum)) rows.push({ group: 'Identity', field: 'fltNum', code: 'identity-changed', old: A.fltNum || null, new: B.fltNum || null });
+  if (!same(cs(A), cs(B))) rows.push({ group: 'Identity', field: 'callsign', code: 'identity-changed', old: cs(A) || null, new: cs(B) || null });
+  val('Identity', 'date', prev.flightDateISO, next.flightDateISO);
+  val('Identity', 'origIcao', A.origIcao, B.origIcao);
+  val('Identity', 'destIcao', A.destIcao, B.destIcao);
+  val('Identity', 'acftType', A.acftType, B.acftType);
+  // Times
+  val('Times', 'outZ', A.outZ, B.outZ, dHm);
+  val('Times', 'etaDest', A.etaDest, B.etaDest, dHm);
+  ['taxiMins', 'tripMinutes', 'destEtaOffsetMins', 'tocOffsetMins'].forEach(f => val('Times', f, A[f], B[f], dNum));
+  val('Times', 'slotTime', A.slotTime, B.slotTime);
+  // Fuel, as printed in the OFP unit
+  [['blockFuel', 'blockFuelRaw'], ['minfFuel', 'minfFuelRaw'], ['fresFuel', 'fresFuelRaw'], ['taxiFuel', 'taxiFuelRaw']]
+    .forEach(([f, k]) => val('Fuel', f, prev[k], next[k], dNum));
+  ['alt1Fuel', 'destRemf', 'ballastFuel', 'porMinf', 'addlFfAdj', 'zfwIncrFactor'].forEach(f => val('Fuel', f, A[f], B[f], dNum));
+  // Weights
+  ['togwActual', 'togwLimit', 'zfwActual', 'zfwLimit', 'ldgwActual', 'ldgwLimit'].forEach(f => val('Weights', f, A[f] || null, B[f] || null, dNum));
+  val('Weights', 'hasVzfwCkLimit', !!A.hasVzfwCkLimit, !!B.hasVzfwCkLimit);
+  val('Weights', 'weightUnit', A.weightUnit, B.weightUnit);
+  // Route (texts: listed without them)
+  val('Route', 'overflightPerms', A.overflightPerms, B.overflightPerms, null, false);
+  keyed('Route', 'permits', map(A.permits, p => p.type + ' ' + p.country, hash), map(B.permits, p => p.type + ' ' + p.country, hash), null, false);
+  val('Route', 'natTrack', A.natTrack, B.natTrack, null, false);
+  val('Route', 'altRoutes', A.altRoutes, B.altRoutes, null, false);
+  val('Route', 'porWpt', A.porWpt, B.porWpt);
+  // Alternates (role + airport; ETA delta) and the DOT exemption
+  const alts = s => map(s.altData, a => (a.role || '') + ' ' + a.icao, a => a.ofpEta || null);
+  keyed('Alternates', 'altData', alts(A), alts(B), dHm);
+  const dot = s => s.dotExemption ? { number: s.dotExemption.number || null, altRequired: !!s.dotExemption.altRequired } : null;
+  val('Alternates', 'dotExemption', dot(A), dot(B));
+  // ETOPS
+  val('ETOPS', 'etopsSpec', A.etopsSpec, B.etopsSpec);
+  val('ETOPS', 'etopsEntry', A.etopsEntry, B.etopsEntry, () => dNum(A.etopsEntryMins, B.etopsEntryMins));
+  val('ETOPS', 'etopsExit', A.etopsExit, B.etopsExit, () => dNum(A.etopsExitMins, B.etopsExitMins));
+  const etp = s => map(s.etpPoints, p => p.name, p => (p.elapsedMins === undefined ? null : p.elapsedMins));
+  keyed('ETOPS', 'etpPoints', etp(A), etp(B), dNum);
+  // CAT II/III (by airport)
+  const cat = s => { const m = {}; Object.keys(s.catIiIiiApproaches || {}).forEach(k => {
+    m[k] = (s.catIiIiiApproaches[k] || []).map(x => `${x.cat} ${x.rwys}`).join(' · '); }); return m; };
+  keyed('CAT II/III', 'catIiIiiApproaches', cat(A), cat(B));
+  const catR = s => map(s.catIiIiiRestrictions, c => (c.airport || '') + ' ' + c.category, c => c.runways.join('/'));
+  keyed('CAT II/III', 'catIiIiiRestrictions', catR(A), catR(B));
+  // MEL/DDG (by code; texts not kept)
+  const ddg = s => map(s.ddgItems, d => (d.type ? d.type + ' ' : '') + d.code, d => hash(JSON.stringify(d)));
+  keyed('MEL/DDG', 'ddgItems', ddg(A), ddg(B), null, false);
+  val('MEL/DDG', 'melItems', A.melItems, B.melItems, null, false);
+  // Crew: the operating-pilot count and the chips' roles (D62: never a name)
+  val('Crew', 'operatingPilots', A.operatingPilots, B.operatingPilots, dNum);
+  val('Crew', 'roles', (A.crewMembers || []).map(c => c.role), (B.crewMembers || []).map(c => c.role));
+  // Remarks: as parseOFP() reads them from the parser result and the advisory rules (D-TBD-6-7)
+  const ra = _ofpRevisionReads(prev), rb = _ofpRevisionReads(next);
+  keyed('Remarks', 'ofpFindings', map(ra.shown, f => hash(f.message), f => f.level), map(rb.shown, f => hash(f.message), f => f.level));
+  keyed('Remarks', 'ofpRemarks', map(A.ofpRemarks, x => x.category + ' ' + hash(x.text), x => x.category),
+                                 map(B.ofpRemarks, x => x.category + ' ' + hash(x.text), x => x.category));
+  keyed('Remarks', 'securityMessages', map(A.securityMessages, hash, () => true), map(B.securityMessages, hash, () => true));
+  val('Remarks', 'dispatchContact', A.dispatchContact ? A.dispatchContact.category : null, B.dispatchContact ? B.dispatchContact.category : null);
+  ['dispatchPrinted', 'raimAttention', 'ofpRemarksOpen'].forEach(f => val('Remarks', f, ra[f], rb[f]));
+  val('Remarks', 'hasPerishables', !!A.hasPerishables, !!B.hasPerishables);
+  val('Remarks', 'hasTemperatureControl', !!A.hasTemperatureControl, !!B.hasTemperatureControl);
+  // NOTAMs (by NOTAM ID, D43: different IDs never merged; same ID with a new text: changed), weather, curfew
+  const pa = prev.airportData || {}, pb = next.airportData || {};
+  const notams = (icao, t) => { const m = {};
+    _splitNotams(t || '').forEach(n => { if (String(n).trim()) m[icao + ' ' + _aptNotamKey(n)] = hash(n); }); return m; };
+  [...new Set([...Object.keys(pa), ...Object.keys(pb)])].forEach(icao => {
+    const a = pa[icao], b = pb[icao];
+    if (!a || !b) { rows.push({ group: 'NOTAMs', field: 'airport', key: icao, code: a ? 'removed' : 'added' }); return; }
+    keyed('NOTAMs', 'notams', notams(icao, a.notams), notams(icao, b.notams), null, false);
+    const wx = x => [x.weather || '', x.ewinsWeather || ''].join('\n').trim();
+    val('Weather', 'weather', wx(a), wx(b), null, false, icao);
+    val('Curfew', 'curfew', a.curfew, b.curfew, null, false, icao);
+  });
+  keyed('NOTAMs', 'companyNotams', map(prev.companyNotams, n => (n.location || '') + ' ' + (n.id || hash(n.text)), n => hash(n.text)),
+                                   map(next.companyNotams, n => (n.location || '') + ' ' + (n.id || hash(n.text)), n => hash(n.text)), null, false);
+  const fir = r => { const m = {}; (Array.isArray(r.firNotams) ? r.firNotams : []).forEach(blk => (blk && Array.isArray(blk.items) ? blk.items : [])
+    .forEach(it => { if (it) m[(blk.code || '') + ' ' + (it.id || hash(it.text))] = it.text ? hash(it.text) : null; })); return m; };
+  keyed('NOTAMs', 'firNotams', fir(prev), fir(next), null, false);
+  // The crew's pasted NOTAM or weather text, replaced by the revision's (D-TBD-6-8)
+  Object.keys(aptBefore || {}).forEach(icao => {
+    const o = (aptBefore[icao] || {}), p = pa[icao] || {};
+    if ((o.notams || '') !== (p.notams || '')) rows.push({ group: 'NOTAMs', field: 'notams', key: icao, code: 'crew-text-replaced' });
+    if ((o.weather || '') !== (p.weather || '')) rows.push({ group: 'Weather', field: 'weather', key: icao, code: 'crew-text-replaced' });
+  });
+  return rows;
+}
+
 // Returns false when the package is refused (D89): the caller stays on the import screen.
 function parseOFP() {
   let result;
@@ -392,6 +537,8 @@ function _ofpStateFrom(result) {
     // ADHOC penalty. Every other record without a NavBlue slot stays on the OFP tab.
     o.ofpRemarks = (result.ofpRemarks || []).filter(r => r && _OFP_REMARKS_SHOWN.includes(r.category) && r.text)
       .map(r => ({ category: String(r.category), text: String(r.text) }));
+    // Item 6 PR 2: the revision as printed ("Revision: n.n", or "-.-" on an unreleased plan); no line, no key.
+    if (result.revision && typeof result.revision.revision === 'string') o.ofpRevision = result.revision.revision;
   }
   if (result.zfwIncrFactor != null)
     o.zfwIncrFactor = result.zfwIncrFactor;

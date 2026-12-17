@@ -141,6 +141,8 @@ After `ofp-flightkeys` passes its gate and is integrated, the ADR-004 engine par
 
 D7 (PilotBrief bookmarks always used), D14 (revisions), D15 (BTB/ATB), D23 (acknowledged safety warnings), D27, D31, D34, D38–D46, CS-1, FK-P, and the test infrastructure (fixtures repo, golden and V0 snapshots, CI with same-name fixtures branches).
 
+D14 superseded (Exec, 11 Dec 2026; plan v1.47, item 6): the OFP revision is shown at the far right of the callsign header, with the "Revised OFP" pill under it. It is no longer on the OUT/IN row.
+
 ## 7\. Exec review (7 Nov 2026\)
 
 | \# | Question | Answer |
