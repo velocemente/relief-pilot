@@ -58,11 +58,11 @@ function docs() {
   _docs = {};
   for (const fx of readManifest(dir).fixtures.filter(f => f.format === 'flightkeys')) {
     const label = /_prototype$/.test(fx.id) ? 'T' + (++t) : 'L' + String(++n).padStart(2, '0');
-    _docs[label] = require('path').join(dir, fx.files.items);
+    _docs[label] = require('path').resolve(dir, fx.files.items);
   }
   return _docs;
 }
-const doc = label => { const p = docs()[label]; assert.ok(p, `fixture ${label}`); return clone(require(p)); };
+const doc = label => { const p = docs()[label]; assert.ok(p, `fixture ${label}`); return JSON.parse(require('fs').readFileSync(p, 'utf8')); };
 
 // ── Synthetic edits on an items document (in memory) ──────────────────────────────────────────────────────────
 // The printed lines of a page: items within 2 pt of the same y (as src/pdf.html groups them), left to right.
@@ -443,7 +443,7 @@ test('TC-198-038 the three kept things: positive kept as entered; negative none 
   KEPT.forEach(k => assert.deepStrictEqual(saved[k], KEEP[k], `saved ${k}`));
   assert.equal(read(env, '_fcirActive'), true);
   assert.equal(env.app.S.preAtisNotes, ''); assert.equal(env.app.S.descAtisLetter, ''); assert.equal(env.app.S.enrouteScratch, '');
-  // a narrative with the toggle off is kept too (O-TBD-6-9, kept meanwhile)
+  // a narrative with the toggle off is kept too (O-TBD-6-9: the Exec chose A, keep it)
   const env3 = await opened(doc('L16'), 'old');
   Object.assign(env3.app.S, { fcirAsap: false, fcirNarrative: 'INVENTED NARRATIVE' }); env3.app.saveFlight();
   await revise(env3, bump(doc('L16'), 3), 'new');
