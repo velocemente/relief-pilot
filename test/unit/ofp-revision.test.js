@@ -591,3 +591,79 @@ test('TC-198-044 the printed revision: S.ofpRevision on every FlightKeys import 
   env.app.resetStateForNewFlight();
   assert.ok(!('ofpRevision' in env.app.S) && !('ofpRevisionChanges' in env.app.S));
 });
+
+// ══ TC-198-045 to -047: every airport field the card status reads is compared (F-116) ═══════════════════════════
+// evalAirport() reads an airport's weather, E-WINS forecast and window, and OFP Remarks weather; evalCurfew() its
+// curfew; the timeline an alternate's ETA and offset; evalAirport() a CFS alternate's weather window.
+const parsed = env => clone(env.app._ofpParse(read(env, 'pdfRawText'), read(env, 'pdfPages')));
+const diffOf = (env, p, n) => clone(env.app._ofpRevisionDiff(p, n, null));
+
+test('TC-198-045 remarks weather (L15): positive only the OFP Remarks weather changed lists one Weather row, no text; negative unchanged lists none', async () => {
+  const f0 = await fresh(doc('L15'));
+  const res = parsed(f0.env);
+  const icao = Object.keys(res.airportData).find(i => (res.airportData[i].remarksWeather || []).length);
+  assert.ok(icao, 'an airport with remarks weather');
+  const w = res.airportData[icao].remarksWeather[0];
+  // the literal written into the remark's own printed lines (its page), nowhere else
+  const setRemark = (d, value) => { const p = d.pages[w.page - 1]; let n = 0;
+    lines(p).filter(l => l.words.length && w.text.includes(lineText(p, l))).forEach(l => l.words.forEach(i => {
+      if (/^(9999|8000|0100)$/.test(p.items[i].str) && !n) { p.items[i].str = value; n++; } }));
+    assert.equal(n, 1, 'one visibility in the remark'); return d; };
+  const base = () => setRemark(doc('L15'), '8000');
+  const nd = setRemark(bump(doc('L15'), 2), '0100');
+  const env = await opened(base(), 'old');
+  assert.match(read(env, 'airportData')[icao].remarksWeather[0].text, /\b8000\b/);
+  enterEverything(env);
+  const r = await revise(env, nd, 'new');
+  assertAsFresh(env, await fresh(nd), KEEP, 'remarks weather (oracle)');
+  const wx = rowsOf(r, 'Weather').filter(x => x.code !== 'crew-text-replaced');
+  assert.deepStrictEqual(wx.map(x => [x.field, x.key, x.code]), [['remarksWeather', icao, 'changed']]);
+  assert.ok(!('old' in wx[0]) && !('new' in wx[0]), 'no weather text in the row');
+  assert.match(read(env, 'airportData')[icao].remarksWeather[0].text, /\b0100\b/);
+  const env2 = await opened(base(), 'old');
+  const r2 = await revise(env2, setRemark(bump(doc('L15'), 2), '8000'), 'new');
+  assert.equal(rowsOf(r2, 'Weather').length, 0, 'negative: no Weather row');
+});
+
+test('TC-198-046 E-WINS window (L22, synthetic parser result): positive set or changed lists one Weather row; negative unchanged, or without an E-WINS forecast, lists none', async () => {
+  const env = await opened(doc('L22'), 'old');
+  const prev = parsed(env);
+  const ew = Object.keys(prev.airportData).find(i => prev.airportData[i].ewinsWeather);
+  const other = Object.keys(prev.airportData).find(i => !prev.airportData[i].ewinsWeather);
+  assert.ok(ew && other);
+  assert.equal(prev.airportData[ew].ewinsWindow, '', 'the FlightKeys parser gives no E-WINS window (D66)');
+  const set = (r, icao, v) => { const n = clone(r); n.airportData[icao].ewinsWindow = v; return n; };
+  const n1 = set(prev, ew, '1000Z-1400Z');
+  assert.deepStrictEqual(diffOf(env, prev, n1), [{ group: 'Weather', field: 'ewinsWindow', key: ew, code: 'added' }]);
+  assert.deepStrictEqual(diffOf(env, n1, set(n1, ew, '1100Z-1500Z')), [{ group: 'Weather', field: 'ewinsWindow', key: ew, code: 'changed' }]);
+  assert.deepStrictEqual(diffOf(env, n1, clone(n1)), [], 'negative: unchanged');
+  assert.deepStrictEqual(diffOf(env, prev, set(prev, other, '1000Z-1400Z')), [], 'negative: no E-WINS forecast (not stored, not read)');
+});
+
+test('TC-198-047 alternates (L14, synthetic parser result): positive a CFS weather window or an offset from OUT changed is listed; negative unchanged, or the alternate removed, lists no such row', async () => {
+  const env = await opened(doc('L14'), 'old');
+  const prev = parsed(env);
+  const ci = prev.altData.findIndex(a => a.wxWindow), oi = prev.altData.findIndex(a => typeof a.ofpOffsetMins === 'number');
+  assert.ok(ci >= 0 && oi >= 0);
+  const key = i => (prev.altData[i].role || '') + ' ' + prev.altData[i].icao;
+  const alt = (i, f, v) => { const n = clone(prev); n.altData[i][f] = v; return n; };
+  const p1 = alt(ci, 'wxWindow', '0100Z-0300Z');
+  assert.deepStrictEqual(diffOf(env, p1, alt(ci, 'wxWindow', '0000Z-0400Z')), [{ group: 'Weather', field: 'wxWindow', key: key(ci), code: 'changed' }]);
+  const p2 = alt(oi, 'ofpOffsetMins', 300);
+  assert.deepStrictEqual(diffOf(env, p2, alt(oi, 'ofpOffsetMins', 315)),
+    [{ group: 'Alternates', field: 'ofpOffsetMins', key: key(oi), code: 'changed', old: 300, new: 315, delta: 15 }]);
+  assert.deepStrictEqual(diffOf(env, p1, clone(p1)), [], 'negative: unchanged');
+  const gone = clone(prev); gone.altData.splice(ci, 1);
+  const rows = diffOf(env, prev, gone).filter(x => x.key === key(ci));
+  assert.deepStrictEqual(rows.map(x => [x.group, x.field, x.code]), [['Alternates', 'altData', 'removed']], 'negative: removed, listed once');
+});
+
+// ══ TC-198-048 (F-119) ══════════════════════════════════════════════════════
+test('TC-198-048 a plain PDF that is not an OFP: not-supported, no message, nothing changed (not-ofp is only the mixed D89 file)', async () => {
+  const env = await opened(doc('L16'), 'old');
+  const plain = { pages: [{ width: 612, height: 792, items: [{ str: 'INVENTED INVOICE', x: 72, y: 72, w: 120, h: 12 }, { str: 'TOTAL 120.00', x: 72, y: 100, w: 80, h: 12 }] }] };
+  const before = stateOf(env), toasts = env.toasts.length;
+  assert.deepStrictEqual(await revise(env, plain, 'plain'), { ok: false, code: 'not-supported' });
+  assert.equal(env.toasts.length, toasts, 'no message');
+  assert.equal(stateOf(env), before, 'nothing changed');
+});

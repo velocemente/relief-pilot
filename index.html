@@ -14749,6 +14749,12 @@ function _ofpRevisionDiff(prev, next, aptBefore) {
   // Alternates (role + airport; ETA delta) and the DOT exemption
   const alts = s => map(s.altData, a => (a.role || '') + ' ' + a.icao, a => a.ofpEta || null);
   keyed('Alternates', 'altData', alts(A), alts(B), dHm);
+  // F-116: what else of an alternate the card status reads, for one on both sides (an added or removed one is listed
+  // above): its offset from OUT (the timeline's ETA, _tlBuild) and a CFS alternate's weather window (evalAirport()).
+  const altBy = (s, f) => map(s.altData, a => (a.role || '') + ' ' + a.icao, a => (a[f] === undefined ? null : a[f]));
+  const offA = altBy(A, 'ofpOffsetMins'), offB = altBy(B, 'ofpOffsetMins'), winA = altBy(A, 'wxWindow'), winB = altBy(B, 'wxWindow');
+  Object.keys(offA).filter(k => k in offB).forEach(k => val('Alternates', 'ofpOffsetMins', offA[k], offB[k], dNum, true, k));
+  Object.keys(winA).filter(k => k in winB).forEach(k => val('Weather', 'wxWindow', winA[k], winB[k], null, false, k));
   const dot = s => s.dotExemption ? { number: s.dotExemption.number || null, altRequired: !!s.dotExemption.altRequired } : null;
   val('Alternates', 'dotExemption', dot(A), dot(B));
   // ETOPS
@@ -14790,6 +14796,13 @@ function _ofpRevisionDiff(prev, next, aptBefore) {
     keyed('NOTAMs', 'notams', notams(icao, a.notams), notams(icao, b.notams), null, false);
     const wx = x => [x.weather || '', x.ewinsWeather || ''].join('\n').trim();
     val('Weather', 'weather', wx(a), wx(b), null, false, icao);
+    // F-116: the other airport fields evalAirport() reads for the card status (src/airports.html): the E-WINS window
+    // (stored by parseOFP() only with an E-WINS forecast) and the OFP Remarks weather (source, type, text). No text kept.
+    const ewWin = x => (x.ewinsWeather ? x.ewinsWindow || '' : '');
+    val('Weather', 'ewinsWindow', ewWin(a), ewWin(b), null, false, icao);
+    const rwx = x => (Array.isArray(x.remarksWeather) ? x.remarksWeather : []).filter(Boolean)
+      .map(w => hash([w.source || '', w.type || '', w.text || ''].join('\n')));
+    val('Weather', 'remarksWeather', rwx(a), rwx(b), null, false, icao);
     val('Curfew', 'curfew', a.curfew, b.curfew, null, false, icao);
   });
   keyed('NOTAMs', 'companyNotams', map(prev.companyNotams, n => (n.location || '') + ' ' + (n.id || hash(n.text)), n => hash(n.text)),
