@@ -38,11 +38,16 @@ function _savesStrip() {
   flights.forEach(f => { if (_saveStrip(f)) changed = true; });
   if (changed) putFlights(flights);
 }
-function saveFlight() {
+// Item 6 PR 2: the revised-OFP path (_ofpRevise) holds the save of the import it runs (parseOFP()) and saves once,
+// at its end, under the open flight's saved id (atId). Without atId a save is keyed as before.
+let _saveHold = false;
+function saveFlight(atId) {
+  if (_saveHold) return;
   if (!S.fltNum && !S.date) return;
   const flights = getFlights();
   const id = 'f_' + Date.now();
-  const idx = flights.findIndex(f => f.fltNum === S.fltNum && f.date === S.date);
+  const idx = typeof atId === 'string' ? flights.findIndex(f => f.id === atId)
+                                        : flights.findIndex(f => f.fltNum === S.fltNum && f.date === S.date);
   const state = {...S};
   delete state.rawOFP;   // O-118: re-derived from the stored PDF (_ofpRederive)
   const entry = { id, fltNum:S.fltNum, date:S.date, at:new Date().toISOString(), state, aptData: JSON.parse(JSON.stringify(airportData)),

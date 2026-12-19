@@ -673,6 +673,8 @@ function resetStateForNewFlight() {
   delete S.ofpFormat; delete S.rawIndex; delete S.securityMessages; delete S.permits; delete S.catIiIiiRestrictions; delete S.ofpRemarks;
   delete S.ofpRemarksOpen;   // step 5f display (O-179): set by parseOFP() only when true
   delete S.dispatchPrinted; delete S.raimAttention;   // O-184: the flags of the unsaved texts, set only when true
+  delete S.ofpRevision;   // Item 6 PR 2: the printed revision (FlightKeys), set only when the parser returns one
+  delete S.ofpRevisionChanges;   // Item 6 PR 2: the revision's change list, set only by the revised-OFP path
   airportData = {};
   pdfRawText = '';
   pdfPages = null;

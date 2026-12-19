@@ -217,6 +217,141 @@ function importManual() {
   if (parseOFP() !== false) push('screen-flight');   // D89
 }
 
+// ── Item 6 PR 2: a revised FlightKeys OFP for the open flight (D-TBD-6-1, -2, -4, -5, -8, -9) ─────────────────
+// Not wired to any control (PR 3) and draws nothing of its own. The revision is read and parsed aside: nothing of
+// the open flight changes until it is accepted (no reset, no write to S, airportData, the alerts or storage).
+// The old OFP is the open flight's PDF as it was read (at import, or by _ofpRederive from the stored PDF), else the
+// stored PDF itself; a flight from pasted text (no S.rawIndex) or without a readable stored PDF has none.
+// Returns { ok: true, previousAvailable, changes } or { ok: false, code }: 'not-supported' (the open flight or the
+// upload is not FlightKeys), 'not-ofp' (D89: the existing refusal toast, its text unchanged), 'unreadable' (the
+// file cannot be read; no message) or 'failed' (_ofpRevise). null: a flight opened or an import started meanwhile
+// overtook it, and it wrote nothing (_loadSeq, as processPDF()).
+async function processRevisedPDF(file) {
+  const seq = _loadSeq;
+  if (S.ofpFormat !== 'flightkeys') return { ok: false, code: 'not-supported' };
+  const read = async buf => {
+    const pdf = await pdfjsLib.getDocument({data: new Uint8Array(buf.slice(0))}).promise;
+    return { buf, ...(await _pdfReadText(pdf)) };
+  };
+  let up, old = null;
+  try {
+    await loadPdfJs();
+    if (seq !== _loadSeq) return null;
+    up = await read(await file.arrayBuffer());
+    if (seq !== _loadSeq) return null;
+    if (pdfPages) old = { fullText: pdfRawText, pages: pdfPages };
+    else if (S.rawIndex) {
+      const open = getFlights().find(f => f.fltNum === S.fltNum && f.date === S.date);
+      const buf = open ? await _pdfDb.get(open.id).catch(() => null) : null;
+      if (seq !== _loadSeq) return null;
+      old = buf ? await read(buf).catch(() => null) : null;
+      if (seq !== _loadSeq) return null;
+    }
+  } catch (err) { return seq === _loadSeq ? { ok: false, code: 'unreadable' } : null; }
+  let next;
+  try {
+    next = _ofpParse(up.fullText, up.pages);
+  } catch (err) {
+    if (err && err.name === 'OfpFormatMixedError') { showToast('err', err.message); return { ok: false, code: 'not-ofp' }; }   // D89
+    return { ok: false, code: 'unreadable' };
+  }
+  let prev = null;
+  if (old) { try { const r = _ofpParse(old.fullText, old.pages); prev = r && Array.isArray(r.firRaw) ? r : null; } catch (err) { prev = null; } }
+  return _ofpRevise(next, prev, up);
+}
+
+// The commit: the open flight is replaced as an import replaces it (resetStateForNewFlight(), then parseOFP() on the
+// revision: the same reset and mapping, no second copy), except the three things the Exec named (D-TBD-6-8): the
+// crew's Notes (S.userNotes), the Parking entries (S.preParkingNotes, S.descParkingNotes) and the FCIR/ASAP record
+// (S.fcirAsap, S.fcirNarrative). The alert state of item 4 is carried over and compared as after an OUT edit
+// (D-TBD-4-4, Q97 B): pending alerts of airports the revision removed are dropped; an added airport is not alerted.
+// The change list (_ofpRevisionDiff) is saved with the flight (S.ofpRevisionChanges); the flight is saved once,
+// under the open flight's saved id (a different Flight ID, callsign or date gives no second record). next: the
+// revision's parser result; prev: the old OFP's, or null; read: the revision's { buf, fullText, pages }.
+// Atomic: if anything throws, the open flight is put back as it was and nothing is saved ('failed').
+function _ofpRevise(next, prev, read) {
+  if (S.ofpFormat !== 'flightkeys' || !next || !Array.isArray(next.firRaw)) return { ok: false, code: 'not-supported' };
+  const open = getFlights().find(f => f.fltNum === S.fltNum && f.date === S.date);
+  const undo = _ofpReviseUndo();
+  try {
+    const rows = prev ? _ofpRevisionDiff(prev, next, airportData) : [];
+    const before = _aptAlertSnapSafe();
+    const kept = { userNotes: S.userNotes, preParkingNotes: S.preParkingNotes, descParkingNotes: S.descParkingNotes,
+                   fcirAsap: S.fcirAsap, fcirNarrative: S.fcirNarrative };
+    const alerts = { set: [..._aptAlerts], cause: [..._aptAlertCause], icon: _aptAlertIcon, scroll: _aptAlertScroll };
+    ++_loadSeq;   // the revision now owns the open flight: a pending re-read of the old PDF writes nothing
+    resetStateForNewFlight();
+    pdfArrayBuffer = read.buf; pdfRawText = read.fullText; pdfPages = read.pages;
+    _saveHold = true;
+    try { parseOFP(); } finally { _saveHold = false; }
+    Object.assign(S, kept);
+    _fcirActive = !!S.fcirAsap;
+    const tog = document.getElementById('fcirToggle');
+    if (tog) tog.checked = _fcirActive;
+    const lbl = document.getElementById('fcirLabel');
+    if (lbl) lbl.classList.toggle('active', _fcirActive);
+    const after = _aptAlertSnapSafe();
+    alerts.set.forEach(icao => { if (!after || icao in after) _aptAlerts.add(icao); });
+    alerts.cause.forEach(([icao, c]) => { if (_aptAlerts.has(icao)) _aptAlertCause.set(icao, c); });
+    _aptAlertIcon = alerts.icon && _aptAlerts.size > 0; _aptAlertScroll = alerts.scroll;
+    if (before && after) {
+      const both = {};
+      Object.keys(after).forEach(icao => { if (icao in before) both[icao] = before[icao]; });
+      _aptAlertApply(both, after);
+      // the status old → new of the airports whose weather or curfew the revision changed (levels only)
+      rows.forEach(r => {
+        const p = r.group === 'Weather' ? 'wx' : r.group === 'Curfew' ? 'curfew' : null;
+        const icao = p && typeof r.key === 'string' ? r.key.split(' ').pop() : null;   // an alternate's row: "role ICAO"
+        if (p && r.code === 'changed' && before[icao] && after[icao]) r.status = { old: before[icao][p], new: after[icao][p] };
+      });
+    } else _aptAlertSyncTab();
+    S.ofpRevisionChanges = { status: !prev ? 'previous-unavailable' : rows.length ? 'changes' : 'no-changes',
+      from: prev && prev.revision ? prev.revision.revision : null, to: next.revision ? next.revision.revision : null, rows };
+    _ofpReviseRedraw();
+    saveFlight(open ? open.id : undefined);
+    _saveResumeView();
+  } catch (err) {
+    undo();
+    return { ok: false, code: 'failed' };
+  }
+  return { ok: true, previousAvailable: !!prev, changes: S.ofpRevisionChanges };
+}
+
+// What _ofpRevise() writes, as it was: S (in place, key order kept), airportData, the PDF and its views, the alert
+// state, the timeline, the FCIR/ASAP toggle, the flight date and the saved flights. Returns the function that puts
+// it back. (The reset and the import replace these objects; they never change the old ones in place.)
+function _ofpReviseUndo() {
+  const s = { ...S }, apt = airportData, tl = JSON.parse(JSON.stringify(_tl)), seq = _loadSeq;
+  const g = { pdfArrayBuffer, pdfRawText, pdfPages, _rawViews, _ofpTexts, _ofpPills, _pdfDocProxy, _fcirActive,
+              iso: window._flightDateISO, alerts: [..._aptAlerts], cause: JSON.parse(JSON.stringify([..._aptAlertCause])), icon: _aptAlertIcon, scroll: _aptAlertScroll };
+  let saved = null;
+  try { saved = localStorage.getItem('rp_flights'); } catch (e) {}
+  return () => {
+    Object.keys(S).forEach(k => { delete S[k]; });
+    Object.assign(S, s);
+    airportData = apt; _tl = tl; _loadSeq = seq;
+    ({ pdfArrayBuffer, pdfRawText, pdfPages, _rawViews, _ofpTexts, _ofpPills, _pdfDocProxy, _fcirActive } = g);
+    window._flightDateISO = g.iso;
+    _aptAlerts.clear(); g.alerts.forEach(i => _aptAlerts.add(i));
+    _aptAlertCause.clear(); g.cause.forEach(([i, c]) => _aptAlertCause.set(i, c));
+    _aptAlertIcon = g.icon; _aptAlertScroll = g.scroll; _aptAlertSyncTab();
+    _saveHold = false;
+    try { if (saved === null) localStorage.removeItem('rp_flights'); else localStorage.setItem('rp_flights', saved); } catch (e) {}
+    const tog = document.getElementById('fcirToggle');
+    if (tog) tog.checked = _fcirActive;
+    const lbl = document.getElementById('fcirLabel');
+    if (lbl) lbl.classList.toggle('active', _fcirActive);
+    try { _ofpReviseRedraw(); } catch (e) {}
+  };
+}
+// The open screens drawn again from the flight now open (the note, an open Airports tab, an open OFP viewer, as
+// loadFlight() and _ofpRederive() redraw them): nothing new is drawn.
+function _ofpReviseRedraw() {
+  _rerenderOpen();
+  const ofpPanel = document.getElementById('fpanel-ofp');
+  if (ofpPanel && ofpPanel.classList.contains('active')) { clearOFPPanel(); loadOFPPanel(); }
+}
+
 // ── Native iOS Share entry point ──────────────────────────────────────────────
 // Called by WebViewModel.swift when a PDF arrives via the iOS Share sheet or
 // Files "Open With". Receives the PDF as a Base64 string, converts it to a
