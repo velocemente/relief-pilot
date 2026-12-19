@@ -656,6 +656,19 @@ test('TC-198-047 alternates (L14, synthetic parser result): positive a CFS weath
   const gone = clone(prev); gone.altData.splice(ci, 1);
   const rows = diffOf(env, prev, gone).filter(x => x.key === key(ci));
   assert.deepStrictEqual(rows.map(x => [x.group, x.field, x.code]), [['Alternates', 'altData', 'removed']], 'negative: removed, listed once');
+  // a real revision: the CFS window as its scenario row prints it ("HH:MM-HH:MM"), a literal written into the items
+  const printed = prev.altData[ci].wxWindow.replace(/^(\d{2})(\d{2})Z-(\d{2})(\d{2})Z$/, '$1:$2-$3:$4');
+  const nd = bump(doc('L14'), 2);
+  assert.ok(replaceIn(nd, new RegExp('^' + printed + '$'), '00:00-04:00') >= 1, 'the window in the items');
+  enterEverything(env);
+  const r = await revise(env, nd, 'new');
+  const f1 = await fresh(nd);
+  assertAsFresh(env, f1, KEEP, 'CFS window (oracle)');
+  const wrow = rowsOf(r, 'Weather').find(x => x.field === 'wxWindow');
+  assert.deepStrictEqual([wrow.key, wrow.code, 'old' in wrow], [key(ci), 'changed', false]);
+  const f0 = await fresh(doc('L14')), icao = prev.altData[ci].icao;
+  assert.deepStrictEqual(wrow.status, { old: f0.snap[icao].wx, new: f1.snap[icao].wx }, 'status levels as two fresh imports give');
+  assert.equal(env.app.S.altData.find(a => a.icao === icao && a.role === prev.altData[ci].role).wxWindow, '0000Z-0400Z');
 });
 
 // ══ TC-198-048 (F-119) ══════════════════════════════════════════════════════

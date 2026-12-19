@@ -301,7 +301,8 @@ function _ofpRevise(next, prev, read) {
       // the status old → new of the airports whose weather or curfew the revision changed (levels only)
       rows.forEach(r => {
         const p = r.group === 'Weather' ? 'wx' : r.group === 'Curfew' ? 'curfew' : null;
-        if (p && r.code === 'changed' && before[r.key] && after[r.key]) r.status = { old: before[r.key][p], new: after[r.key][p] };
+        const icao = p && typeof r.key === 'string' ? r.key.split(' ').pop() : null;   // an alternate's row: "role ICAO"
+        if (p && r.code === 'changed' && before[icao] && after[icao]) r.status = { old: before[icao][p], new: after[icao][p] };
       });
     } else _aptAlertSyncTab();
     S.ofpRevisionChanges = { status: !prev ? 'previous-unavailable' : rows.length ? 'changes' : 'no-changes',
