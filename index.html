@@ -17307,7 +17307,9 @@ function openEdit(field) {
     inp.autocapitalize = 'off';
   // Weight int fields: show raw integer, numeric keyboard
   } else if (WEIGHT_INT_FIELDS.has(field)) {
-    inp.value = S[field] ? String(S[field]) : '';
+    // F-120: the TOGW box shows the TOGW the screen shows (the stored value plus the block entry)
+    const v = field === 'togwActual' && S.togwActual ? S.togwActual + _blockDeltaKg() : S[field];
+    inp.value = v ? String(v) : '';
     inp.inputMode = 'numeric';
     inp.autocapitalize = 'off';
   } else {

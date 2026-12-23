@@ -20,6 +20,8 @@
  *   TC-198-058  positive: the share text's Block, TOGW and REMF lines show the values the screen shows; negative:
  *               without an entry (or after a refused one) the lines are as before
  *   TC-198-059  negative: an ordinary re-import resets the entry; an OFP without a block: the entry shows, nothing moves
+ *   TC-198-061  positive: after a block entry the TOGW box opens with the TOGW shown, and Done without typing moves
+ *               nothing; negative: without a block entry the TOGW box opens with the stored TOGW, as before
  *
  * Every package gets its own BLOCK value (110000, and for TC-198-056 its own MINF 109900) written into its positioned
  * items in memory, never into a file; expected values are those literals and the entered deltas, against the same
@@ -350,4 +352,23 @@ test('TC-198-059 negative: an ordinary re-import resets the entry; an OFP withou
   assert.deepStrictEqual([env.S.togwActual, env.S.ldgwActual], w0, 'no OFP block: stored weights unchanged');
   enter(env, 'blockFuel', '');
   assert.equal(screen(env).block, '110.9', 'no OFP block: an empty entry is not taken');
+});
+
+// ══ TC-198-061 ══════════════════════════════════════════════════════════════
+test('TC-198-061 positive / negative: the TOGW box opens with the TOGW shown; Done without typing moves nothing', async () => {
+  for (const label of ['L12', 'L15']) {
+    let env = await open(label);
+    const t0 = env.S.togwActual;
+    assert.equal(reopen(env, 'togwActual'), String(t0), `${label}: no block entry: the stored TOGW, as before`);
+    enter(env, 'togwActual', String(t0));
+    assert.equal(env.S.togwActual, t0, `${label}: no block entry: Done without typing changes nothing`);
+
+    env = await open(label);
+    enter(env, 'blockFuel', '110.9');
+    const s1 = screen(env);
+    assert.equal(reopen(env, 'togwActual'), String(kgOfWt(s1.togw)), `${label}: after a block entry: the TOGW shown`);
+    env.app.openEdit('togwActual'); env.app.confirmEdit();   // Done with the box as it opened
+    const s2 = screen(env);
+    assert.deepStrictEqual([s2.togw, s2.ldgw, s2.block], [s1.togw, s1.ldgw, s1.block], `${label}: Done without typing moves nothing`);
+  }
 });
