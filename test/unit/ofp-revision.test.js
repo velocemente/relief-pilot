@@ -28,6 +28,7 @@
  *               ("previous-unavailable"), an unsaved open flight saves normally
  *   TC-198-043  comparator inputs (D-TBD-6-7): the findings and flags it reads equal S after an ordinary import (26 x 1)
  *   TC-198-044  the printed revision (S.ofpRevision) on every FlightKeys import, deleted by the reset
+ *   TC-198-060  F-120: a block entry made through the edit box (S.blockFuelEntered) is reset by a revision (D-TBD-6-8)
  *
  * Every revised package is SYNTHETIC: a fixture's positioned items, copied and changed in memory only (never written):
  * the release title number, the "Revision:" line, the TLR number and the one printed value under test. Expected values
@@ -679,4 +680,22 @@ test('TC-198-048 a plain PDF that is not an OFP: not-supported, no message, noth
   assert.deepStrictEqual(await revise(env, plain, 'plain'), { ok: false, code: 'not-supported' });
   assert.equal(env.toasts.length, toasts, 'no message');
   assert.equal(stateOf(env), before, 'nothing changed');
+});
+
+// ══ TC-198-060 (F-120) ══════════════════════════════════════════════════════
+test('TC-198-060 F-120: a crew block entry made through the edit box is reset by a revision; the revised block and TOGW as a fresh import', async () => {
+  const od = doc('L16'), nd = bump(doc('L16'), 3);
+  assert.equal(setAfter(od, 'BLOCK', '110000'), 1); assert.equal(setAfter(nd, 'BLOCK', '111500'), 1);
+  const env = await opened(od, 'old');
+  const inp = { value: '', maxLength: 0, focus() {}, select() {} }, d0 = env.app.sandbox.document;
+  env.app.sandbox.document = new Proxy(d0, { get: (t, p) => (p === 'getElementById' ? (id => (id === 'editInput' ? inp : t.getElementById(id))) : t[p]) });
+  try { env.app.openEdit('blockFuel'); inp.value = '110.9'; env.app.confirmEdit(); } finally { env.app.sandbox.document = d0; }
+  assert.equal(env.app.S.blockFuelEntered, 110900, 'the entry is taken');
+  const f = await fresh(nd);
+  const r = await revise(env, nd, 'new');
+  assert.equal(r.ok, true);
+  assert.equal(env.app.S.blockFuelEntered, null, 'the crew block entry is gone');
+  assert.equal(env.app.S.blockFuel, '111.5');
+  assert.equal(env.app.S.togwActual, f.S.togwActual, 'TOGW as a fresh import');
+  assertAsFresh(env, f, { userNotes: '', preParkingNotes: '', descParkingNotes: '', fcirAsap: false, fcirNarrative: '' }, 'L16 block entry');
 });
