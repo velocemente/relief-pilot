@@ -31,7 +31,7 @@ The decision makers are the Exec (domain authority and approver). You never merg
 13. **The NOTAM ID is the unique identifier;** NOTAMs with different IDs are never merged (D43).
 14. **Modules (ADR-005):** each module is one standalone file in `rules/<module>/`, byte-identical to its master copy in the Exec's Drive and listed in `rules/manifest.json` with its SHA-256. Extraction never changes behaviour. Integration into `index.html` is a separate PR.
 15. **The NavBlue OFP parser is locked:** its output may not change (D47).
-16. **The rules do not depend on the flight planning software (D88, FK-P):** every OFP parser returns the same core fields of the briefing contract (`ADR-005` §2.4), so the same content gives the rulesets the same result whichever system produced it. FlightKeys is the working standard: build and test new work on FlightKeys (D118). A core field keeps its contract meaning in every format; only an Exec decision changes it.
+16. **The rules do not depend on the flight planning software (D88, FK-P):** every OFP parser returns the same core fields of the briefing contract (`ADR-005` §2.4), so the same content gives the rulesets the same result whichever system produced it. FlightKeys is the working standard today: build and test new work on it unless the brief names another format (D118). NavBlue OFPs stay supported (rule 15), and more formats will be added as the app matures. A core field keeps its contract meaning in every format; only an Exec decision changes it.
 17. **Never request access to, clone or comment on `velocemente/PilotBrief`;** the production reference is `pilotbrief-fixtures/production-snapshot/`.
 
 ## Tests
