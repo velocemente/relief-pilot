@@ -12,12 +12,14 @@ function renderNote() {
   // ── Sticky header: flight identity + OUT/IN always visible ──
   let sh = '';
   // Callsign hero — large, centred, above flight-ID row
+  let hero = '';
   if (S.verbalCallsign && S.fltNum) {
     const _numM  = S.fltNum.match(/^[A-Z]{2,4}(\d+)/i);
     const _num   = _numM ? _numM[1] : '';
     const _heavy = S.isHeavy ? ' Heavy' : '';
-    sh += `<div class="flt-callsign-hero">${esc(S.verbalCallsign)} ${esc(_num)}${esc(_heavy)}</div>`;
+    hero = `<div class="flt-callsign-hero">${esc(S.verbalCallsign)} ${esc(_num)}${esc(_heavy)}</div>`;
   }
+  sh += renderRevisionHeader(hero);
   // Flight ID row: Flight ID left + share button right / Date below
   sh += `<div class="flt-header-row">`;
   sh += `<div class="flt-header-left">`;
@@ -64,6 +66,217 @@ function renderNote() {
 
   document.getElementById('noteBody').innerHTML = h;
   wireNotePads();
+  _revisionSheetSync();
+}
+
+// ── Item 6 PR 3: the revised OFP on the screen ────────────────────────────
+// The callsign row. FlightKeys (the flights processRevisedPDF() accepts): the revision as printed and the "Revised
+// OFP" pill at the far right; the revision is a tap target only when the flight has a change list. Any other
+// flight: the callsign as it was.
+function renderRevisionHeader(hero) {
+  if (S.ofpFormat !== 'flightkeys') return hero;
+  let h = `<div class="flt-hero-row">${hero}<div class="flt-rev-stack">`;
+  if (S.ofpRevision) {
+    const tap = S.ofpRevisionChanges ? ' role="button" tabindex="0" onclick="openRevisionChanges()"' : '';
+    h += `<span class="etops-hdr-inline"${tap}>${esc('REVISION ' + S.ofpRevision)}</span>`;
+  }
+  return h + `<button class="flt-rev-pill" onclick="chooseRevisedPDF()">Revised OFP</button></div></div>`;
+}
+
+// The change list (S.ofpRevisionChanges, built by _ofpRevisionDiff) in the bottom sheet, as the Curfew detail.
+function openRevisionChanges() {
+  if (!S.ofpRevisionChanges) return;
+  _revisionSheetFill();
+  document.getElementById('revisionOverlay').classList.add('open');
+}
+function closeRevisionChanges(e) {
+  if (e && e.target !== document.getElementById('revisionOverlay')) return;
+  document.getElementById('revisionOverlay').classList.remove('open');
+}
+function _revisionSheetFill() {
+  document.getElementById('revisionTitle').textContent = _revisionTitle(S.ofpRevisionChanges);
+  document.getElementById('revisionBody').innerHTML = renderRevisionChanges(S.ofpRevisionChanges, S.weightUnit);
+}
+// Another flight opened or imported while the sheet is open: it never keeps showing the previous flight's list.
+function _revisionSheetSync() {
+  const ov = document.getElementById('revisionOverlay');
+  if (!ov || !ov.classList.contains('open')) return;
+  if (S.ofpRevisionChanges) _revisionSheetFill(); else closeRevisionChanges();
+}
+
+function _revisionTitle(ch) {
+  if (ch.from && ch.to) return `OFP revised · Revision ${ch.from} → ${ch.to}`;
+  if (ch.to)   return `OFP revised · Revision ${ch.to}`;
+  if (ch.from) return `OFP revised · Revision ${ch.from} → —`;
+  return 'OFP revised';
+}
+
+// Group → heading, in the order shown. ETOPS, Route, MEL/DDG and Remarks: compared by _ofpRevisionDiff, under their own names.
+const _REV_GROUPS = [['Identity', 'Flight'], ['Times', 'Times'], ['Fuel', 'Fuel'], ['Weights', 'Weights'], ['Alternates', 'Alternates'],
+  ['NOTAMs', 'NOTAMs'], ['Weather', 'Weather'], ['Curfew', 'Curfew'], ['CAT II/III', 'CAT II/III'], ['Crew', 'Crew'],
+  ['ETOPS', 'ETOPS'], ['Route', 'Route'], ['MEL/DDG', 'MEL/DDG'], ['Remarks', 'Remarks']];
+const _REV_LABELS = { fltNum: 'Flight ID', callsign: 'Callsign', date: 'Date', origIcao: 'Origin', destIcao: 'Destination', acftType: 'Aircraft type',
+  outZ: 'OUT', etaDest: 'IN', taxiMins: 'Taxi', tripMinutes: 'Trip', destEtaOffsetMins: 'OUT to IN', tocOffsetMins: 'OFF to TOC', slotTime: 'Slot time',
+  blockFuel: 'Block', minfFuel: 'MIN', fresFuel: 'FRES', taxiFuel: 'Taxi', alt1Fuel: 'ALT 1', destRemf: 'REMF', ballastFuel: 'Ballast',
+  porMinf: 'POR MINF', addlFfAdj: 'FF ADJ', zfwIncrFactor: 'ZFW increment factor',
+  togwActual: 'TOGW', togwLimit: 'TOGW limit', zfwActual: 'ZFW', zfwLimit: 'ZFW limit', ldgwActual: 'LDGW', ldgwLimit: 'LDGW limit',
+  hasVzfwCkLimit: 'MTOW LTD BY VZFW/CK', weightUnit: 'Unit', dotExemption: 'DOT exemption',
+  overflightPerms: 'Overflight permits', natTrack: 'NAT track', altRoutes: 'Alternate routes', porWpt: 'POR',
+  etopsSpec: 'ETOPS', etopsEntry: 'ETOPS entry', etopsExit: 'ETOPS exit', melItems: 'MEL items', operatingPilots: 'Pilots', roles: 'Roles',
+  dispatchContact: 'Dispatch contact', dispatchPrinted: 'Dispatch remark', raimAttention: 'RAIM attention',
+  hasPerishables: 'Perishables', hasTemperatureControl: 'Temperature control' };
+const _REV_LEVELS = { green: 'CLEAR', yellow: 'REVIEW', red: 'ALERT', unknown: 'NO DATA' };
+const _REV_PASTED = 'Your pasted NOTAM/weather text was replaced by the revised OFP';
+
+// The sheet's body. unit: the open flight's fuel and weight unit (the revised OFP's). Codes, keys and values only.
+function renderRevisionChanges(ch, unit) {
+  const line = t => `<div class="notes-sub-body">${esc(t)}</div>`;
+  if (ch.status === 'previous-unavailable') return line('Revised OFP loaded. The previous OFP is not available to compare.');
+  if (ch.status === 'no-changes') return line('No changes found between the two OFPs.');
+  const rows = Array.isArray(ch.rows) ? ch.rows : [];
+  // The two OFPs in different units: no unit in the heading and no difference (it would mix the two).
+  const mixed = rows.some(r => r.field === 'weightUnit');
+  const u = mixed ? '' : unit || 'KGS';
+  const known = _REV_GROUPS.map(g => g[0]);
+  const groups = _REV_GROUPS.concat([...new Set(rows.map(r => r.group))].filter(g => !known.includes(g)).map(g => [g, g]));
+  let h = '';
+  groups.forEach(([group, name]) => {
+    const list = rows.filter(r => r.group === group);
+    if (!list.length) return;
+    const title = group === 'Fuel' ? `Fuel (${u ? u + ' ' : ''}×1000)` : group === 'Weights' && u ? `Weights (${u})` : name;
+    const lines = group === 'NOTAMs' ? _revNotamLines(list) : group === 'Weather' ? _revWeatherLines(list)
+      : group === 'Remarks' ? _revRemarkLines(list) : list.map(r => _revLine(r, mixed));
+    h += `<span class="notes-sub-header">${esc(title)}</span><div class="rev-grid">`;
+    h += ['Field', 'Original', 'Revised', 'Δ'].map(t => `<span class="rev-head">${t}</span>`).join('');
+    lines.forEach(l => {
+      h += `<span>${esc(l.label)}</span>`;
+      if (l.text) { h += `<span class="rev-text">${esc(l.text)}</span>`; return; }
+      h += `<span>${esc(l.old || '—')}</span>`;
+      const now = [].concat(l.now || '—').map(t => esc(t)).join('<br>');
+      h += l.delta ? `<span class="rev-new">${now}</span><span>${esc(l.delta)}</span>` : `<span class="rev-new rev-wide">${now}</span>`;
+    });
+    h += `</div>`;
+  });
+  return h;
+}
+
+// One compared field → { label, old, now, delta } (or { label, text }).
+function _revLine(r, mixed) {
+  const f = r.field, key = String(r.key === undefined || r.key === null ? '' : r.key).trim();
+  let label = _REV_LABELS[f] || key || f;
+  if (f === 'altData' && r.code === 'changed') label = key + ' ETA';
+  if (f === 'ofpOffsetMins') label = key + ' from OUT';
+  if (f === 'catIiIiiRestrictions') label = (key + ' restriction').trim();
+  if (f === 'permits') label = 'Permit ' + key;
+  if (r.code === 'crew-text-replaced') return { label, text: _REV_PASTED };
+  if (r.group === 'Curfew') return _revStatusLine(label, r.code, r.status);
+  const [was, now] = _revValues(r), delta = mixed && (r.group === 'Fuel' || r.group === 'Weights') ? '' : _revDelta(r);
+  if (r.code === 'added')   return { label, old: '', now: now && f !== 'altData' ? 'Added · ' + now : 'Added' };
+  if (r.code === 'removed') return { label, old: f === 'altData' ? 'was listed' : was, now: 'Removed' };
+  if (!was && !now) return { label, old: '', now: 'updated' };
+  return { label, old: was, now, delta };
+}
+// Status old → new (the airport card's words) plus "updated"; without a status, the code's word alone.
+function _revStatusLine(label, code, status) {
+  if (code === 'added' || code === 'removed') return { label, old: '', now: code === 'added' ? 'Added' : 'Removed' };
+  const now = status && _REV_LEVELS[status.new];
+  return { label, old: status && _REV_LEVELS[status.old], now: now ? now + ' · updated' : 'updated' };
+}
+
+// Fuel in thousands to the tenth; to the kilogram only where the tenth would hide the change (the same tenth on both
+// sides, or a difference that rounds to zero).
+function _revFuelDigits(r) {
+  const a = _revNum(r.old), b = _revNum(r.new);
+  if (a === null || b === null) return 1;
+  const t = n => (n / 1000).toFixed(1);
+  return t(a) === t(b) || Math.abs(b - a) < 50 ? 3 : 1;
+}
+function _revNum(v) {
+  const n = parseFloat(String(v === null || v === undefined ? '' : v).replace(/[^0-9.+-]/g, ''));
+  return isNaN(n) ? null : n;
+}
+const _revPlain = r => r.field === 'addlFfAdj' || r.field === 'zfwIncrFactor';   // a percentage, a factor: not a fuel quantity
+const _revSigned = (n, text) => (n > 0 ? '+' : n < 0 ? '-' : '') + text;
+
+// [old, new] as text; '' = none on that side, or a text the list never shows.
+function _revValues(r) {
+  const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const show = v => {
+    if (v === null || v === undefined || v === '') return '';
+    if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+    if (r.field === 'dotExemption') return `${v.number || ''} — ${v.altRequired ? "ALT REQ'D" : 'no alternate required'}`;
+    if (Array.isArray(v)) return v.join(' ');
+    if (typeof v === 'object') return '';
+    if (['outZ', 'etaDest', 'altData'].includes(r.field)) return /^\d{4}$/.test(v) ? v + 'Z' : String(v);
+    if (/Mins$|^tripMinutes$/.test(r.field)) return v + ' min';
+    if (r.field === 'etpPoints' && typeof v === 'number') return hhmm(v);
+    if (r.field === 'date') {
+      const m = /^\d{2}(\d{2})-(\d{2})-(\d{2})$/.exec(v);
+      return m ? `${m[3]} ${['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][+m[2] - 1]} ${m[1]}` : String(v);
+    }
+    if (r.field === 'addlFfAdj') return v + '%';
+    const n = _revNum(v);
+    if (r.group === 'Fuel' && !_revPlain(r) && n !== null) return (n / 1000).toFixed(_revFuelDigits(r));
+    if (r.group === 'Weights' && r.field !== 'weightUnit' && n !== null) return n.toLocaleString('en-US');
+    return String(v);
+  };
+  return [show(r.old), show(r.new)];
+}
+// The signed difference: minutes for times, thousands for fuel, whole units for weights.
+function _revDelta(r) {
+  if (typeof r.delta !== 'number') return '';
+  const d = r.delta, a = Math.abs(d);
+  if (r.group === 'Fuel' && !_revPlain(r)) return _revSigned(d, (a / 1000).toFixed(_revFuelDigits(r)));
+  if (r.group === 'Weights') return _revSigned(d, a.toLocaleString('en-US'));
+  if (['Times', 'Alternates', 'ETOPS'].includes(r.group)) return _revSigned(d, a + ' min');
+  return _revSigned(d, String(a) + (r.field === 'addlFfAdj' ? '%' : ''));
+}
+
+const _REV_WORDS = [['added', 'added', 'Added'], ['removed', 'removed', 'Removed'], ['changed', 'updated', 'Updated']];
+// NOTAMs: one line per airport, FIR or company location: the counts, then the IDs. A NOTAM without a readable ID is
+// counted, not listed. The keys are _ofpRevisionDiff's: "ICAO ID:LOCATIONS ID" | "ICAO TXT#hash", "location ID|hash", "FIR ID|hash".
+function _revNotamLines(list) {
+  const lines = [], by = new Map(), hash = /^[0-9a-z]+\.\d+$/;
+  list.forEach(r => {
+    const key = String(r.key || '');
+    if (r.field === 'airport') { lines.push({ label: 'Airport ' + key, old: '', now: r.code === 'added' ? 'Added' : 'Removed' }); return; }
+    if (r.code === 'crew-text-replaced') { lines.push({ label: key, text: _REV_PASTED }); return; }
+    const cut = r.field === 'companyNotams' ? key.lastIndexOf(' ') : key.indexOf(' ');
+    const place = key.slice(0, cut).trim(), rest = key.slice(cut + 1);
+    const label = ((r.field === 'companyNotams' ? 'Company ' : r.field === 'firNotams' ? 'FIR ' : '') + place).trim();
+    const id = /^TXT#/.test(rest) || hash.test(rest) ? '' : r.field === 'notams' ? rest.split(' ').pop().replace(/^ID:/, '') : rest;
+    if (!by.has(label)) { by.set(label, { added: [], removed: [], changed: [] }); lines.push({ label, group: by.get(label) }); }
+    by.get(label)[r.code].push(id);
+  });
+  return lines.map(l => {
+    if (!l.group) return l;
+    const some = _REV_WORDS.filter(([c]) => l.group[c].length);
+    return { label: l.label, old: '', now: [some.map(([c, w]) => `${l.group[c].length} ${w}`).join(' · ')]
+      .concat(some.filter(([c]) => l.group[c].some(Boolean)).map(([c, , w]) => `${w}: ${l.group[c].filter(Boolean).join(', ')}`)) };
+  });
+}
+// Weather: one line per airport. Its rows (TAF/METAR, E-WINS window, OFP Remarks weather, CFS window) make one status line.
+function _revWeatherLines(list) {
+  const icaoOf = r => String(r.key || '').split(' ').pop(), lines = [];
+  [...new Set(list.map(icaoOf))].forEach(icao => {
+    const rows = list.filter(r => icaoOf(r) === icao), upd = rows.filter(r => r.code !== 'crew-text-replaced');
+    const main = upd.find(r => r.field === 'weather' && r.code !== 'changed');
+    const st = upd.find(r => r.status);
+    if (upd.length) lines.push(_revStatusLine(icao, main ? main.code : 'changed', st && st.status));
+    if (upd.length < rows.length) lines.push({ label: icao, text: _REV_PASTED });
+  });
+  return lines;
+}
+// Remarks: counts for the texts (never shown), "updated" where only the remarks' open state changed.
+function _revRemarkLines(list) {
+  const lines = [];
+  [['ofpFindings', 'OFP Alerts'], ['ofpRemarks', 'OFP Remarks'], ['securityMessages', 'Security']].forEach(([f, label]) => {
+    const rows = list.filter(r => r.field === f);
+    if (rows.length) lines.push({ label, old: '', now: _REV_WORDS.map(([c, w]) => [rows.filter(r => r.code === c).length, w])
+      .filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · ') });
+    else if (f === 'ofpRemarks' && list.some(r => r.field === 'ofpRemarksOpen')) lines.push({ label, old: '', now: 'updated' });
+  });
+  return lines.concat(list.filter(r => !['ofpFindings', 'ofpRemarks', 'securityMessages', 'ofpRemarksOpen'].includes(r.field)).map(r => _revLine(r)));
 }
 
 // ── Set active phase (called by tab buttons) ──────────────────────────────

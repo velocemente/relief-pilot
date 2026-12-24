@@ -376,4 +376,14 @@
   </div>
 </div>
 
+<!-- Item 6 PR 3: the revised OFP — its file chooser (opened by the "Revised OFP" pill) and its change list -->
+<input type="file" id="revisedPdfInput" accept=".pdf,application/pdf" aria-label="Select revised OFP PDF file" style="display:none">
+<div class="oei-overlay" id="revisionOverlay" onclick="closeRevisionChanges(event)">
+  <div class="oei-sheet" onclick="event.stopPropagation()" style="max-height:70vh;display:flex;flex-direction:column">
+    <div class="oei-sheet-title" id="revisionTitle" style="flex-shrink:0"></div>
+    <div id="revisionBody" style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch"><!-- populated by openRevisionChanges() --></div>
+    <button class="oei-cancel-btn" onclick="closeRevisionChanges()" style="flex-shrink:0">Done</button>
+  </div>
+</div>
+
 

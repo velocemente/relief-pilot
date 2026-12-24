@@ -6,6 +6,25 @@ document.getElementById('pdfInput').addEventListener('change', async e => {
   await processPDF(f);
 });
 
+// Item 6 PR 3: the "Revised OFP" pill (renderRevisionHeader) opens its own chooser; the chosen file goes to
+// processRevisedPDF() only. The value is cleared before the chooser opens, so the same file can be chosen again.
+document.getElementById('revisedPdfInput').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  await revisedPDFChosen(f);
+});
+function chooseRevisedPDF() {
+  const inp = document.getElementById('revisedPdfInput');
+  inp.value = '';
+  inp.click();
+}
+// Loaded: the change list opens. Not read or not committed: the flight is as it was, and the crew is told. 'not-ofp'
+// has its toast already (D89); 'not-supported' and an overtaken upload (null) say nothing.
+async function revisedPDFChosen(file) {
+  const r = await processRevisedPDF(file);
+  if (r && r.ok) openRevisionChanges();
+  else if (r && (r.code === 'unreadable' || r.code === 'failed')) showToast('err', 'OFP could not be read. The flight was not changed.');
+}
+
 const dz = document.getElementById('dropZone');
 dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
 dz.addEventListener('dragleave', () => dz.classList.remove('over'));
@@ -218,7 +237,7 @@ function importManual() {
 }
 
 // ── Item 6 PR 2: a revised FlightKeys OFP for the open flight (D-TBD-6-1, -2, -4, -5, -8, -9) ─────────────────
-// Not wired to any control (PR 3) and draws nothing of its own. The revision is read and parsed aside: nothing of
+// Called by the "Revised OFP" pill only (revisedPDFChosen); draws nothing of its own. The revision is read and parsed aside: nothing of
 // the open flight changes until it is accepted (no reset, no write to S, airportData, the alerts or storage).
 // The old OFP is the open flight's PDF as it was read (at import, or by _ofpRederive from the stored PDF), else the
 // stored PDF itself; a flight from pasted text (no S.rawIndex) or without a readable stored PDF has none.

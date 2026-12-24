@@ -28,6 +28,13 @@
  *               ("previous-unavailable"), an unsaved open flight saves normally
  *   TC-198-043  comparator inputs (D-TBD-6-7): the findings and flags it reads equal S after an ordinary import (26 x 1)
  *   TC-198-044  the printed revision (S.ofpRevision) on every FlightKeys import, deleted by the reset
+ *   TC-198-063  PR 3, the header: the revision as printed and the pill; negative none printed, not FlightKeys, markup
+ *   TC-198-064  the pill's path: chooser, sheet, each refusal's message, nothing changed
+ *   TC-198-065  the change list's exact strings, every group and code, both sentences, the title, esc()
+ *   TC-198-066 to -068  rule 6 end to end, positive and negative: fuel, slot; DOT, ETOPS; CAT II/III, crew, airports
+ *   TC-198-069  another Flight ID or callsign is listed first and does not block
+ *   TC-198-070  close, reopen, from the saved flight; removed by an ordinary import
+ *   TC-198-071  the other cards, the airport issues and the share text are the same with and without a list
  *   TC-198-060  F-120: a block entry made through the edit box (S.blockFuelEntered) is reset by a revision (D-TBD-6-8)
  *
  * Every revised package is SYNTHETIC: a fixture's positioned items, copied and changed in memory only (never written):
@@ -698,4 +705,288 @@ test('TC-198-060 F-120: a crew block entry made through the edit box is reset by
   assert.equal(env.app.S.blockFuel, '111.5');
   assert.equal(env.app.S.togwActual, f.S.togwActual, 'TOGW as a fresh import');
   assertAsFresh(env, f, { userNotes: '', preParkingNotes: '', descParkingNotes: '', fcirAsap: false, fcirNarrative: '' }, 'L16 block entry');
+});
+
+// ══ TC-198-063 to -072: Item 6 PR 3, the revised OFP on the screen ═════════════════════════════════════════════
+// The elements the header, the sheet and the pill use, as plain objects (the harness's stub keeps nothing); every
+// other element stays the stub. Expected strings are literals written here.
+function screen(env) {
+  const els = {};
+  ['briefingStickyHeader', 'noteBody', 'revisionOverlay', 'revisionTitle', 'revisionBody', 'revisedPdfInput'].forEach(id => {
+    const cls = new Set();
+    els[id] = { id, innerHTML: '', textContent: '', value: 'C:\\fakepath\\last.pdf', clicks: [], querySelector: () => null, querySelectorAll: () => [],
+      addEventListener() {}, click() { this.clicks.push(this.value); },
+      classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c) } };
+  });
+  const d0 = env.app.sandbox.document;
+  env.app.sandbox.document = new Proxy(d0, { get: (t, p) => (p === 'getElementById' ? (id => els[id] || t.getElementById(id)) : t[p]) });
+  els.open = () => els.revisionOverlay.classList.contains('open');
+  return els;
+}
+const unesc = s => s.replace(/<br>/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&');
+// the sheet's body → [[heading, [cells of a line], ...], ...]; the four column titles are checked and left out
+function table(html) {
+  return html.split('<span class="notes-sub-header">').slice(1).map(g => {
+    const cells = [...g.matchAll(/<span( class="[^"]*")?>(.*?)<\/span>/g)].map(m => [m[1] || '', unesc(m[2])]);
+    assert.deepStrictEqual(cells.slice(0, 4).map(c => c[1]), ['Field', 'Original', 'Revised', 'Δ']);
+    const out = []; let cur = [];
+    cells.slice(4).forEach(([cls, t], i, all) => {
+      cur.push(t);
+      const end = /rev-text|rev-wide/.test(cls) || (cur.length === 4);
+      if (end) { out.push(cur); cur = []; }
+    });
+    assert.equal(cur.length, 0, 'whole lines');
+    return [unesc(g.slice(0, g.indexOf('</span>'))), ...out];
+  });
+}
+const listOf = (env, rows, unit = 'KGS') => table(env.app.renderRevisionChanges({ status: 'changes', from: '1.0', to: '2.0', rows }, unit));
+const groupIn = (els, name) => (table(els.revisionBody.innerHTML).find(g => g[0] === name) || [name]).slice(1);
+// a revision through the pill's own path
+async function pill(env, d, tag) {
+  env.app.sandbox.pdfjsLib = fakePdfjs(d);
+  await env.app.revisedPDFChosen({ name: tag + '.pdf', arrayBuffer: async () => bytes(tag) });
+  await settle();
+}
+const count = (s, x) => s.split(x).length - 1;
+
+test('TC-198-063 header: positive REVISION as printed and the pill on a FlightKeys flight; negative none printed (pill only), another format (neither), markup escaped', async () => {
+  const env = await opened(doc('L16'), 'old'), els = screen(env), S = env.app.S;
+  const hdr = v => { if (v === undefined) delete S.ofpRevision; else S.ofpRevision = v; env.app.renderNote(); return els.briefingStickyHeader.innerHTML; };
+  let h = hdr('2.0');
+  assert.equal(count(h, 'REVISION 2.0'), 1); assert.equal(count(h, '>Revised OFP<'), 1);
+  assert.ok(h.startsWith('<div class="flt-hero-row"><div class="flt-callsign-hero">'), 'beside the callsign');
+  assert.ok(h.indexOf('REVISION 2.0') < h.indexOf('>Revised OFP<') && h.indexOf('>Revised OFP<') < h.indexOf('flt-header-row'), 'the pill under it, above the Flight ID row');
+  assert.ok(!h.includes('openRevisionChanges'), 'no list: the revision is not a tap target');
+  assert.equal(count(hdr('-.-'), 'REVISION -.-'), 1);
+  h = hdr(undefined);
+  assert.ok(!h.includes('REVISION')); assert.equal(count(h, '>Revised OFP<'), 1, 'pill stays');
+  h = hdr('<img src=x>');
+  assert.ok(!h.includes('<img') && h.includes('REVISION &lt;img'), 'escaped');
+  S.ofpRevision = '2.0'; S.verbalCallsign = ''; env.app.renderNote();
+  assert.ok(els.briefingStickyHeader.innerHTML.includes('REVISION 2.0'), 'also without a callsign');
+  S.ofpRevisionChanges = { status: 'no-changes', from: '2.0', to: '2.0', rows: [] };
+  delete S.ofpFormat; env.app.renderNote(); h = els.briefingStickyHeader.innerHTML;
+  assert.ok(!/REVISION|Revised OFP|flt-rev|flt-hero-row/.test(h), 'not FlightKeys: neither');
+  assert.equal(env.app.renderRevisionHeader('HERO'), 'HERO', 'the callsign row as it was');
+});
+
+test('TC-198-064 pill path: the chooser opens empty; ok opens the sheet; unreadable / failed: one toast, nothing changed; not-ofp: its own toast only; not-supported and null: nothing', async () => {
+  const env = await opened(doc('L16'), 'old'), els = screen(env);
+  env.app.chooseRevisedPDF();
+  assert.deepStrictEqual(els.revisedPdfInput.clicks, [''], 'opened once, the last choice cleared');
+  const before = stateOf(env), MSG = ['err', 'OFP could not be read. The flight was not changed.'];
+  const said = async f => { const n = env.toasts.length; await f(); await settle(); return clone(env.toasts.slice(n)); };
+  // the real refusals
+  assert.deepStrictEqual(await said(() => env.app.revisedPDFChosen({ name: 'x.pdf', arrayBuffer: async () => { throw new Error('unreadable'); } })), [MSG]);
+  const plain = { pages: [{ width: 612, height: 792, items: [{ str: 'INVENTED INVOICE', x: 72, y: 72, w: 120, h: 12 }] }] };
+  assert.deepStrictEqual(await said(() => pill(env, plain, 'plain')), [], 'not-supported');
+  vm.runInContext('__keepParse = _ofpParse; _ofpParse = function () { const e = new Error("INVENTED REFUSAL"); e.name = "OfpFormatMixedError"; throw e; };', env.app.sandbox);
+  assert.deepStrictEqual(await said(() => pill(env, doc('L16'), 'mixed')), [['err', 'INVENTED REFUSAL']], 'not-ofp: the existing toast once, text unchanged');
+  vm.runInContext('_ofpParse = __keepParse; __keepSave = saveFlight; saveFlight = function () { throw new Error("INVENTED"); };', env.app.sandbox);
+  assert.deepStrictEqual(await said(() => pill(env, bump(doc('L16'), 3), 'throws')), [MSG], 'failed');
+  vm.runInContext('saveFlight = __keepSave;', env.app.sandbox);
+  assert.equal(stateOf(env), before, 'byte-identical'); assert.equal(els.open(), false);
+  // overtaken (null): another load starts while the file is read
+  assert.deepStrictEqual(await said(() => env.app.revisedPDFChosen({ name: 'x.pdf', arrayBuffer: async () => { vm.runInContext('++_loadSeq', env.app.sandbox); return bytes('x'); } })), []);
+  assert.equal(els.open(), false);
+  // the file reaches processRevisedPDF once, and ok opens the sheet
+  vm.runInContext('__n = 0; processRevisedPDF = (f => function (x) { __n++; return f(x); })(processRevisedPDF);', env.app.sandbox);
+  assert.deepStrictEqual(await said(() => pill(env, bump(doc('L16'), 3), 'new')), []);
+  assert.equal(env.app.sandbox.__n, 1); assert.equal(els.open(), true);
+  assert.equal(env.app.S.ofpRevision, '3.0');
+});
+
+test('TC-198-065 the list: every group in order with its exact strings', async () => {
+  const { app } = newApp(), env = { app };
+  const rows = [
+    { group: 'Crew', field: 'operatingPilots', code: 'changed', old: 3, new: 4, delta: 1 },
+    { group: 'Crew', field: 'roles', code: 'changed', old: ['CA', 'FO'], new: ['CA', 'FO', 'FO'] },
+    { group: 'Identity', field: 'fltNum', code: 'identity-changed', old: 'TST0001/08', new: 'TST0002/08' },
+    { group: 'Identity', field: 'callsign', code: 'identity-changed', old: 'TESTER', new: null },
+    { group: 'Identity', field: 'date', code: 'changed', old: '2026-03-08', new: '2026-03-09' },
+    { group: 'Times', field: 'outZ', code: 'changed', old: '1755', new: '1840', delta: 45 },
+    { group: 'Times', field: 'tripMinutes', code: 'changed', old: 600, new: 585, delta: -15 },
+    { group: 'Times', field: 'slotTime', code: 'removed', old: 'NOT BEFORE 1200Z', new: null },
+    { group: 'Fuel', field: 'blockFuel', code: 'changed', old: '122500', new: '124000', delta: 1500 },
+    { group: 'Fuel', field: 'minfFuel', code: 'changed', old: '110010', new: '110030', delta: 20 },
+    { group: 'Fuel', field: 'ballastFuel', code: 'added', old: null, new: 4000 },
+    { group: 'Fuel', field: 'addlFfAdj', code: 'changed', old: '+1.00', new: '+1.25', delta: 0.25 },
+    { group: 'Weights', field: 'togwActual', code: 'changed', old: 372500, new: 371000, delta: -1500 },
+    { group: 'Weights', field: 'hasVzfwCkLimit', code: 'changed', old: false, new: true },
+    { group: 'Alternates', field: 'altData', key: 'DEST ALT ZZZB', code: 'added', old: null, new: '0455' },
+    { group: 'Alternates', field: 'altData', key: 'DEST ALT ZZZA', code: 'removed', old: '0455', new: null },
+    { group: 'Alternates', field: 'altData', key: 'CFS ALT ZZZC', code: 'changed', old: '2350', new: '0005', delta: 15 },
+    { group: 'Alternates', field: 'dotExemption', code: 'changed', old: { number: 'Exemption 11111A', altRequired: true }, new: { number: 'Exemption 22222A', altRequired: false } },
+    { group: 'NOTAMs', field: 'airport', key: 'ZZZD', code: 'added' },
+    { group: 'NOTAMs', field: 'notams', key: 'ZZZZ ID:ZZZZ A0001/26', code: 'added' },
+    { group: 'NOTAMs', field: 'notams', key: 'ZZZZ TXT#1abc.20', code: 'added' },
+    { group: 'NOTAMs', field: 'notams', key: 'ZZZZ ID:ZZZZ ZZZY A0003/26', code: 'removed' },
+    { group: 'NOTAMs', field: 'companyNotams', key: 'ZZZZ B0001/26', code: 'changed' },
+    { group: 'NOTAMs', field: 'firNotams', key: 'ZZZF INVENT 0001', code: 'removed' },
+    { group: 'NOTAMs', field: 'firNotams', key: 'ZZZF 1abc9.44', code: 'removed' },
+    { group: 'NOTAMs', field: 'notams', key: 'ZZZZ', code: 'crew-text-replaced' },
+    { group: 'Weather', field: 'weather', key: 'ZZZZ', code: 'changed', status: { old: 'green', new: 'yellow' } },
+    { group: 'Weather', field: 'remarksWeather', key: 'ZZZZ', code: 'changed', status: { old: 'green', new: 'yellow' } },
+    { group: 'Weather', field: 'wxWindow', key: 'CFS ALT ZZZC', code: 'changed', status: { old: 'none', new: 'red' } },
+    { group: 'Weather', field: 'weather', key: 'ZZZE', code: 'removed' },
+    { group: 'Weather', field: 'weather', key: 'ZZZZ', code: 'crew-text-replaced' },
+    { group: 'Curfew', field: 'curfew', key: 'ZZZZ', code: 'changed', status: { old: 'green', new: 'red' } },
+    { group: 'CAT II/III', field: 'catIiIiiApproaches', key: 'ZZZZ', code: 'changed', old: 'II 01', new: 'II/III 01/02' },
+    { group: 'CAT II/III', field: 'catIiIiiRestrictions', key: 'ZZZZ III', code: 'added', old: null, new: '01' },
+    { group: 'ETOPS', field: 'etopsEntry', code: 'changed', old: '02:04', new: '02:14', delta: 10 },
+    { group: 'ETOPS', field: 'etpPoints', key: 'ETP1', code: 'changed', old: 218, new: 210, delta: -8 },
+    { group: 'Route', field: 'altRoutes', code: 'changed' },
+    { group: 'MEL/DDG', field: 'ddgItems', key: 'MEL 21-00-01', code: 'added' },
+    { group: 'Remarks', field: 'ofpFindings', key: '1abc.30', code: 'added', old: null, new: 'WARN' },
+    { group: 'Remarks', field: 'ofpRemarks', key: 'pcf 1abc.30', code: 'removed', old: 'pcf', new: null },
+    { group: 'Remarks', field: 'ofpRemarksOpen', code: 'changed', old: false, new: true },
+    { group: 'Remarks', field: 'hasPerishables', code: 'changed', old: false, new: true },
+  ];
+  const PASTED = 'Your pasted NOTAM/weather text was replaced by the revised OFP';
+  assert.deepStrictEqual(listOf(env, rows), [
+    ['Flight', ['Flight ID', 'TST0001/08', 'TST0002/08'], ['Callsign', 'TESTER', '—'], ['Date', '08 MAR 26', '09 MAR 26']],
+    ['Times', ['OUT', '1755Z', '1840Z', '+45 min'], ['Trip', '600 min', '585 min', '-15 min'], ['Slot time', 'NOT BEFORE 1200Z', 'Removed']],
+    ['Fuel (KGS ×1000)', ['Block', '122.5', '124.0', '+1.5'], ['MIN', '110.010', '110.030', '+0.020'], ['Ballast', '—', 'Added · 4.0'], ['FF ADJ', '+1.00%', '+1.25%', '+0.25%']],
+    ['Weights (KGS)', ['TOGW', '372,500', '371,000', '-1,500'], ['MTOW LTD BY VZFW/CK', 'No', 'Yes']],
+    ['Alternates', ['DEST ALT ZZZB', '—', 'Added'], ['DEST ALT ZZZA', 'was listed', 'Removed'], ['CFS ALT ZZZC ETA', '2350Z', '0005Z', '+15 min'],
+      ['DOT exemption', "Exemption 11111A — ALT REQ'D", 'Exemption 22222A — no alternate required']],
+    ['NOTAMs', ['Airport ZZZD', '—', 'Added'], ['ZZZZ', '—', '2 added · 1 removed\nAdded: A0001/26\nRemoved: A0003/26'],
+      ['Company ZZZZ', '—', '1 updated\nUpdated: B0001/26'], ['FIR ZZZF', '—', '2 removed\nRemoved: INVENT 0001'], ['ZZZZ', PASTED]],
+    ['Weather', ['ZZZZ', 'CLEAR', 'REVIEW · updated'], ['ZZZZ', PASTED], ['ZZZC', '—', 'ALERT · updated'], ['ZZZE', '—', 'Removed']],
+    ['Curfew', ['ZZZZ', 'CLEAR', 'ALERT · updated']],
+    ['CAT II/III', ['ZZZZ', 'II 01', 'II/III 01/02'], ['ZZZZ III restriction', '—', 'Added · 01']],
+    ['Crew', ['Pilots', '3', '4', '+1'], ['Roles', 'CA FO', 'CA FO FO']],
+    ['ETOPS', ['ETOPS entry', '02:04', '02:14', '+10 min'], ['ETP1', '03:38', '03:30', '-8 min']],
+    ['Route', ['Alternate routes', '—', 'updated']],
+    ['MEL/DDG', ['MEL 21-00-01', '—', 'Added']],
+    ['Remarks', ['OFP Alerts', '—', '1 added'], ['OFP Remarks', '—', '1 removed'], ['Perishables', 'No', 'Yes']],
+  ]);
+  // two units: no unit in a heading, no difference that would mix them
+  assert.deepStrictEqual(listOf(env, [rows[8], { group: 'Weights', field: 'weightUnit', code: 'changed', old: 'KGS', new: 'LBS' }], 'LBS'),
+    [['Fuel (×1000)', ['Block', '122.5', '124.0']], ['Weights', ['Unit', 'KGS', 'LBS']]]);
+  // rule 2: a value, a key and an unknown group's name with markup are text
+  const h = app.renderRevisionChanges({ status: 'changes', rows: [
+    { group: 'Identity', field: 'callsign', code: 'identity-changed', old: '<b>A</b>', new: '<img src=x>' },
+    { group: 'NOTAMs', field: 'notams', key: '<i> ID:<i> <u>', code: 'added' }, { group: '<s>', field: '<s>', code: 'changed', old: '<s>', new: 'x' }] }, '<u>');
+  assert.ok(!/<(b|img|i|u|s)\b/.test(h), 'escaped');
+  const only = s => app.renderRevisionChanges({ status: s, rows: [] }, 'KGS').replace(/<[^>]*>/g, '');
+  assert.equal(only('no-changes'), 'No changes found between the two OFPs.');
+  assert.equal(only('previous-unavailable'), 'Revised OFP loaded. The previous OFP is not available to compare.');
+  assert.deepStrictEqual([['1.0', '2.0'], [null, '2.0'], ['1.0', null], [null, null]].map(([from, to]) => app._revisionTitle({ from, to })),
+    ['OFP revised · Revision 1.0 → 2.0', 'OFP revised · Revision 2.0', 'OFP revised · Revision 1.0 → —', 'OFP revised']);
+});
+
+// ── Rule 6, end to end: a synthetic revision through the pill, read from the sheet ──
+test('TC-198-066 rule 6, fuel and slot (L16): positive block, MIN and slot shown; negative an unchanged field gives no line', async () => {
+  const od = doc('L16'), nd = bump(doc('L16'), 3);
+  setAfter(od, 'BLOCK', '110000'); setAfter(od, 'MINF', '100000'); setAfter(nd, 'BLOCK', '111500'); setAfter(nd, 'MINF', '101200');
+  replaceIn(od, /NOT BEFORE \d{4}Z/, 'NOT BEFORE 1200Z'); replaceIn(nd, /NOT BEFORE \d{4}Z/, 'NOT BEFORE 1230Z');
+  const env = await opened(od, 'old'), els = screen(env);
+  await pill(env, nd, 'new');
+  assert.deepStrictEqual(groupIn(els, 'Fuel (KGS ×1000)'), [['Block', '110.0', '111.5', '+1.5'], ['MIN', '100.0', '101.2', '+1.2']]);
+  assert.deepStrictEqual(groupIn(els, 'Times'), [['Slot time', 'NOT BEFORE 1200Z', 'NOT BEFORE 1230Z']]);
+  assert.match(els.revisionTitle.textContent, /^OFP revised · Revision \d\.\d → 3\.0$/);
+  await pill(env, bump(clone(nd), 4), 'same');
+  assert.equal(els.revisionBody.innerHTML, '<div class="notes-sub-body">No changes found between the two OFPs.</div>', 'negative');
+});
+
+test('TC-198-067 rule 6, DOT and ETOPS (L22): positive number, entry and exit shown; negative unchanged gives no line', async () => {
+  const set = (d, dot, entry) => { replaceIn(d, /^NO \d+[A-Z]?\.$/, `NO ${dot}.`);
+    d.pages.forEach(p => lines(p).forEach(l => { const w = l.words, k = w.findIndex(i => p.items[i].str === 'Entry');
+      if (k > 0 && p.items[w[k - 1]].str === 'ETOPS' && w[k + 1] !== undefined) p.items[w[k + 1]].str = entry; })); return d; };
+  const env = await opened(set(doc('L22'), '11111A', '05.00'), 'old'), els = screen(env);
+  await pill(env, set(bump(doc('L22'), 4), '22222A', '05.10'), 'new');
+  const dot = groupIn(els, 'Alternates');
+  assert.equal(dot.length, 1); assert.equal(dot[0][0], 'DOT exemption');
+  assert.match(dot[0][1], /11111A — ALT REQ'D$/); assert.match(dot[0][2], /22222A — ALT REQ'D$/);
+  assert.deepStrictEqual(groupIn(els, 'ETOPS'), [['ETOPS entry', '05:00', '05:10', '+10 min']], 'negative: the exit is not listed');
+  await pill(env, set(bump(doc('L22'), 5), '22222A', '05.10'), 'same');
+  assert.deepStrictEqual([groupIn(els, 'Alternates'), groupIn(els, 'ETOPS')], [[], []], 'negative');
+  // the exit, through the comparator on two parser results
+  const p = parsed(env), x = (e, m) => ({ ...clone(p), etopsExit: e, etopsExitMins: m });
+  assert.deepStrictEqual(listOf(env, diffOf(env, x('09:00', 540), x('08:45', 525))), [['ETOPS', ['ETOPS exit', '09:00', '08:45', '-15 min']]]);
+});
+
+test('TC-198-068 rule 6, CAT II/III, crew, airports (L14): positive shown; negative the others not listed; no crew name, no NOTAM or weather text, no crew-pasted text', async () => {
+  const full = doc('L14'), f = await fresh(full), dest = f.S.destIcao;
+  const apts = Object.keys(f.S.catIiIiiApproaches), last = apts[apts.length - 1];
+  const env = await opened(full, 'old'), els = screen(env);
+  const p = parsed(env), id = p.airportData[dest].notamItems.map(x => x.id).find(Boolean);
+  const nd = bump(doc('L14'), 2);
+  dropLines(nd, t => t.startsWith(last + ' CAT '));
+  replaceIn(nd, new RegExp('\\b' + id.replace('/', '\\/') + '\\b'), 'Z9901/26');
+  replaceIn(nd, /\b(?:P6SM|9999)\b/g, m => (m === '9999' ? '0100' : '1/4SM'));
+  assert.ok(replaceIn(nd, /(CURFEW:? )\d{4}-\d{4}Z/, '$11200-2100Z') >= 1);
+  const apt = read(env, 'airportData');
+  apt[dest] = { ...apt[dest], notams: apt[dest].notams + '\nMARKERPASTE', weather: 'MARKERPASTE' };
+  env.app.saveFlight();
+  await pill(env, nd, 'new');
+  const cat = groupIn(els, 'CAT II/III');
+  assert.equal(cat.length, 1); assert.deepStrictEqual([cat[0][0], cat[0][2]], [last, 'Removed']); assert.ok(cat[0][1].length > 1 && cat[0][1] !== '—', 'what was authorised');
+  const n = groupIn(els, 'NOTAMs').filter(l => l[0] === dest);
+  assert.equal(n.length, 2); assert.match(n[0][2], /added/); assert.ok(n[0][2].includes('Z9901/26') && n[0][2].includes(id));
+  assert.equal(n[1][1], 'Your pasted NOTAM/weather text was replaced by the revised OFP');
+  const f1 = await fresh(nd), word = { green: 'CLEAR', yellow: 'REVIEW', red: 'ALERT', unknown: 'NO DATA' };
+  const other = groupIn(els, 'Weather').find(l => l[0] !== dest && l.length === 3 && f.snap[l[0]] && f1.snap[l[0]]);
+  assert.ok(other, 'weather listed');
+  assert.deepStrictEqual(other.slice(1), [word[f.snap[other[0]].wx] || '—', word[f1.snap[other[0]].wx] ? word[f1.snap[other[0]].wx] + ' · updated' : 'updated']);
+  assert.ok(groupIn(els, 'Curfew').length >= 1 && groupIn(els, 'Curfew').every(l => /updated$/.test(l[2])));
+  assert.equal(groupIn(els, 'Crew').length, 0, 'negative: same crew');
+  const html = els.revisionBody.innerHTML;
+  assert.ok(!html.includes('MARKERPASTE'), 'no crew-pasted text');
+  p.crewMembers.flatMap(m => [m.lastName, m.firstName]).filter(x => x && x.length > 2).forEach(x => assert.ok(!html.includes(x), 'no crew name'));
+  Object.values(p.airportData).flatMap(a => [a.notams, a.weather]).concat((p.ofpRemarks || []).map(r => r.text), (p.ddgItems || []).map(d => d.desc || d.description || d.text))
+    .flatMap(t => String(t || '').split('\n')).map(t => t.trim()).filter(t => t.length > 20).forEach(t => assert.ok(!html.includes(t), 'no NOTAM, weather, remark or MEL text'));
+  assert.ok(!/TXT#|[0-9a-z]{5,}\.\d+/.test(html.replace(/<[^>]*>/g, ' ')), 'no internal key');
+  // crew: the pilot count, through the comparator on two parser results
+  const q = clone(p); assert.equal(p.operatingPilots, 4); q.operatingPilots = 3;
+  const crew = listOf(env, diffOf(env, q, p)).find(g => g[0] === 'Crew');
+  assert.deepStrictEqual(crew.find(l => l[0] === 'Pilots'), ['Pilots', '3', '4', '+1']);
+  // negative: only the NOTAM ID changed
+  const env2 = await opened(full, 'old'), els2 = screen(env2), nd2 = bump(doc('L14'), 2);
+  replaceIn(nd2, new RegExp('\\b' + id.replace('/', '\\/') + '\\b'), 'Z9901/26');
+  await pill(env2, nd2, 'new');
+  assert.deepStrictEqual(table(els2.revisionBody.innerHTML).map(g => [g[0], g.length]), [['NOTAMs', 2]], 'one airport, nothing else');
+});
+
+test('TC-198-069 identity: another Flight ID and callsign are the first lines under Flight, and never block', async () => {
+  const fo = await fresh(doc('L01')), fn = await fresh(doc('L22'));
+  const env = await opened(doc('L01'), 'old'), els = screen(env);
+  await pill(env, doc('L22'), 'new');
+  assert.equal(els.open(), true); assert.equal(env.app.S.fltNum, fn.S.fltNum);
+  assert.equal(table(els.revisionBody.innerHTML)[0][0], 'Flight');
+  const cs = s => s.verbalCallsign || s.radioCallsign;
+  assert.deepStrictEqual(groupIn(els, 'Flight').slice(0, 2), [['Flight ID', fo.S.fltNum, fn.S.fltNum], ['Callsign', cs(fo.S), cs(fn.S)]]);
+});
+
+test('TC-198-070 closed and reopened: Done closes, the revision reopens the same list, also from the saved flight; another import removes it, open sheet included', async () => {
+  const od = doc('L16'), nd = bump(doc('L16'), 3);
+  setAfter(od, 'BLOCK', '110000'); setAfter(nd, 'BLOCK', '111500');
+  const env = await opened(od, 'old'), els = screen(env);
+  env.app.openRevisionChanges(); assert.equal(els.open(), false, 'no list: nothing opens');
+  await pill(env, nd, 'new');
+  const html = els.revisionBody.innerHTML;
+  env.app.closeRevisionChanges({ target: els.revisionBody }); assert.equal(els.open(), true, 'a tap inside does not close');
+  env.app.closeRevisionChanges(); assert.equal(els.open(), false, 'Done');
+  assert.match(els.briefingStickyHeader.innerHTML, /role="button" tabindex="0" onclick="openRevisionChanges\(\)">REVISION 3\.0</);
+  els.revisionBody.innerHTML = '';
+  env.app.openRevisionChanges(); assert.equal(els.open(), true); assert.equal(els.revisionBody.innerHTML, html, 'the same list');
+  env.app.closeRevisionChanges(); els.revisionBody.innerHTML = '';
+  env.app.loadFlight(clone(env.app.getFlights()[0])); await settle();
+  env.app.openRevisionChanges(); assert.equal(els.revisionBody.innerHTML, html, 'from the saved flight');
+  assert.equal(els.open(), true);
+  await importDoc(env, doc('L09'), 'other');   // an ordinary import while the sheet is open
+  assert.equal(els.open(), false, 'the previous flight\'s list does not stay');
+  assert.ok(!('ofpRevisionChanges' in env.app.S)); assert.ok(!els.briefingStickyHeader.innerHTML.includes('openRevisionChanges'));
+});
+
+test('TC-198-071 nothing else moved: with and without a change list the three phase cards, the rest of the header, the airport issues and the share text are the same', async () => {
+  const env = await opened(doc('L14'), 'old'), els = screen(env), S = env.app.S, apt = read(env, 'airportData');
+  const all = () => ['preflight', 'enroute', 'descent'].map(p => { S.activePhase = p; env.app.renderNote();
+    const h = els.briefingStickyHeader.innerHTML; return [els.noteBody.innerHTML, h.slice(h.indexOf('<div class="flt-header-row">'))]; })
+    .concat([[env.app.composeShareText(), env.app.getAllAirports().map(a => env.app.renderAptIssues(env.app.evalAirport(a.icao, a.eta, apt[a.icao].notams, apt[a.icao].weather, a.wxWindow, a.role, S.acftType))).join('')]]);
+  const before = clone(all());
+  assert.ok(before[0][0].length > 100);
+  S.ofpRevisionChanges = { status: 'changes', from: '1.0', to: '2.0', rows: [{ group: 'Times', field: 'outZ', code: 'changed', old: '0001', new: '0002', delta: 1 }] };
+  assert.deepStrictEqual(clone(all()), before);
 });
