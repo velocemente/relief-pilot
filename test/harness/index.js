@@ -49,7 +49,9 @@ const EXPOSED = ['_ofpRulesetParse', '_splitNotams', 'evalNotams', 'xNW_standalo
                  'evalCurfew', 'toggleAptInputs', 'resetStateForNewFlight', '_d57Set', 'switchFlightTab',
                  '_aptAlertSnap', '_aptAlertDiff', '_aptAlertMark', '_aptAlertTabClass',
                  // Item 6 PR 2 (TC-198-029 on): the revised-OFP entry point, its commit and its change list.
-                 'processRevisedPDF', '_ofpRevise', '_ofpRevisionDiff', '_ofpRevisionReads'];
+                 'processRevisedPDF', '_ofpRevise', '_ofpRevisionDiff', '_ofpRevisionReads',
+                 // F-120 (TC-198-049 on): the Descent card, the edit pop-up's close and the share text.
+                 'renderDescentPhase', 'cancelEdit', 'composeShareText'];
 // The NOTAM functions the standalone module (rules/notam-rules) provides. index.html builds the
 // module in (global NotamRules) and binds only evalNotams and _splitNotams as app names; for a
 // name the app does not bind, the harness reads the module's export from the same script.

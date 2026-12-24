@@ -55,8 +55,13 @@ function composeShareText() {
   ].filter(Boolean);
   if (fuelParts.length) lines.push('FUEL\n  ' + fuelParts.join('  '));
 
+  // F-120: the TOGW and REMF lines carry the block fuel entry as the Preflight cascade does
+  // (each line in its own format); S.blockFuel already mirrors the entry.
+  const _shBlockDelta = _blockDeltaKg();
+  const _shZfwDelta   = S.zfwEntered != null ? S.zfwEntered - S.zfwActual : 0;
+  const _shTogw = S.togwActual ? (S.togwEntered != null ? S.togwEntered : S.togwActual + _shBlockDelta + _shZfwDelta) : 0;
   if (S.togwActual || S.togwLimit)
-    lines.push(`  TOGW: ${S.togwActual || '?'} / ${S.togwLimit || '?'} (ACT / LIM)${
+    lines.push(`  TOGW: ${_shTogw || '?'} / ${S.togwLimit || '?'} (ACT / LIM)${
       S.hasVzfwCkLimit ? '  \u26a0 VZFW/CK LIMITED' : ''}`);
   if (val(S.stabTrim)) lines.push(ln('STAB TRIM', S.stabTrim));
   if (val(S.gaFuel))   lines.push(ln('GA FUEL',   S.gaFuel));
@@ -156,7 +161,7 @@ function composeShareText() {
   lines.push(`AIRPORT: ${val(S.descentAirport) || dest}`);
 
   const arrFuelParts = [
-    val(S.destRemf) ? `REMF: ${S.destRemf}` : null,
+    val(S.destRemf) ? `REMF: ${_shBlockDelta ? S.destRemfRaw + _shBlockDelta : S.destRemf}` : null,
     val(S.alt1Fuel) ? `ALT1: ${S.alt1Fuel}` : null,
   ].filter(Boolean);
   if (arrFuelParts.length) lines.push('ARR FUEL\n  ' + arrFuelParts.join('  '));
