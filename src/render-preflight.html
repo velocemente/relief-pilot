@@ -204,7 +204,7 @@ function _revValues(r) {
   const show = v => {
     if (v === null || v === undefined || v === '') return '';
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
-    if (r.field === 'dotExemption') return `${v.number || ''} — ${v.altRequired ? "ALT REQ'D" : 'no alternate required'}`;
+    if (r.field === 'dotExemption') return `${v.number || ''} — ${v.altRequired ? "ALT REQ'D" : 'OPERATING UNDER DOT EXEMPTION'}`;   // the NOTES section's words, renderNotesSection() (D-TBD-6-12)
     if (Array.isArray(v)) return v.join(' ');
     if (typeof v === 'object') return '';
     if (['outZ', 'etaDest', 'altData'].includes(r.field)) return /^\d{4}$/.test(v) ? v + 'Z' : String(v);

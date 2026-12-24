@@ -36,6 +36,7 @@
  *   TC-198-070  close, reopen, from the saved flight; removed by an ordinary import
  *   TC-198-071  the other cards, the airport issues and the share text are the same with and without a list
  *   TC-198-072  D-TBD-6-10: ETOPS, Route, MEL/DDG and Remarks as groups of their own, positive and negative each
+ *   TC-198-073  D-TBD-6-12: the DOT exemption alternate in the NOTES section's words, both directions; unchanged: no line, no word
  *   TC-198-060  F-120: a block entry made through the edit box (S.blockFuelEntered) is reset by a revision (D-TBD-6-8)
  *
  * Every revised package is SYNTHETIC: a fixture's positioned items, copied and changed in memory only (never written):
@@ -850,7 +851,7 @@ test('TC-198-065 the list: every group in order with its exact strings', async (
     ['Fuel (KGS ×1000)', ['Block', '122.5', '124.0', '+1.5'], ['MIN', '110.010', '110.030', '+0.020'], ['Ballast', '—', 'Added · 4.0'], ['FF ADJ', '+1.00%', '+1.25%', '+0.25%']],
     ['Weights (KGS)', ['TOGW', '372,500', '371,000', '-1,500'], ['MTOW LTD BY VZFW/CK', 'No', 'Yes']],
     ['Alternates', ['DEST ALT ZZZB', '—', 'Added'], ['DEST ALT ZZZA', 'was listed', 'Removed'], ['CFS ALT ZZZC ETA', '2350Z', '0005Z', '+15 min'],
-      ['DOT exemption', "Exemption 11111A — ALT REQ'D", 'Exemption 22222A — no alternate required']],
+      ['DOT exemption', "Exemption 11111A — ALT REQ'D", 'Exemption 22222A — OPERATING UNDER DOT EXEMPTION']],
     ['NOTAMs', ['Airport ZZZD', '—', 'Added'], ['ZZZZ', '—', '2 added · 1 removed\nAdded: A0001/26\nRemoved: A0003/26'],
       ['Company ZZZZ', '—', '1 updated\nUpdated: B0001/26'], ['FIR ZZZF', '—', '2 removed\nRemoved: INVENT 0001'], ['ZZZZ', PASTED]],
     ['Weather', ['ZZZZ', 'CLEAR', 'REVIEW · updated'], ['ZZZZ', PASTED], ['ZZZC', '—', 'ALERT · updated'], ['ZZZE', '—', 'Removed']],
@@ -1014,4 +1015,26 @@ test('TC-198-072 ETOPS, Route, MEL/DDG, Remarks (L22, literals in a synthetic pa
   // negative: the same values give none of the four; with another field changed, only that field's group
   assert.deepStrictEqual(diffOf(env, base, clone(base)), []);
   assert.deepStrictEqual(list({ operatingPilots: 9 }).map(g => g[0]), ['Crew']);
+});
+
+// D-TBD-6-12 (Exec, 24 Dec 2026): the DOT exemption alternate reads as the NOTES section (renderNotesSection) words it.
+test('TC-198-073 rule 6, DOT exemption alternate (L22, literals in a synthetic parser result): positive each direction in the NOTES section\'s words; negative unchanged gives no line and no word', async () => {
+  const env = await opened(doc('L22'), 'old'), els = screen(env), S = env.app.S;
+  const dot = alt => ({ ...parsed(env), dotExemption: { number: 'Exemption 11111A', altRequired: alt, restrictions: '' } });
+  const REQ = "Exemption 11111A — ALT REQ'D", NOT = 'Exemption 11111A — OPERATING UNDER DOT EXEMPTION';
+  const yes = dot(true), no = dot(false);
+  assert.deepStrictEqual(listOf(env, diffOf(env, yes, no)), [['Alternates', ['DOT exemption', REQ, NOT]]], 'required → not printed');
+  assert.deepStrictEqual(listOf(env, diffOf(env, no, yes)), [['Alternates', ['DOT exemption', NOT, REQ]]], 'not printed → required');
+  // the same words in the NOTES section itself (Preflight card)
+  for (const [d, words] of [[yes, REQ], [no, NOT]]) {
+    S.dotExemption = d.dotExemption; S.activePhase = 'preflight'; env.app.renderNote();
+    assert.ok(unesc(els.noteBody.innerHTML).includes(words + '</div>'), words);
+  }
+  // negative: unchanged, alone and beside another change
+  for (const d of [yes, no]) {
+    assert.deepStrictEqual(diffOf(env, d, clone(d)), []);
+    const html = env.app.renderRevisionChanges({ status: 'changes', rows: diffOf(env, d, { ...clone(d), operatingPilots: 9 }) }, 'KGS');
+    assert.deepStrictEqual(table(html).map(g => g[0]), ['Crew']);
+    assert.ok(!/DOT|ALT REQ|EXEMPTION/i.test(html), 'no word');
+  }
 });
