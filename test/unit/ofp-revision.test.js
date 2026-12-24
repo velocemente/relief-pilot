@@ -121,9 +121,15 @@ function bump(d, n, rev) {
   replaceIn(d, /^TLR-\d+\b/, 'TLR-' + n);
   return d;
 }
-// D-TBD-6-14: the Flight ID (XXX123/DD) as printed, on every copy, becomes the literal `id`
+// D-TBD-6-14: the release Flight ID (XXX123/DD, the first word of the first identity line "XXX123/DD AAAA - BBBB
+// DD MON YY"), on every item that starts with it, becomes the literal `id`; other numbers of that shape are left alone
 function setFlightId(d, id) {
-  assert.ok(replaceIn(d, /^[A-Z]{2,3}\d{1,5}\/\d{2}(?=\s|$)/, id) >= 1, 'Flight ID printed');
+  let rel = null;
+  for (const p of d.pages) { for (const l of lines(p)) {
+    const m = /^([A-Z]{2,3}\d{1,5}\/\d{2})\s+[A-Z]{4}\s+-\s+[A-Z]{4}\s+\d{2}\s+[A-Z]{3}\s+\d{2}(?:\s|$)/.exec(lineText(p, l));
+    if (m) { rel = m[1]; break; } } if (rel) break; }
+  assert.ok(rel, 'the release identity line');
+  assert.ok(replaceIn(d, new RegExp('^' + rel.replace('/', '\\/') + '(?=\\s|$)'), id) >= 1, 'Flight ID printed');
   return d;
 }
 // a "VERBAL CALLSIGN - name" remark, after the last word of the first line of the release Remarks block
@@ -998,7 +1004,7 @@ test('TC-198-069 identity (D-TBD-6-14): another Flight ID gives the toast and no
   await pill(env0, doc('L22'), 'new');
   assert.deepStrictEqual(clone(env0.toasts.slice(n0)), [['err', 'Flight ID does not match']]);
   assert.equal(els0.open(), false); assert.equal(stateOf(env0), before, 'nothing changed');
-  const od = setFlightId(doc('L01'), 'TST0001/08'), nd = addVerbalCallsign(setFlightId(doc('L22'), 'TST0001/08'), 'TESTER');
+  const od = setFlightId(doc('L01'), 'TST0001/08'), nd = setFplType(addVerbalCallsign(setFlightId(doc('L22'), 'TST0001/08'), 'TESTER'), 'B748');
   const fo = await fresh(od), fn = await fresh(nd);
   const env = await opened(od, 'old'), els = screen(env);
   await pill(env, nd, 'new');
@@ -1006,7 +1012,7 @@ test('TC-198-069 identity (D-TBD-6-14): another Flight ID gives the toast and no
   assert.equal(table(els.revisionBody.innerHTML)[0][0], 'Flight');
   const cs = s => s.verbalCallsign || s.radioCallsign;
   assert.deepStrictEqual(groupIn(els, 'Flight')[0], ['Callsign', cs(fo.S), 'TESTER']);
-  assert.ok(!groupIn(els, 'Flight').some(l => l[0] === 'Flight ID'), 'no Flight ID line');
+  assert.deepStrictEqual(groupIn(els, 'Flight').map(l => l[0]), ['Callsign', 'Date', 'Origin', 'Destination', 'Aircraft type'], 'listed, no Flight ID line');
 });
 
 test('TC-198-070 closed and reopened: Done closes, the revision reopens the same list, also from the saved flight; another import removes it, open sheet included', async () => {
@@ -1113,6 +1119,7 @@ test('TC-198-074 rule 6, Flight ID (L16, literals): positive another number or a
   const n = env.toasts.length;
   await pill(env, at('TST0001/08', 4), 'rev4');
   assert.equal(els.open(), true); assert.equal(env.app.S.ofpRevision, '4.0'); assert.deepStrictEqual(clone(env.toasts.slice(n)), []);
+  assert.equal(env.app.sandbox.__u, 1, 'the accepted revision takes the undo (the count above is live)');
   assert.equal(env.app.getFlights().length, 1);
 });
 
@@ -1131,8 +1138,11 @@ test('TC-198-075 rule 6, an empty Flight ID (L14): positive empty on the open fl
     assert.deepStrictEqual(await run(o, x), { r: { ok: false, code: 'flight-id-mismatch' }, same: true }, `empty on the ${what}`);
   }
   // the release identity line without its Flight ID: the FPL flight ID (no day) does not match the open one (refused)
+  const noId = () => setFlightId(bump(doc('L14'), 2), '');
+  const fb = (await fresh(noId())).S.fltNum;
+  assert.ok(fb && !fb.includes('/'), 'a Flight ID without the day');
   const env = await opened(doc('L14'), 'old'), before = stateOf(env);
-  assert.deepStrictEqual(await revise(env, setFlightId(bump(doc('L14'), 2), ''), 'noid'), { ok: false, code: 'flight-id-mismatch' });
+  assert.deepStrictEqual(await revise(env, noId(), 'noid'), { ok: false, code: 'flight-id-mismatch' });
   assert.equal(stateOf(env), before);
   // negative
   assert.equal((await run(false, false)).r.ok, true);
