@@ -8427,11 +8427,13 @@ function chooseRevisedPDF() {
   inp.click();
 }
 // Loaded: the change list opens. Not read or not committed: the flight is as it was, and the crew is told. 'not-ofp'
-// has its toast already (D89); 'not-supported' and an overtaken upload (null) say nothing.
+// has its toast already (D89); 'not-supported' and an overtaken upload (null) say nothing. Another flight's OFP
+// ('flight-id-mismatch', D-TBD-6-14): the flight is as it was, and the crew is told so in the Exec's words.
 async function revisedPDFChosen(file) {
   const r = await processRevisedPDF(file);
   if (r && r.ok) openRevisionChanges();
   else if (r && (r.code === 'unreadable' || r.code === 'failed')) showToast('err', 'OFP could not be read. The flight was not changed.');
+  else if (r && r.code === 'flight-id-mismatch') showToast('err', 'Flight ID does not match');
 }
 
 const dz = document.getElementById('dropZone');
@@ -8645,14 +8647,14 @@ function importManual() {
   if (parseOFP() !== false) push('screen-flight');   // D89
 }
 
-// ── Item 6 PR 2: a revised FlightKeys OFP for the open flight (D-TBD-6-1, -2, -4, -5, -8, -9) ─────────────────
+// ── Item 6 PR 2: a revised FlightKeys OFP for the open flight (D-TBD-6-1, -2, -4, -5, -8, -9, -14) ─────────────
 // Called by the "Revised OFP" pill only (revisedPDFChosen); draws nothing of its own. The revision is read and parsed aside: nothing of
 // the open flight changes until it is accepted (no reset, no write to S, airportData, the alerts or storage).
 // The old OFP is the open flight's PDF as it was read (at import, or by _ofpRederive from the stored PDF), else the
 // stored PDF itself; a flight from pasted text (no S.rawIndex) or without a readable stored PDF has none.
 // Returns { ok: true, previousAvailable, changes } or { ok: false, code }: 'not-supported' (the open flight or the
 // upload is not FlightKeys), 'not-ofp' (D89: the existing refusal toast, its text unchanged), 'unreadable' (the
-// file cannot be read; no message) or 'failed' (_ofpRevise). null: a flight opened or an import started meanwhile
+// file cannot be read; no message), 'flight-id-mismatch' or 'failed' (_ofpRevise). null: a flight opened or an import started meanwhile
 // overtook it, and it wrote nothing (_loadSeq, as processPDF()).
 async function processRevisedPDF(file) {
   const seq = _loadSeq;
@@ -8694,11 +8696,16 @@ async function processRevisedPDF(file) {
 // (S.fcirAsap, S.fcirNarrative). The alert state of item 4 is carried over and compared as after an OUT edit
 // (D-TBD-4-4, Q97 B): pending alerts of airports the revision removed are dropped; an added airport is not alerted.
 // The change list (_ofpRevisionDiff) is saved with the flight (S.ofpRevisionChanges); the flight is saved once,
-// under the open flight's saved id (a different Flight ID, callsign or date gives no second record). next: the
+// under the open flight's saved id (a different callsign or date gives no second record). next: the
 // revision's parser result; prev: the old OFP's, or null; read: the revision's { buf, fullText, pages }.
 // Atomic: if anything throws, the open flight is put back as it was and nothing is saved ('failed').
+// D-TBD-6-14 (amends D-TBD-6-9 for the Flight ID): the Flight ID (XXX123/DD, S.fltNum) is the flight's, so it
+// must match, exactly as saveFlight() matches it; an empty one on either side does not match. Another Flight ID
+// is refused before anything is read for the commit or changed ('flight-id-mismatch'). A changed callsign, date,
+// origin, destination or aircraft type is listed and never refused.
 function _ofpRevise(next, prev, read) {
   if (S.ofpFormat !== 'flightkeys' || !next || !Array.isArray(next.firRaw)) return { ok: false, code: 'not-supported' };
+  if (!S.fltNum || !next.fltNum || next.fltNum !== S.fltNum) return { ok: false, code: 'flight-id-mismatch' };
   const open = getFlights().find(f => f.fltNum === S.fltNum && f.date === S.date);
   const undo = _ofpReviseUndo();
   try {
