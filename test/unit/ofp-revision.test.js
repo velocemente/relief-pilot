@@ -35,6 +35,7 @@
  *   TC-198-069  another Flight ID or callsign is listed first and does not block
  *   TC-198-070  close, reopen, from the saved flight; removed by an ordinary import
  *   TC-198-071  the other cards, the airport issues and the share text are the same with and without a list
+ *   TC-198-072  D-TBD-6-10: ETOPS, Route, MEL/DDG and Remarks as groups of their own, positive and negative each
  *   TC-198-060  F-120: a block entry made through the edit box (S.blockFuelEntered) is reset by a revision (D-TBD-6-8)
  *
  * Every revised package is SYNTHETIC: a fixture's positioned items, copied and changed in memory only (never written):
@@ -989,4 +990,28 @@ test('TC-198-071 nothing else moved: with and without a change list the three ph
   assert.ok(before[0][0].length > 100);
   S.ofpRevisionChanges = { status: 'changes', from: '1.0', to: '2.0', rows: [{ group: 'Times', field: 'outZ', code: 'changed', old: '0001', new: '0002', delta: 1 }] };
   assert.deepStrictEqual(clone(all()), before);
+});
+
+// D-TBD-6-10 (Exec, 24 Dec 2026): ETOPS, Route, MEL/DDG and Remarks are groups of their own, after the approved ones.
+test('TC-198-072 ETOPS, Route, MEL/DDG, Remarks (L22, literals in a synthetic parser result): positive a change is listed, without its text; negative unchanged gives no group', async () => {
+  const env = await opened(doc('L22'), 'old');
+  const base = { ...parsed(env), etopsEntry: '05:00', etopsEntryMins: 300, etopsExit: '09:00', etopsExitMins: 540, porWpt: 'AAAAA', overflightPerms: 'MARKERTEXT ONE',
+    permits: [{ type: 'OVF', country: 'INVENTIA', reference: 'MARKERTEXT ONE' }], ddgItems: [{ type: 'MEL', code: '21-00-01', desc: 'MARKERTEXT ONE' }],
+    ofpRemarks: [{ category: 'pcf', text: 'MARKERTEXT ONE' }], securityMessages: [], hasPerishables: false };
+  const list = change => { const n = Object.assign(clone(base), change), rows = diffOf(env, base, n);
+    const html = env.app.renderRevisionChanges({ status: 'changes', from: '1.0', to: '2.0', rows }, 'KGS');
+    assert.ok(!html.includes('MARKERTEXT'), 'no text'); return table(html); };
+  // ETOPS (rule 6): entry and exit, each changed alone (the other is not listed)
+  assert.deepStrictEqual(list({ etopsEntry: '05:10', etopsEntryMins: 310 }), [['ETOPS', ['ETOPS entry', '05:00', '05:10', '+10 min']]]);
+  assert.deepStrictEqual(list({ etopsExit: '08:45', etopsExitMins: 525 }), [['ETOPS', ['ETOPS exit', '09:00', '08:45', '-15 min']]]);
+  assert.deepStrictEqual(list({ etopsEntry: '', etopsEntryMins: null }), [['ETOPS', ['ETOPS entry', '05:00', 'Removed']]]);
+  assert.deepStrictEqual(list({ porWpt: 'BBBBB', overflightPerms: 'MARKERTEXT TWO', permits: [{ type: 'OVF', country: 'ELSEWHERE', reference: 'MARKERTEXT TWO' }] }),
+    [['Route', ['Overflight permits', '—', 'updated'], ['Permit OVF INVENTIA', '—', 'Removed'], ['Permit OVF ELSEWHERE', '—', 'Added'], ['POR', 'AAAAA', 'BBBBB']]]);
+  assert.deepStrictEqual(list({ ddgItems: [{ type: 'MEL', code: '21-00-01', desc: 'MARKERTEXT TWO' }, { type: 'MEL', code: '21-00-02', desc: 'MARKERTEXT' }] }),
+    [['MEL/DDG', ['MEL 21-00-01', '—', 'updated'], ['MEL 21-00-02', '—', 'Added']]]);
+  assert.deepStrictEqual(list({ ofpRemarks: [{ category: 'pcf', text: 'MARKERTEXT TWO' }], hasPerishables: true }),
+    [['Remarks', ['OFP Remarks', '—', '1 added · 1 removed'], ['Perishables', 'No', 'Yes']]]);
+  // negative: the same values give none of the four; with another field changed, only that field's group
+  assert.deepStrictEqual(diffOf(env, base, clone(base)), []);
+  assert.deepStrictEqual(list({ operatingPilots: 9 }).map(g => g[0]), ['Crew']);
 });
