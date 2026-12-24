@@ -153,9 +153,12 @@ function confirmEdit() {
   }
   // F-120 / F-121: an entry that cannot be read is not taken (the field reverts). An entry equal to
   // the OFP block is no entry. Without an OFP block the row shows the entry and nothing follows it.
+  // D-F120-3: with an OFP block and REMF, an entry below the trip fuel the cascade uses (block − REMF,
+  // REMF below zero) is not taken either; one equal to it is (REMF 0).
   if (_editField === 'blockFuel') {
     const kg = _blockFuelRead(val);
-    if (kg === null) { cancelEdit(); return; }
+    const belowTrip = kg !== null && S.blockFuelRaw > 0 && S.destRemfRaw > 0 && kg < S.blockFuelRaw - S.destRemfRaw;
+    if (kg === null || belowTrip) { cancelEdit(); return; }
     if (S.blockFuelRaw) S.blockFuelEntered = kg === S.blockFuelRaw ? null : kg;
     S.blockFuel = fuelK(String(kg));
     cancelEdit(); renderNote(); saveFlight(); return;

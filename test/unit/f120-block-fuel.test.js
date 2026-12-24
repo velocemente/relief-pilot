@@ -22,6 +22,9 @@
  *   TC-198-059  negative: an ordinary re-import resets the entry; an OFP without a block: the entry shows, nothing moves
  *   TC-198-061  positive: after a block entry the TOGW box opens with the TOGW shown, and Done without typing moves
  *               nothing; negative: without a block entry the TOGW box opens with the stored TOGW, as before
+ *   TC-198-062  D-F120-3: positive an entry equal to the trip fuel (REMF 0) or 0.1 t above it is taken; negative one
+ *               0.1 t below it or a dropped point is refused (nothing changes, a previous entry stays); no floor
+ *               without a parsed REMF; an OFP without a block unchanged
  *
  * Every package gets its own BLOCK value (110000, and for TC-198-056 its own MINF 109900) written into its positioned
  * items in memory, never into a file; expected values are those literals and the entered deltas, against the same
@@ -65,20 +68,28 @@ function setAfter(d, label, value) {
     w.forEach((i, k) => { if (p.items[i].str === label && w[k + 1] !== undefined) { p.items[w[k + 1]].str = value; n++; } }); }));
   return n;
 }
-function pkg(label, minf) {
+// every printed item `label` followed by a 5-7 digit fuel figure: that figure becomes `value`
+function setFuelAfter(d, label, value) {
+  let n = 0;
+  d.pages.forEach(p => lines(p).forEach(l => { const w = l.words;
+    w.forEach((i, k) => { if (p.items[i].str === label && w[k + 1] !== undefined && /^\d{5,7}$/.test(p.items[w[k + 1]].str)) { p.items[w[k + 1]].str = value; n++; } }); }));
+  return n;
+}
+function pkg(label, minf, remf) {
   const p = docs()[label];
   assert.ok(p, `fixture ${label}`);
   const d = JSON.parse(fs.readFileSync(p, 'utf8'));
   assert.ok(setAfter(d, 'BLOCK', '110000') >= 1, `${label}: the BLOCK line`);
   if (minf) assert.ok(setAfter(d, 'MINF', minf) >= 1, `${label}: the MINF line`);
+  if (remf) assert.ok(setFuelAfter(d, 'REMF', remf) >= 1, `${label}: the REMF line`);
   return d;
 }
 
 // ── The app as the crew drives it: the Block value's tap opens the box, the crew types, Done confirms ────────
-async function open(label, minf) {
+async function open(label, minf, remf) {
   const app = loadApp({ domModel: true });
   app.fireDomReady();
-  const d = pkg(label, minf);
+  const d = pkg(label, minf, remf);
   await importItems(d, label + '.pdf', { app });
   const env = { app, S: app.S, inp: app.document.getElementById('editInput'), doc: d, label };
   assert.equal(env.S.blockFuelRaw, 110000, `${label}: the block written into the items`);
@@ -159,6 +170,10 @@ test('TC-198-050 positive: every format of the reading gives the literal Block s
     assertMoved(before, screen(env), shown, kg - 110000, `"${typed}"`);
     assert.equal(reopen(env, 'blockFuel'), shown, `"${typed}": the box reopens with it`);
   }
+  // "1,2" reads as 1.2 t: below this package's trip fuel, so it is refused (D-F120-3, TC-198-062)
+  const scr = JSON.stringify(screen(env)), st = keys(S);
+  enter(env, 'blockFuel', '1,2');
+  assert.deepStrictEqual([JSON.stringify(screen(env)), keys(S)], [scr, st], '"1,2": below the trip fuel: refused');
 });
 
 // ══ TC-198-051 ══════════════════════════════════════════════════════════════
@@ -371,4 +386,48 @@ test('TC-198-061 positive / negative: the TOGW box opens with the TOGW shown; Do
     const s2 = screen(env);
     assert.deepStrictEqual([s2.togw, s2.ldgw, s2.block], [s1.togw, s1.ldgw, s1.block], `${label}: Done without typing moves nothing`);
   }
+});
+
+// ══ TC-198-062 ══════════════════════════════════════════════════════════════
+test('TC-198-062 D-F120-3: an entry below the trip fuel is refused; equal to it or above is taken; no floor without a REMF or a block', async () => {
+  for (const label of ['L01', 'L15', 'T1']) {
+    const env = await open(label, null, '020000'), S = env.S;   // own block 110.0 t, own REMF 20.0 t: trip fuel 90.0 t
+    assert.equal(S.destRemfRaw, 20000, `${label}: the REMF written into the items`);
+    const before = screen(env);
+    assert.equal(before.remf, '20.0', `${label}: REMF shown`);
+    enter(env, 'blockFuel', '90.0');
+    let s = screen(env);
+    assert.equal(S.blockFuelEntered, 90000, `${label}: equal to the trip fuel: taken`);
+    assert.deepStrictEqual([s.block, s.remf, s.descRemf], ['90.0', '0.0', '0.0'], `${label}: REMF 0 on both screens`);
+    enter(env, 'blockFuel', '90.1');
+    s = screen(env);
+    assert.equal(S.blockFuelEntered, 90100, `${label}: 0.1 t above the trip fuel: taken`);
+    assert.deepStrictEqual([s.block, s.remf, s.descRemf], ['90.1', '0.1', '0.1'], `${label}: REMF 0.1 on both screens`);
+    for (const prior of [null, '112.0']) {
+      if (prior) enter(env, 'blockFuel', prior); else enter(env, 'blockFuel', '110.0');
+      const scr = JSON.stringify(screen(env)), st = keys(S), saved = JSON.stringify(env.app.getFlights()[0].state);
+      for (const typed of ['89.9', '89900', '89,94', '12', '1,2', '1.0']) {
+        enter(env, 'blockFuel', typed);
+        assert.equal(JSON.stringify(screen(env)), scr, `${label} "${typed}": below the trip fuel: screen unchanged`);
+        assert.equal(keys(S), st, `${label} "${typed}": blockFuel, blockFuelEntered, togwActual, ldgwActual unchanged`);
+        assert.equal(JSON.stringify(env.app.getFlights()[0].state), saved, `${label} "${typed}": the saved flight unchanged`);
+        assert.equal(reopen(env, 'blockFuel'), prior || '110.0', `${label} "${typed}": the field reverts${prior ? ' (the previous entry stays)' : ''}`);
+      }
+    }
+  }
+  // synthetic: an OFP without a parsed REMF (destRemfRaw 0) has no trip fuel: no floor
+  let env = await open('L12', null, '020000');
+  env.S.destRemfRaw = 0;
+  enter(env, 'blockFuel', '12');
+  assert.equal(env.S.blockFuelEntered, 12000, 'no REMF: no floor, the entry is taken');
+  assert.equal(screen(env).block, '12.0');
+  // synthetic: an OFP without a block: unchanged (the row shows the entry, nothing follows it)
+  env = await open('L12', null, '020000');
+  Object.assign(env.S, { blockFuelRaw: 0, blockFuel: '' });
+  const b0 = screen(env);
+  enter(env, 'blockFuel', '12');
+  const b1 = screen(env);
+  assert.equal(b1.block, '12.0', 'no block: the entry is shown');
+  assert.deepStrictEqual([b1.togw, b1.ldgw, b1.remf], [b0.togw, b0.ldgw, b0.remf], 'no block: nothing follows it');
+  assert.equal(env.S.blockFuelEntered, null);
 });
