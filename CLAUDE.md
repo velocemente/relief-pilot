@@ -6,8 +6,8 @@ The decision makers are the Exec (domain authority and approver). You never merg
 
 ## Where things are
 
-- **Current plan:** SPRINT-OFP-ModularPlatform v4.0 (or later) in the Exec's Google Drive build folder. **Architecture:** `docs/ADR-005-modular-ofp-platform-v1.0.md` (ADR-004 is superseded except the decisions ADR-005 §6 carries forward). **Master module copies** live in the Exec's Drive folder "00_General Rulesets". Sessions follow only the prompt the Exec pastes.
-- `docs/` — read these before changing behaviour: `ADR-005` (architecture: modular OFP platform; the ADR-004 decisions it carries forward are in its §6), `SPRINT-OFP-ImportPlatform` (the plan and every session brief), `RPT-OFP-LiveDefectDiagnosis` (DEF-A / DEF-B), `SPRINT-OFP-FlightKeysMigration…FieldMap` (FlightKeys field map), `ADR-001`, and `OperatingPractice-IV-1-CodeMap` (where things are in `index.html`).
+- **Current plan:** the latest version of `SPRINT-PROJ-IterativeBuild` in the Exec's Google Drive build folder. **Architecture:** `docs/ADR-005-modular-ofp-platform-v1.0.md` (ADR-004 is superseded except the decisions ADR-005 §6 carries forward). **Master module copies** live in the Exec's Drive folder "00_General Rulesets". Sessions follow only the prompt the Exec pastes.
+- `docs/` — read these before changing behaviour: `ADR-005` (architecture: modular OFP platform; the ADR-004 decisions it carries forward are in its §6), `RPT-OFP-LiveDefectDiagnosis` (DEF-A / DEF-B), `SPRINT-OFP-FlightKeysMigration…FieldMap` (FlightKeys field map), and `ADR-001`. History only, do not work from them: `SPRINT-OFP-ImportPlatform` (superseded plan) and `OperatingPractice-IV-1-CodeMap` (line numbers from v1.9.9, before the split into `src/`).
 - `src/` — the app source, split into 20 modules by code region: `styles`, `screens`, `weather`, `notam`, `nat`, `state`, `storage`, `pdf`, `ofp-parse`, `render-preflight`, `render-enroute`, `rest`, `render-descent`, `edit`, `airports`, `oei`, `copy`, `import`, `settings`, `sw-register`. Each is an HTML fragment; `build/build.js` concatenates them in that order into `index.html`.
 - `build/build.js` — run `node build/build.js` to assemble `src/` into `dist/index.html`. The committed `index.html` is the build output; CI verifies they match.
 - `tools/extract` — rebuilds the text and positions from an OFP PDF exactly as the app does. `tools/redact` — replaces crew names / employee numbers with stable fakes.
@@ -31,7 +31,7 @@ The decision makers are the Exec (domain authority and approver). You never merg
 13. **The NOTAM ID is the unique identifier;** NOTAMs with different IDs are never merged (D43).
 14. **Modules (ADR-005):** each module is one standalone file in `rules/<module>/`, byte-identical to its master copy in the Exec's Drive and listed in `rules/manifest.json` with its SHA-256. Extraction never changes behaviour. Integration into `index.html` is a separate PR.
 15. **The NavBlue OFP parser is locked:** its output may not change (D47).
-16. **FlightKeys is a format change only:** its parser gives the rulesets exactly what the NavBlue parser gives for the same content (FK-P).
+16. **The rules do not depend on the flight planning software (D88, FK-P):** every OFP parser returns the same core fields of the briefing contract (`ADR-005` §2.4), so the same content gives the rulesets the same result whichever system produced it. FlightKeys is the working standard today: build and test new work on it unless the brief names another format (D118). NavBlue OFPs stay supported (rule 15), and more formats will be added as the app matures. A core field keeps its contract meaning in every format; only an Exec decision changes it.
 17. **Never request access to, clone or comment on `velocemente/PilotBrief`;** the production reference is `pilotbrief-fixtures/production-snapshot/`.
 
 ## Tests
@@ -67,7 +67,7 @@ CI (`.github/workflows/test.yml`) runs all of these on every PR; it reads the fi
 
 ## Session workflow (author and QA sessions)
 
-- **Brief first.** The brief (pasted prompt) sets scope, decisions and output. Decisions the Exec has made are binding; the register is `planning/DECISION-REGISTER.md` in the claude.ai Project (mirrored to Drive).
+- **Brief first.** The brief (pasted prompt) sets scope, decisions and output. Decisions the Exec has made are binding; the master register is the latest `PilotBrief-DecisionRegister` file in the Exec's Google Drive; any other copy is for reference only.
 - **Scoping before code.** A package with judgement calls starts with a read-only scoping pass: counts on the fixtures, every question for the Exec as an open item (O-n) with the options and their impact. No code until the Exec has answered.
 - **Open items.** A question for the Exec is posted as O-n (next free number in the ledger). Continue only with what the brief covers; never guess a safety rule.
 - **Resume.** Push after each part and post a STATUS comment on the PR. A new session with the same prompt resumes from the last STATUS.
