@@ -20,6 +20,7 @@
  *                   (NOT ALLOWED / NOT PERMITTED, also split over two lines) applies to all runways: yellow
  *   TC-186-050  all 56 fixtures: every screen except the Company Remarks subsection is as main (hashes in
  *                   data/*-screens.json); ETOPS items, R5 rows, headers counted by airport
+ *                   Item 5a (Q99): with the OFP Alerts messages put back from the sheet into the card (cardAsMain)
  *
  * All times are UTC.
  */
