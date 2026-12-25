@@ -54,6 +54,7 @@ const EXPOSED = ['_ofpRulesetParse', '_splitNotams', 'evalNotams', 'xNW_standalo
                  'renderDescentPhase', 'cancelEdit', 'composeShareText',
                  // Item 6 PR 3 (TC-198-063 on): the revision in the header, the pill's upload and the change list.
                  'renderRevisionHeader', 'chooseRevisedPDF', 'revisedPDFChosen', 'openRevisionChanges',
+                 '_ofpReviseAsk', 'answerReviseAsk', '_ofpReviseQuestion',
                  'closeRevisionChanges', 'renderRevisionChanges', '_revisionTitle'];
 // The NOTAM functions the standalone module (rules/notam-rules) provides. index.html builds the
 // module in (global NotamRules) and binds only evalNotams and _splitNotams as app names; for a

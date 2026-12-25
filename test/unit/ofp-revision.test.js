@@ -3,7 +3,8 @@
  * TC-198-029 to -044 — Item 6 PR 2: the revised-OFP logic (no UI). processRevisedPDF() reads a revised FlightKeys OFP
  * aside, compares it with the old OFP (_ofpRevisionDiff, parse result against parse result) and replaces the open
  * flight as a new import would (_ofpRevise), keeping only Notes, Parking and the FCIR/ASAP record (D-TBD-6-8); a
- * different Flight ID or callsign is listed, never refused (D-TBD-6-9); alerts as after an OUT edit (D-TBD-6-4).
+ * different callsign is listed, never refused (D-TBD-6-9); a different Flight ID is refused (D-TBD-6-14, amending
+ * D-TBD-6-9 for the Flight ID); alerts as after an OUT edit (D-TBD-6-4).
  *
  *   TC-198-029  the oracle: crew values in every class + the three kept things, then a revision = a fresh import of
  *               the revised package (S keys, values and order; airportData; timeline) except the three kept things
@@ -20,10 +21,12 @@
  *               added airports listed and not alerted
  *   TC-198-037  times: crew OUT, OFF and IN gone, OFP values dated as at import; negative no crew time = fresh import
  *   TC-198-038  the three kept things: positive kept as entered; negative none entered stay empty; ATIS, scratchpad reset
- *   TC-198-039  identity (D-TBD-6-9): positive another Flight ID, callsign, date, origin, destination accepted and listed,
- *               one saved record under the open id; negative an identical identity lists no identity row
+ *   TC-198-039  identity (D-TBD-6-14, was D-TBD-6-9): positive another Flight ID refused, nothing changed; negative the
+ *               same Flight ID with another callsign, date, origin, destination and aircraft type accepted and listed,
+ *               one saved record under the open id; an identical identity lists no identity row
  *   TC-198-040  refusals leave nothing behind: not an OFP (D89), a non-FlightKeys open flight or upload, a commit that throws
- *   TC-198-041  no gate: same, lower and "-.-" revisions accepted; an identical package gives "no-changes"
+ *   TC-198-041  (plan v1.54, was D-TBD-6-2) the same revision asks "Same revision", Yes loads; lower and "-.-" load with
+ *               no question; an identical package: asked, Yes gives "no-changes", No changes nothing
  *   TC-198-042  save: the stored PDF replaced under the open id, the change list after loadFlight(), no old parse
  *               ("previous-unavailable"), an unsaved open flight saves normally
  *   TC-198-043  comparator inputs (D-TBD-6-7): the findings and flags it reads equal S after an ordinary import (26 x 1)
@@ -32,11 +35,26 @@
  *   TC-198-064  the pill's path: chooser, sheet, each refusal's message, nothing changed
  *   TC-198-065  the change list's exact strings, every group and code, both sentences, the title, esc()
  *   TC-198-066 to -068  rule 6 end to end, positive and negative: fuel, slot; DOT, ETOPS; CAT II/III, crew, airports
- *   TC-198-069  another Flight ID or callsign is listed first and does not block
+ *   TC-198-069  (D-TBD-6-14, was D-TBD-6-9) another Flight ID: the toast, no sheet; the same Flight ID with another
+ *               callsign: listed first under Flight, does not block
  *   TC-198-070  close, reopen, from the saved flight; removed by an ordinary import
  *   TC-198-071  the other cards, the airport issues and the share text are the same with and without a list
  *   TC-198-072  D-TBD-6-10: ETOPS, Route, MEL/DDG and Remarks as groups of their own, positive and negative each
  *   TC-198-073  D-TBD-6-12: the DOT exemption alternate in the NOTES section's words, both directions; unchanged: no line, no word
+ *   TC-198-074  D-TBD-6-14: only the Flight ID changed (number; day), same date and revision: refused before the undo,
+ *               byte-identical, the toast "Flight ID does not match" only, the sheet as it was; negative the same ID loads
+ *   TC-198-075  D-TBD-6-14: an empty Flight ID on the open flight, the revision or both: refused, nothing changed; the
+ *               flight plan's ID (no day) raises the question (D-TBD-6-15 / -16), No: nothing changed
+ *   TC-198-076  D-TBD-6-16 Question 1 "Different Flight ID": Yes keeps the open Flight ID, callsign and record, no Flight
+ *               ID line (both directions); No and a tap outside: byte-identical, "OFP was not loaded"; negative another
+ *               airline code or number without the day refused, no question; both without the day and equal: no question
+ *   TC-198-077  D-TBD-6-16 Question 2 "Revision not readable": Yes loads with "-.-" against the open revision; No and a
+ *               tap outside: byte-identical with the toast; negative "-.-" printed, a readable revision, an open flight
+ *               without a revision: no question; both questions apply: Question 1 only
+ *   TC-198-078  the questions: overtaken while open (discarded, nothing loads), only one open, the IDs escaped
+ *   TC-198-079  plan v1.54 Question 3 "Same revision": Yes loads and compares, No and a tap outside change nothing, "-.-"
+ *               on both asks, overtaken discards; negative a different readable revision and an open flight without a
+ *               revision ask nothing; Question 1 wins over the same revision
  *   TC-198-060  F-120: a block entry made through the edit box (S.blockFuelEntered) is reset by a revision (D-TBD-6-8)
  *
  * Every revised package is SYNTHETIC: a fixture's positioned items, copied and changed in memory only (never written):
@@ -113,6 +131,33 @@ function bump(d, n, rev) {
   replaceIn(d, /^PLAN (RLS|REV) \d{2}$/, (m, k) => `PLAN ${k} ${String(n).padStart(2, '0')}`);   // none on an unreleased plan
   assert.ok(setAfter(d, 'Revision:', rev || n + '.0') >= 1, 'Revision: line');
   replaceIn(d, /^TLR-\d+\b/, 'TLR-' + n);
+  return d;
+}
+// D-TBD-6-14: the release Flight ID (XXX123/DD, the first word of the first identity line "XXX123/DD AAAA - BBBB
+// DD MON YY"), on every item that starts with it, becomes the literal `id`; other numbers of that shape are left alone
+function setFlightId(d, id) {
+  let rel = null;
+  for (const p of d.pages) { for (const l of lines(p)) {
+    const m = /^([A-Z]{2,3}\d{1,5}\/\d{2})\s+[A-Z]{4}\s+-\s+[A-Z]{4}\s+\d{2}\s+[A-Z]{3}\s+\d{2}(?:\s|$)/.exec(lineText(p, l));
+    if (m) { rel = m[1]; break; } } if (rel) break; }
+  assert.ok(rel, 'the release identity line');
+  assert.ok(replaceIn(d, new RegExp('^' + rel.replace('/', '\\/') + '(?=\\s|$)'), id) >= 1, 'Flight ID printed');
+  return d;
+}
+// a "VERBAL CALLSIGN - name" remark, after the last word of the first line of the release Remarks block
+function addVerbalCallsign(d, name) {
+  for (const p of d.pages) {
+    const ls = lines(p), k = ls.findIndex(l => /^Remarks\s*$/.test(lineText(p, l)));
+    if (k < 0 || !ls[k + 1]) continue;
+    const last = p.items[ls[k + 1].words[ls[k + 1].words.length - 1]];
+    p.items.push({ ...last, str: 'VERBAL CALLSIGN - ' + name, x: last.x + (last.w || 0) + 12, w: 120 });
+    return d;
+  }
+  assert.fail('a Remarks block');
+}
+// the aircraft type in FPL field 9 ("-TYPE/W-"), on every copy, becomes the literal `type`
+function setFplType(d, type) {
+  assert.ok(replaceIn(d, /^-[A-Z0-9]{2,4}\/([HJML])-/, (m, w) => `-${type}/${w}-`) >= 1, 'FPL field 9');
   return d;
 }
 
@@ -420,7 +465,7 @@ test('TC-198-036 airports: NOTAM ID changed, TAF worsened, curfew moved, crew-pa
   const gone = a6.filter(i => !a7.includes(i)), added = a7.filter(i => !a6.includes(i));
   assert.ok(gone.length >= 1 && added.length >= 1);
   vm.runInContext(`_aptAlerts.add(${JSON.stringify(gone[0])}); _aptAlertIcon = true;`, e6.app.sandbox);
-  const r6 = await revise(e6, doc('L07'), 'l07');
+  const r6 = await reviseYes(e6, doc('L07'), 'l07');   // plan v1.54: the pair prints the same revision, so it asks
   assert.equal(r6.ok, true);
   assert.ok(!read(e6, '[..._aptAlerts]').includes(gone[0]), 'removed airport: pending alert dropped');
   added.forEach(i => { assert.ok(r6.changes.rows.some(x => x.group === 'NOTAMs' && x.field === 'airport' && x.key === i && x.code === 'added'), `${i} listed`);
@@ -465,26 +510,39 @@ test('TC-198-038 the three kept things: positive kept as entered; negative none 
 });
 
 // ══ TC-198-039 ══════════════════════════════════════════════════════════════
-test('TC-198-039 identity (D-TBD-6-9): another Flight ID, callsign, date, origin and destination accepted, listed, one record under the open id; negative none listed', async () => {
-  const fo = await fresh(doc('L01')), fn = await fresh(doc('L22'));
+// D-TBD-6-14 (Exec, 24 Dec) amends D-TBD-6-9 for the Flight ID: this test listed another Flight ID (L01 -> L22) and
+// accepted it; it now expects the refusal, and the identity rows are tested with the same Flight ID on both sides.
+test('TC-198-039 identity (D-TBD-6-14): positive another Flight ID refused, nothing changed; negative the same Flight ID with another callsign, date, origin, destination and type accepted, listed, one record under the open id', async () => {
   const cs = s => s.verbalCallsign || s.radioCallsign;
-  assert.notEqual(fo.S.fltNum, fn.S.fltNum); assert.notEqual(cs(fo.S), cs(fn.S)); assert.notEqual(fo.S.date, fn.S.date);
-  const env = await opened(doc('L01'), 'old');
-  enterEverything(env);
   // other saved flights (distinct ids): the open one is in the middle
-  const other = { id: 'f_other', fltNum: 'OTHER', date: 'X', at: '', state: {}, aptData: {}, timeline: {} };
-  env.app.putFlights([other].concat(env.app.getFlights()).concat([{ ...other, id: 'f_other2' }]));
-  const openId = env.app.getFlights()[1].id;
-  const r = await revise(env, doc('L22'), 'new');
+  const others = env => { const other = { id: 'f_other', fltNum: 'OTHER', date: 'X', at: '', state: {}, aptData: {}, timeline: {} };
+    env.app.putFlights([other].concat(env.app.getFlights()).concat([{ ...other, id: 'f_other2' }])); return env.app.getFlights()[1].id; };
+  // positive: the OFP of another flight (L01 open, L22 chosen)
+  const fo = await fresh(doc('L01')), fn = await fresh(doc('L22'));
+  assert.notEqual(fo.S.fltNum, fn.S.fltNum);
+  const env0 = await opened(doc('L01'), 'old');
+  enterEverything(env0); others(env0); await settle();
+  const before = stateOf(env0);
+  assert.deepStrictEqual(await revise(env0, doc('L22'), 'new'), { ok: false, code: 'flight-id-mismatch' });
+  assert.equal(stateOf(env0), before, 'another Flight ID: nothing changed');
+  // negative: the same Flight ID (literal) on both, everything else of another flight, and a callsign remark
+  const od = () => setFlightId(doc('L01'), 'TST0001/08'), nd = () => setFplType(addVerbalCallsign(setFlightId(bump(doc('L22'), 7), 'TST0001/08'), 'TESTER'), 'B748');   // plan v1.54: another revision, no question
+  const so = await fresh(od()), sn = await fresh(nd());
+  assert.equal(so.S.fltNum, 'TST0001/08'); assert.equal(sn.S.fltNum, 'TST0001/08'); assert.equal(sn.S.verbalCallsign, 'TESTER'); assert.equal(sn.S.acftType, 'B748');
+  ['date', 'origIcao', 'destIcao', 'acftType'].forEach(f => assert.notEqual(so.S[f], sn.S[f], `${f} differs`));
+  const env = await opened(od(), 'old');
+  enterEverything(env);
+  const openId = others(env);
+  const r = await revise(env, nd(), 'new');
   assert.equal(r.ok, true);
-  assertAsFresh(env, fn, KEEP, 'identity (oracle)');
+  assertAsFresh(env, sn, KEEP, 'identity (oracle)');
   const idr = rowsOf(r, 'Identity');
-  assert.deepStrictEqual(idr.find(x => x.field === 'fltNum'), { group: 'Identity', field: 'fltNum', code: 'identity-changed', old: fo.S.fltNum, new: fn.S.fltNum });
-  assert.deepStrictEqual(idr.find(x => x.field === 'callsign'), { group: 'Identity', field: 'callsign', code: 'identity-changed', old: cs(fo.S), new: cs(fn.S) });
-  ['date', 'origIcao', 'destIcao'].forEach(f => assert.ok(idr.some(x => x.field === f && x.code === 'changed'), f));
+  assert.ok(!idr.some(x => x.field === 'fltNum'), 'the same Flight ID: no Flight ID row');
+  assert.deepStrictEqual(idr.find(x => x.field === 'callsign'), { group: 'Identity', field: 'callsign', code: 'identity-changed', old: cs(so.S), new: 'TESTER' });
+  ['date', 'origIcao', 'destIcao', 'acftType'].forEach(f => assert.ok(idr.some(x => x.field === f && x.code === 'changed'), f));
   const fl = clone(env.app.getFlights());
   assert.deepStrictEqual(fl.map(x => x.id), ['f_other', openId, 'f_other2'], 'one record, same id and place');
-  assert.equal(fl[1].fltNum, fn.S.fltNum); assert.equal(fl[1].date, fn.S.date);
+  assert.equal(fl[1].fltNum, 'TST0001/08'); assert.equal(fl[1].date, sn.S.date);
   assert.equal(tagOf(env.store.get(openId)), 'new'); assert.equal(env.store.size, 1, 'no second stored PDF');
   const env2 = await opened(doc('L16'), 'old');
   const r2 = await revise(env2, bump(doc('L16'), 3), 'new');
@@ -521,21 +579,28 @@ test('TC-198-040 refusals leave nothing behind: not an OFP (D89), a non-FlightKe
   assert.deepStrictEqual(await revise(env, bump(doc('L16'), 3), 'new'), { ok: false, code: 'failed' });
   vm.runInContext('_tlBuild = __tl;', env.app.sandbox);
   assert.equal(stateOf(env), b3, 'failed: nothing changed');
+  assert.equal(read(env, '_parseAs'), null, 'failed: the import step as for any other import');
 });
 
 // ══ TC-198-041 ══════════════════════════════════════════════════════════════
-test('TC-198-041 no gate: same, lower and "-.-" revisions accepted; an identical package gives no-changes and a fresh import plus the three kept things', async () => {
+// Plan v1.54 (Exec 25 Dec, "Ask the crew") replaces D-TBD-6-2 on this path: this test accepted the same revision with no
+// question; the same revision now asks "Same revision" (Yes loads, No changes nothing). Lower and "-.-" still load.
+test('TC-198-041 (plan v1.54) the same revision asks, Yes loads; lower and "-.-" revisions load with no question; an identical package: asked, Yes gives no-changes and a fresh import plus the three kept things, No changes nothing', async () => {
   const at = n => bump(doc('L13'), 4, n);   // L13 prints release 4
-  for (const [od, nd, what] of [[at('4.0'), at('4.0'), 'same'], [at('4.0'), bump(doc('L13'), 3), 'lower'], [at('4.0'), at('-.-'), '-.- over a number']]) {
-    const env = await opened(od, 'old');
+  for (const [od, nd, what] of [[at('4.0'), bump(doc('L13'), 3), 'lower'], [at('4.0'), at('-.-'), '-.- over a number']]) {
+    const env = await opened(od, 'old'), els = screen(env);
     const r = await revise(env, nd, 'new');
-    assert.equal(r.ok, true, what);
+    assert.equal(r.ok, true, what); assert.equal(els.reviseAskOverlay.classList.contains('open'), false, `${what}: no question`);
   }
+  assert.equal((await reviseYes(await opened(at('4.0'), 'old'), at('4.0'), 'same')).ok, true, 'same: asked, Yes loads');
   const env = await opened(doc('L13'), 'old');
   Object.assign(env.app.S, KEEP); vm.runInContext('_fcirActive = true', env.app.sandbox); env.app.saveFlight();
-  const r = await revise(env, doc('L13'), 'new');
+  const r = await reviseYes(env, doc('L13'), 'new');
   assert.deepStrictEqual(r.changes, { status: 'no-changes', from: '4.0', to: '4.0', rows: [] });
   assertAsFresh(env, await fresh(doc('L13')), KEEP, 'identical');
+  const e2 = await opened(doc('L13'), 'old'), els2 = screen(e2), b2 = stateOf(e2);
+  const no = await askThen(e2, els2, () => revise(e2, doc('L13'), 'new'), false);
+  assert.deepStrictEqual([no.sheet.title, no.result], ['Same revision', { ok: false, code: 'not-loaded' }]); assert.equal(stateOf(e2), b2);
 });
 
 // ══ TC-198-042 ══════════════════════════════════════════════════════════════
@@ -714,7 +779,8 @@ test('TC-198-060 F-120: a crew block entry made through the edit box is reset by
 // other element stays the stub. Expected strings are literals written here.
 function screen(env) {
   const els = {};
-  ['briefingStickyHeader', 'noteBody', 'revisionOverlay', 'revisionTitle', 'revisionBody', 'revisedPdfInput'].forEach(id => {
+  ['briefingStickyHeader', 'noteBody', 'revisionOverlay', 'revisionTitle', 'revisionBody', 'revisedPdfInput',
+   'reviseAskOverlay', 'reviseAskTitle', 'reviseAskBody'].forEach(id => {
     const cls = new Set();
     els[id] = { id, innerHTML: '', textContent: '', value: 'C:\\fakepath\\last.pdf', clicks: [], querySelector: () => null, querySelectorAll: () => [],
       addEventListener() {}, click() { this.clicks.push(this.value); },
@@ -951,14 +1017,22 @@ test('TC-198-068 rule 6, CAT II/III, crew, airports (L14): positive shown; negat
   assert.deepStrictEqual(table(els2.revisionBody.innerHTML).map(g => [g[0], g.length]), [['NOTAMs', 2]], 'one airport, nothing else');
 });
 
-test('TC-198-069 identity: another Flight ID and callsign are the first lines under Flight, and never block', async () => {
-  const fo = await fresh(doc('L01')), fn = await fresh(doc('L22'));
-  const env = await opened(doc('L01'), 'old'), els = screen(env);
-  await pill(env, doc('L22'), 'new');
-  assert.equal(els.open(), true); assert.equal(env.app.S.fltNum, fn.S.fltNum);
+// D-TBD-6-14 amends D-TBD-6-9 for the Flight ID: this test listed another Flight ID first (L01 -> L22); that OFP is now
+// refused with the toast, and the first line under Flight is tested with the same Flight ID and another callsign.
+test('TC-198-069 identity (D-TBD-6-14): another Flight ID gives the toast and no sheet; the same Flight ID with another callsign is listed first under Flight and does not block', async () => {
+  const env0 = await opened(doc('L01'), 'old'), els0 = screen(env0), before = stateOf(env0), n0 = env0.toasts.length;
+  await pill(env0, doc('L22'), 'new');
+  assert.deepStrictEqual(clone(env0.toasts.slice(n0)), [['err', 'Flight ID does not match']]);
+  assert.equal(els0.open(), false); assert.equal(stateOf(env0), before, 'nothing changed');
+  const od = setFlightId(doc('L01'), 'TST0001/08'), nd = setFplType(addVerbalCallsign(setFlightId(bump(doc('L22'), 7), 'TST0001/08'), 'TESTER'), 'B748');   // plan v1.54: another revision
+  const fo = await fresh(od), fn = await fresh(nd);
+  const env = await opened(od, 'old'), els = screen(env);
+  await pill(env, nd, 'new');
+  assert.equal(els.open(), true); assert.equal(env.app.S.fltNum, 'TST0001/08'); assert.equal(env.app.S.date, fn.S.date);
   assert.equal(table(els.revisionBody.innerHTML)[0][0], 'Flight');
   const cs = s => s.verbalCallsign || s.radioCallsign;
-  assert.deepStrictEqual(groupIn(els, 'Flight').slice(0, 2), [['Flight ID', fo.S.fltNum, fn.S.fltNum], ['Callsign', cs(fo.S), cs(fn.S)]]);
+  assert.deepStrictEqual(groupIn(els, 'Flight')[0], ['Callsign', cs(fo.S), 'TESTER']);
+  assert.deepStrictEqual(groupIn(els, 'Flight').map(l => l[0]), ['Callsign', 'Date', 'Origin', 'Destination', 'Aircraft type'], 'listed, no Flight ID line');
 });
 
 test('TC-198-070 closed and reopened: Done closes, the revision reopens the same list, also from the saved flight; another import removes it, open sheet included', async () => {
@@ -1037,4 +1111,268 @@ test('TC-198-073 rule 6, DOT exemption alternate (L22, literals in a synthetic p
     assert.deepStrictEqual(table(html).map(g => g[0]), ['Crew']);
     assert.ok(!/DOT|ALT REQ|EXEMPTION/i.test(html), 'no word');
   }
+});
+
+// ══ TC-198-074 / -075: D-TBD-6-14 (Exec, 24 Dec 2026): "Refuse the OFP with the text "Flight ID does not match"" ══
+test('TC-198-074 rule 6, Flight ID (L16, literals): positive another number or another day, same date and revision, refused before anything changes, the toast only, the sheet as it was; negative the same Flight ID loads', async () => {
+  const at = (id, n) => setFlightId(bump(doc('L16'), n), id);
+  const env = await opened(setFlightId(doc('L16'), 'TST0001/08'), 'old'), els = screen(env);
+  enterEverything(env);
+  await pill(env, at('TST0001/08', 3), 'rev3');   // an accepted revision first: a change list and an open sheet exist
+  assert.equal(els.open(), true); assert.equal(env.app.S.ofpRevision, '3.0');
+  vm.runInContext('__u = 0; _ofpReviseUndo = (f => function () { __u++; return f(); })(_ofpReviseUndo);', env.app.sandbox);
+  for (const [id, what] of [['TST0002/08', 'another number'], ['TST0001/09', 'another day']]) {
+    for (const open of [true, false]) {
+      if (open) env.app.openRevisionChanges(); else env.app.closeRevisionChanges();
+      await settle();
+      const before = stateOf(env), body = els.revisionBody.innerHTML, n = env.toasts.length;
+      assert.deepStrictEqual(await revise(env, at(id, 3), 'other'), { ok: false, code: 'flight-id-mismatch' }, what);
+      await pill(env, at(id, 3), 'other');
+      assert.deepStrictEqual(clone(env.toasts.slice(n)), [['err', 'Flight ID does not match']], `${what}: the toast, once, nothing else`);
+      assert.equal(stateOf(env), before, `${what}: byte-identical`);
+      assert.equal(els.open(), open, `${what}: the sheet as it was`); assert.equal(els.revisionBody.innerHTML, body, `${what}: the list as it was`);
+      assert.equal(env.app.sandbox.__u, 0, `${what}: refused before the undo is taken`);
+    }
+  }
+  assert.equal(env.app.S.fltNum, 'TST0001/08'); assert.equal(env.app.S.ofpRevision, '3.0');
+  // negative: the same Flight ID, the next revision, loads and opens the list
+  const n = env.toasts.length;
+  await pill(env, at('TST0001/08', 4), 'rev4');
+  assert.equal(els.open(), true); assert.equal(env.app.S.ofpRevision, '4.0'); assert.deepStrictEqual(clone(env.toasts.slice(n)), []);
+  assert.equal(env.app.sandbox.__u, 1, 'the accepted revision takes the undo (the count above is live)');
+  assert.equal(env.app.getFlights().length, 1);
+});
+
+test('TC-198-075 rule 6, an empty Flight ID (L14): positive empty on the open flight, on the revision or on both is refused, nothing changed; negative the same non-empty Flight ID loads', async () => {
+  const run = async (emptyOpen, emptyNext, rev) => {
+    const env = await opened(doc('L14'), 'old');
+    const next = clone(env.app._ofpParse(read(env, 'pdfRawText'), read(env, 'pdfPages')));   // the same flight, parsed again
+    if (emptyOpen) { env.app.S.fltNum = ''; env.app.saveFlight(); await settle(); }
+    if (emptyNext) next.fltNum = '';
+    if (rev) next.revision = { ...next.revision, revision: rev };
+    const before = stateOf(env);
+    const r = clone(env.app._ofpRevise(next, null, { buf: bytes('next'), fullText: read(env, 'pdfRawText'), pages: read(env, 'pdfPages') }));
+    await settle();
+    return { r, same: stateOf(env) === before };
+  };
+  for (const [o, x, what] of [[true, false, 'open flight'], [false, true, 'revision'], [true, true, 'both']]) {
+    assert.deepStrictEqual(await run(o, x), { r: { ok: false, code: 'flight-id-mismatch' }, same: true }, `empty on the ${what}`);
+  }
+  // the release identity line without its Flight ID: the flight plan's ID (no day). D-TBD-6-15 / -16 changed this case:
+  // it was refused (D-TBD-6-14); it now raises Question 1 (TC-198-076), and No leaves everything as it was
+  const noId = () => setFlightId(bump(doc('L14'), 2), '');
+  const fb = (await fresh(noId())).S.fltNum;
+  assert.ok(fb && !fb.includes('/'), 'a Flight ID without the day');
+  const env = await opened(doc('L14'), 'old'), els = screen(env), before = stateOf(env);
+  const a = await askThen(env, els, () => revise(env, noId(), 'noid'), false);
+  assert.equal(a.sheet.title, 'Different Flight ID'); assert.deepStrictEqual(a.result, { ok: false, code: 'not-loaded' });
+  assert.equal(stateOf(env), before);
+  // negative
+  assert.equal((await run(false, false, '9.0')).r.ok, true);   // plan v1.54: another revision (the same one asks, TC-198-079)
+});
+
+// ══ TC-198-076 to -078: D-TBD-6-15 / -16 (Exec, 24-25 Dec 2026): the two questions before a revision loads ══
+// the flight plan's flight ID ("(FPL-ID-"), on every copy, becomes the literal `id`
+function setFplId(d, id) {
+  assert.ok(replaceIn(d, /^\(FPL-[A-Z]{2,3}\d{1,5}-/, `(FPL-${id}-`) >= 1, 'FPL field 7');
+  return d;
+}
+// a package with the literal Flight ID: the release "TST0001/08" and the flight plan "TST0001"; dayless: the release
+// identity line without its Flight ID, so the app reads the flight plan's (no day)
+const lit = (d, { fpl = 'TST0001', id = 'TST0001/08', dayless = false } = {}) => setFlightId(setFplId(d, fpl), dayless ? '' : id);
+// the question's sheet as the crew sees it, the state while it is open, then the answer: true / false (the buttons),
+// 'outside' (a tap on the dimmed area) or a function run while it is open. start() begins the revision.
+async function askThen(env, els, start, answer) {
+  const p = start();
+  // (open, with its title written: a test that asks twice clears the title in between)
+  for (let i = 0; i < 400 && !(els.reviseAskOverlay.classList.contains('open') && els.reviseAskTitle.textContent); i++) await new Promise(r => setImmediate(r));
+  const sheet = { open: els.reviseAskOverlay.classList.contains('open'), title: els.reviseAskTitle.textContent, body: els.reviseAskBody.innerHTML };
+  const during = stateOf(env);
+  if (typeof answer === 'function') await answer();
+  else if (answer === 'outside') { env.app.answerReviseAsk(false, { target: els.reviseAskBody });   // inside the sheet: no answer
+    assert.equal(els.reviseAskOverlay.classList.contains('open'), true, 'a tap inside the sheet does not answer');
+    env.app.answerReviseAsk(false, { target: els.reviseAskOverlay }); }
+  else env.app.answerReviseAsk(answer);
+  const result = await p; await settle();
+  return { sheet, during, result: result && clone(result), closed: !els.reviseAskOverlay.classList.contains('open') };
+}
+const viaPill = (env, d, tag) => () => { env.app.sandbox.pdfjsLib = fakePdfjs(d); return env.app.revisedPDFChosen({ name: tag + '.pdf', arrayBuffer: async () => bytes(tag) }); };
+const Q1 = ['Open flight&nbsp;&nbsp;TST0001/08', 'This OFP&nbsp;&nbsp;TST0001', 'Load this OFP as a revision of the open flight?']
+  .map(t => `<div class="notes-sub-body">${t}</div>`).join('');
+const Q2 = '<div class="notes-sub-body">The revision number of this OFP could not be read. Is it a new revision of this flight?</div>';
+const NOT_LOADED = [['err', 'OFP was not loaded']];
+// plan v1.54: a revision that prints the open flight's revision asks "Same revision"; Yes, then its result
+async function reviseYes(env, d, tag) {
+  const a = await askThen(env, screen(env), () => revise(env, d, tag), true);
+  assert.equal(a.sheet.title, 'Same revision', `${tag}: asked`);
+  return a.result;
+}
+
+test('TC-198-076 rule 6, Question 1 "Different Flight ID" (L16, literals): positive Yes keeps the open Flight ID, callsign and record with no Flight ID line, No and a tap outside change nothing with the toast; negative another code or number without the day refused, no question; both without the day and equal: no question', async () => {
+  const cs = s => s.verbalCallsign || s.radioCallsign;
+  const fo = await fresh(lit(doc('L16'))), fx = await fresh(lit(bump(doc('L16'), 3), { dayless: true }));
+  assert.equal(fo.S.fltNum, 'TST0001/08'); assert.equal(fx.S.fltNum, 'TST0001'); assert.notEqual(cs(fx.S), cs(fo.S));
+  // Yes: the revision loads as a revision of the open flight
+  const env = await opened(lit(doc('L16')), 'old'), els = screen(env);
+  enterEverything(env); await settle();
+  const before = stateOf(env), openId = env.app.getFlights()[0].id, n = env.toasts.length;
+  const a = await askThen(env, els, viaPill(env, lit(bump(doc('L16'), 3), { dayless: true }), 'new'), true);
+  assert.deepStrictEqual([a.sheet.open, a.sheet.title, a.sheet.body], [true, 'Different Flight ID', Q1]);
+  assert.equal(a.during, before, 'nothing changes while the question is open');
+  assert.equal(a.closed, true); assert.equal(els.open(), true, 'the change list opens'); assert.deepStrictEqual(clone(env.toasts.slice(n)), []);
+  const S = env.app.S;
+  assert.equal(S.fltNum, 'TST0001/08', 'the open Flight ID kept'); assert.equal(cs(S), cs(fo.S), 'the open callsign kept');
+  assert.equal(S.ofpRevision, '3.0');
+  const fl = clone(env.app.getFlights());
+  assert.deepStrictEqual(fl.map(f => [f.id, f.fltNum]), [[openId, 'TST0001/08']], 'one record, the open one');
+  assert.equal(tagOf(env.store.get(openId)), 'new'); assert.equal(env.store.size, 1);
+  assert.ok(!S.ofpRevisionChanges.rows.some(r => r.field === 'fltNum' || r.field === 'callsign'), 'no Flight ID or callsign row');
+  assert.ok(!groupIn(els, 'Flight').some(l => l[0] === 'Flight ID' || l[0] === 'Callsign'));
+  assert.equal(read(env, '_parseAs'), null, 'the import step as for any other import afterwards');
+  // a second revision without the day, Yes again: still no Flight ID or callsign line (the stored PDF prints the other form)
+  const a2 = await askThen(env, els, viaPill(env, lit(bump(doc('L16'), 4), { dayless: true }), 'newer'), true);
+  assert.equal(a2.sheet.title, 'Different Flight ID'); assert.equal(env.app.S.fltNum, 'TST0001/08'); assert.equal(env.app.S.ofpRevision, '4.0');
+  assert.ok(!env.app.S.ofpRevisionChanges.rows.some(r => r.field === 'fltNum' || r.field === 'callsign'), 'second Yes: no Flight ID or callsign row');
+  // an ordinary import afterwards is unchanged: the package without the day reads without the day
+  await importDoc(env, lit(bump(doc('L16'), 5), { dayless: true }), 'plain');
+  assert.equal(env.app.S.fltNum, 'TST0001');
+  // the other direction: the open flight read without its day, this OFP with it; Yes keeps the open "TST0001"
+  const envD = await opened(lit(doc('L16'), { dayless: true }), 'old'), elsD = screen(envD);
+  const d = await askThen(envD, elsD, viaPill(envD, lit(bump(doc('L16'), 3)), 'new'), true);
+  assert.equal(d.sheet.title, 'Different Flight ID'); assert.match(d.sheet.body, /Open flight&nbsp;&nbsp;TST0001<.*This OFP&nbsp;&nbsp;TST0001\/08</);
+  assert.equal(envD.app.S.fltNum, 'TST0001'); assert.equal(envD.app.S.ofpRevision, '3.0');
+  // No, and a tap outside the sheet (= No): byte-identical, the toast
+  for (const ans of [false, 'outside']) {
+    const e2 = await opened(lit(doc('L16')), 'old'), els2 = screen(e2);
+    enterEverything(e2); await settle();
+    const b2 = stateOf(e2), n2 = e2.toasts.length;
+    const r = await askThen(e2, els2, viaPill(e2, lit(bump(doc('L16'), 3), { dayless: true }), 'new'), ans);
+    assert.equal(r.sheet.title, 'Different Flight ID'); assert.equal(r.closed, true);
+    assert.equal(stateOf(e2), b2, `${ans}: nothing changed`); assert.equal(els2.open(), false);
+    assert.deepStrictEqual(clone(e2.toasts.slice(n2)), NOT_LOADED, `${ans}: the toast`);
+  }
+  // negative: another airline code or another number, without the day on one side: refused, no question
+  for (const fpl of ['TSX0001', 'TST0002']) {
+    const e3 = await opened(lit(doc('L16')), 'old'), els3 = screen(e3), b3 = stateOf(e3), n3 = e3.toasts.length;
+    assert.deepStrictEqual(await revise(e3, lit(bump(doc('L16'), 3), { fpl, dayless: true }), 'new'), { ok: false, code: 'flight-id-mismatch' }, fpl);
+    await pill(e3, lit(bump(doc('L16'), 3), { fpl, dayless: true }), 'new');
+    assert.equal(els3.reviseAskOverlay.classList.contains('open'), false, `${fpl}: no question`);
+    assert.deepStrictEqual(clone(e3.toasts.slice(n3)), [['err', 'Flight ID does not match']]); assert.equal(stateOf(e3), b3);
+  }
+  // negative: both without the day and equal: they match exactly, no question
+  const e4 = await opened(lit(doc('L16'), { dayless: true }), 'old'), els4 = screen(e4);
+  await pill(e4, lit(bump(doc('L16'), 3), { dayless: true }), 'new');
+  assert.equal(els4.reviseAskOverlay.classList.contains('open'), false, 'no question');
+  assert.equal(els4.open(), true); assert.equal(e4.app.S.fltNum, 'TST0001'); assert.equal(e4.app.S.ofpRevision, '3.0');
+});
+
+test('TC-198-077 rule 6, Question 2 "Revision not readable" (L22, literals): positive Yes loads with "-.-" compared with the open revision, No and a tap outside change nothing with the toast; negative "-.-" printed, a readable revision and an open flight without a revision raise no question; both questions apply: Question 1 only', async () => {
+  const illegible = d => { assert.ok(setAfter(d, 'Revision:', 'X.X') >= 1); return d; };   // the parser reads no revision
+  assert.equal((await fresh(illegible(lit(bump(doc('L22'), 3))))).S.ofpRevision, undefined, 'no revision read');
+  // Yes
+  const env = await opened(lit(bump(doc('L22'), 2)), 'old'), els = screen(env);
+  enterEverything(env); await settle();
+  const before = stateOf(env), n = env.toasts.length;
+  const a = await askThen(env, els, viaPill(env, illegible(lit(bump(doc('L22'), 3))), 'new'), true);
+  assert.deepStrictEqual([a.sheet.open, a.sheet.title, a.sheet.body], [true, 'Revision not readable', Q2]);
+  assert.equal(a.during, before, 'nothing changes while the question is open'); assert.deepStrictEqual(clone(env.toasts.slice(n)), []);
+  const S = env.app.S;
+  assert.equal(S.ofpRevision, '-.-'); assert.equal(S.fltNum, 'TST0001/08');
+  assert.deepStrictEqual([S.ofpRevisionChanges.from, S.ofpRevisionChanges.to], ['2.0', '-.-'], 'compared with the open revision');
+  assert.equal(els.open(), true); assert.equal(els.revisionTitle.textContent, 'OFP revised · Revision 2.0 → -.-');
+  env.app.renderNote(); assert.ok(els.briefingStickyHeader.innerHTML.includes('REVISION -.-'), 'the header as an unreleased plan');
+  // No, and a tap outside (= No)
+  for (const ans of [false, 'outside']) {
+    const e2 = await opened(lit(bump(doc('L22'), 2)), 'old'), els2 = screen(e2), b2 = stateOf(e2), n2 = e2.toasts.length;
+    const r = await askThen(e2, els2, viaPill(e2, illegible(lit(bump(doc('L22'), 3))), 'new'), ans);
+    assert.equal(r.sheet.title, 'Revision not readable');
+    assert.equal(stateOf(e2), b2, `${ans}: nothing changed`); assert.deepStrictEqual(clone(e2.toasts.slice(n2)), NOT_LOADED);
+  }
+  // negative: no question for "-.-" printed, a readable revision, an open flight without a revision
+  for (const [od, nd, rev, what] of [[lit(bump(doc('L22'), 2)), lit(bump(doc('L22'), 3, '-.-')), '-.-', '-.- printed'],
+      [lit(bump(doc('L22'), 2)), lit(bump(doc('L22'), 3)), '3.0', 'readable'],
+      [illegible(lit(bump(doc('L22'), 2))), illegible(lit(bump(doc('L22'), 3))), undefined, 'open flight without a revision']]) {
+    const e3 = await opened(od, 'old'), els3 = screen(e3);
+    await pill(e3, nd, 'new');
+    assert.equal(els3.reviseAskOverlay.classList.contains('open'), false, `${what}: no question`);
+    assert.equal(els3.open(), true, `${what}: loads`); assert.equal(e3.app.S.ofpRevision, rev, what);
+  }
+  // both questions apply: Question 1 only
+  const e5 = await opened(lit(bump(doc('L22'), 2)), 'old'), els5 = screen(e5);
+  const q = await askThen(e5, els5, viaPill(e5, illegible(lit(bump(doc('L22'), 3), { dayless: true })), 'new'), true);
+  assert.equal(q.sheet.title, 'Different Flight ID'); assert.equal(els5.reviseAskOverlay.classList.contains('open'), false, 'no second question');
+  assert.equal(e5.app.S.fltNum, 'TST0001/08'); assert.equal(els5.open(), true);
+  // Q106 B (Exec 25 Dec): after the Question 1 Yes the unreadable revision shows as "-.-", as after a Question 2 Yes
+  assert.equal(e5.app.S.ofpRevision, '-.-'); assert.equal(els5.revisionTitle.textContent, 'OFP revised · Revision 2.0 → -.-');
+});
+
+test('TC-198-078 the questions (L14, L01): overtaken while open the answer is discarded and nothing loads; only one question is open; the Flight IDs escaped', async () => {
+  // overtaken: a flight opened or an import started while the question is open (_loadSeq)
+  const env = await opened(lit(bump(doc('L14'), 2)), 'old'), els = screen(env), before = stateOf(env), n = env.toasts.length;
+  const a = await askThen(env, els, viaPill(env, lit(bump(doc('L14'), 3), { dayless: true }), 'new'),
+    () => { vm.runInContext('++_loadSeq', env.app.sandbox); env.app.answerReviseAsk(true); });
+  assert.equal(a.sheet.title, 'Different Flight ID'); assert.equal(a.closed, true);
+  assert.equal(stateOf(env), before, 'nothing loads'); assert.deepStrictEqual(clone(env.toasts.slice(n)), [], 'no message');
+  // only one question: a second replaces the first, which loads nothing and says nothing
+  const e2 = await opened(lit(bump(doc('L01'), 2)), 'old'), els2 = screen(e2), b2 = stateOf(e2), n2 = e2.toasts.length;
+  let first;
+  const first0 = lit(bump(doc('L01'), 3), { dayless: true });
+  const r = await askThen(e2, els2, () => { e2.app.sandbox.pdfjsLib = fakePdfjs(first0); return e2.app.processRevisedPDF({ name: 'first.pdf', arrayBuffer: async () => bytes('first') }); }, async () => {
+    els2.reviseAskTitle.textContent = '';
+    first = await askThen(e2, els2, viaPill(e2, lit(bump(doc('L01'), 4), { dayless: true }), 'second'), false);
+  });
+  assert.equal(r.result, null, 'the first: replaced, nothing'); assert.equal(first.sheet.title, 'Different Flight ID');
+  assert.equal(stateOf(e2), b2); assert.deepStrictEqual(clone(e2.toasts.slice(n2)), NOT_LOADED, 'one toast, for the second');
+  // esc(): the two IDs as text
+  const e3 = await opened(doc('L01'), 'x'), els3 = screen(e3);
+  const p = e3.app._ofpReviseAsk('flight-id', '<b>A</b>', '<img src=x>');
+  assert.ok(!els3.reviseAskBody.innerHTML.includes('<b>') && !els3.reviseAskBody.innerHTML.includes('<img'));
+  assert.ok(els3.reviseAskBody.innerHTML.includes('&lt;b&gt;A&lt;/b&gt;') && els3.reviseAskBody.innerHTML.includes('&lt;img src=x&gt;'));
+  e3.app.answerReviseAsk(false); assert.equal(await p, false);
+});
+
+// ══ TC-198-079: plan v1.54 (Exec 25 Dec, "Ask the crew"): the same revision number ══
+test('TC-198-079 rule 6, Question 3 "Same revision" (L16, L14, literals): positive the same revision asks, Yes loads and compares, No and a tap outside change nothing with the toast, "-.-" on both asks, overtaken discards; negative a different readable revision and an open flight without a revision ask nothing; Question 1 wins', async () => {
+  const Q3 = '<div class="notes-sub-body">This OFP has the same revision number as the open flight. Is it a new revision?</div>';
+  const same = () => { const d = lit(bump(doc('L16'), 3)); assert.equal(setAfter(d, 'BLOCK', '121500'), 1); return d; };
+  // Yes: loads and is compared like any revision
+  const env = await opened(lit(bump(doc('L16'), 3)), 'old'), els = screen(env);
+  enterEverything(env); await settle();
+  const before = stateOf(env), n = env.toasts.length;
+  const a = await askThen(env, els, viaPill(env, same(), 'new'), true);
+  assert.deepStrictEqual([a.sheet.open, a.sheet.title, a.sheet.body], [true, 'Same revision', Q3]);
+  assert.equal(a.during, before, 'nothing changes while the question is open'); assert.deepStrictEqual(clone(env.toasts.slice(n)), []);
+  assert.equal(els.open(), true); assert.equal(els.revisionTitle.textContent, 'OFP revised · Revision 3.0 → 3.0');
+  assert.deepStrictEqual(env.app.S.ofpRevisionChanges.rows.find(r => r.field === 'blockFuel').new, '121500', 'compared');
+  assert.equal(env.app.S.blockFuelRaw, 121500); assert.equal(env.app.getFlights().length, 1);
+  // No, and a tap outside (= No)
+  for (const ans of [false, 'outside']) {
+    const e2 = await opened(lit(bump(doc('L16'), 3)), 'old'), els2 = screen(e2);
+    enterEverything(e2); await settle();
+    const b2 = stateOf(e2), n2 = e2.toasts.length;
+    const r = await askThen(e2, els2, viaPill(e2, same(), 'new'), ans);
+    assert.equal(r.sheet.title, 'Same revision');
+    assert.equal(stateOf(e2), b2, `${ans}: nothing changed`); assert.deepStrictEqual(clone(e2.toasts.slice(n2)), NOT_LOADED);
+  }
+  // "-.-" printed on both asks
+  const e3 = await opened(lit(bump(doc('L14'), 3, '-.-')), 'old'), els3 = screen(e3);
+  const d3 = await askThen(e3, els3, viaPill(e3, lit(bump(doc('L14'), 4, '-.-')), 'new'), true);
+  assert.equal(d3.sheet.title, 'Same revision'); assert.equal(e3.app.S.ofpRevision, '-.-'); assert.equal(els3.open(), true);
+  // overtaken while open: discarded, nothing loads, no message
+  const e4 = await opened(lit(bump(doc('L14'), 3)), 'old'), els4 = screen(e4), b4 = stateOf(e4), n4 = e4.toasts.length;
+  const o = await askThen(e4, els4, viaPill(e4, lit(bump(doc('L14'), 3)), 'new'), () => { vm.runInContext('++_loadSeq', e4.app.sandbox); e4.app.answerReviseAsk(true); });
+  assert.equal(o.sheet.title, 'Same revision'); assert.equal(stateOf(e4), b4); assert.deepStrictEqual(clone(e4.toasts.slice(n4)), []);
+  // negative: a different readable revision, an open flight without a revision: no question
+  const illegible = d => { assert.ok(setAfter(d, 'Revision:', 'X.X') >= 1); return d; };
+  for (const [od, nd, what] of [[lit(bump(doc('L16'), 3)), lit(bump(doc('L16'), 4)), 'another revision'],
+      [illegible(lit(bump(doc('L16'), 3))), lit(bump(doc('L16'), 3)), 'open flight without a revision']]) {
+    const e5 = await opened(od, 'old'), els5 = screen(e5);
+    await pill(e5, nd, 'new');
+    assert.equal(els5.reviseAskOverlay.classList.contains('open'), false, `${what}: no question`); assert.equal(els5.open(), true, `${what}: loads`);
+  }
+  // Question 1 wins over the same revision: asked once, Yes loads with the revision as printed
+  const e6 = await opened(lit(bump(doc('L16'), 3)), 'old'), els6 = screen(e6);
+  const q = await askThen(e6, els6, viaPill(e6, lit(bump(doc('L16'), 3), { dayless: true }), 'new'), true);
+  assert.equal(q.sheet.title, 'Different Flight ID'); assert.equal(els6.reviseAskOverlay.classList.contains('open'), false, 'no second question');
+  assert.deepStrictEqual([e6.app.S.fltNum, e6.app.S.ofpRevision], ['TST0001/08', '3.0']); assert.equal(els6.open(), true);
 });
