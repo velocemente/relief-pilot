@@ -19,12 +19,39 @@ function chooseRevisedPDF() {
 }
 // Loaded: the change list opens. Not read or not committed: the flight is as it was, and the crew is told. 'not-ofp'
 // has its toast already (D89); 'not-supported' and an overtaken upload (null) say nothing. Another flight's OFP
-// ('flight-id-mismatch', D-TBD-6-14): the flight is as it was, and the crew is told so in the Exec's words.
+// ('flight-id-mismatch', D-TBD-6-14): the flight is as it was, and the crew is told so in the Exec's words. A
+// question answered No, or dismissed ('not-loaded', D-TBD-6-15 / -16): the same, in the Exec's words.
 async function revisedPDFChosen(file) {
   const r = await processRevisedPDF(file);
   if (r && r.ok) openRevisionChanges();
   else if (r && (r.code === 'unreadable' || r.code === 'failed')) showToast('err', 'OFP could not be read. The flight was not changed.');
   else if (r && r.code === 'flight-id-mismatch') showToast('err', 'Flight ID does not match');
+  else if (r && r.code === 'not-loaded') showToast('err', 'OFP was not loaded');
+}
+
+// D-TBD-6-15 / -16: the crew's Yes or No before a revised OFP loads, in a bottom sheet (#reviseAskOverlay: the
+// oei sheet with the edit pop-up's two buttons). 'flight-id' ("Different Flight ID") or 'revision' ("Revision not
+// readable"). Resolves true (Yes), false (No, or a tap outside the sheet) or null (another question replaced it).
+// Only one question is open at a time. It draws the sheet and nothing else: nothing of the open flight changes.
+let _reviseAskDone = null;
+function _ofpReviseAsk(ask, openId, thisId) {
+  if (_reviseAskDone) _reviseAskDone(null);
+  const line = h => `<div class="notes-sub-body">${h}</div>`;
+  document.getElementById('reviseAskTitle').textContent = ask === 'flight-id' ? 'Different Flight ID' : 'Revision not readable';
+  document.getElementById('reviseAskBody').innerHTML = ask === 'flight-id'
+    ? line(`Open flight&nbsp;&nbsp;${esc(openId)}`) + line(`This OFP&nbsp;&nbsp;${esc(thisId)}`) + line('Load this OFP as a revision of the open flight?')
+    : line('The revision number of this OFP could not be read. Is it a new revision of this flight?');
+  const ov = document.getElementById('reviseAskOverlay');
+  ov.classList.add('open');
+  return new Promise(res => {
+    const done = v => { if (_reviseAskDone === done) _reviseAskDone = null; ov.classList.remove('open'); res(v); };
+    _reviseAskDone = done;
+  });
+}
+// The sheet's buttons (Yes / No) and a tap on the dimmed area around it (No).
+function answerReviseAsk(yes, e) {
+  if (e && e.target !== document.getElementById('reviseAskOverlay')) return;
+  if (_reviseAskDone) _reviseAskDone(yes === true);
 }
 
 const dz = document.getElementById('dropZone');
@@ -245,8 +272,10 @@ function importManual() {
 // stored PDF itself; a flight from pasted text (no S.rawIndex) or without a readable stored PDF has none.
 // Returns { ok: true, previousAvailable, changes } or { ok: false, code }: 'not-supported' (the open flight or the
 // upload is not FlightKeys), 'not-ofp' (D89: the existing refusal toast, its text unchanged), 'unreadable' (the
-// file cannot be read; no message), 'flight-id-mismatch' or 'failed' (_ofpRevise). null: a flight opened or an import started meanwhile
-// overtook it, and it wrote nothing (_loadSeq, as processPDF()).
+// file cannot be read; no message), 'not-loaded' (a question answered No), 'flight-id-mismatch' or 'failed'
+// (_ofpRevise). null: a flight opened or an import started meanwhile overtook it, also while a question was open
+// (the answer is discarded), and it wrote nothing (_loadSeq, as processPDF()). D-TBD-6-15 / -16: a revision that
+// raises a question (_ofpReviseQuestion) is asked, read aside, after both OFPs are read and before anything changes.
 async function processRevisedPDF(file) {
   const seq = _loadSeq;
   if (S.ofpFormat !== 'flightkeys') return { ok: false, code: 'not-supported' };
@@ -278,7 +307,34 @@ async function processRevisedPDF(file) {
   }
   let prev = null;
   if (old) { try { const r = _ofpParse(old.fullText, old.pages); prev = r && Array.isArray(r.firRaw) ? r : null; } catch (err) { prev = null; } }
-  return _ofpRevise(next, prev, up);
+  const ask = _ofpReviseQuestion(next);
+  if (ask) {
+    const yes = await _ofpReviseAsk(ask, S.fltNum, next.fltNum);
+    if (seq !== _loadSeq || yes === null) return null;
+    if (!yes) return { ok: false, code: 'not-loaded' };
+  }
+  return _ofpRevise(next, prev, up, ask || undefined);
+}
+
+// D-TBD-6-15 / -16: the question a revision raises before it loads, or null. 'flight-id': both Flight IDs read,
+// exactly one without its day ("/DD": the flight plan's ID, when the release identity line is not read) and the
+// part before "/" the same. 'revision': the Flight IDs the same, the open flight with a revision and this OFP with
+// none readable ("-.-" is readable). Both: 'flight-id' only. Any other difference is refused (D-TBD-6-14).
+function _ofpReviseQuestion(next) {
+  if (S.ofpFormat !== 'flightkeys' || !next || !Array.isArray(next.firRaw)) return null;
+  const a = S.fltNum, b = next.fltNum;
+  if (!a || !b) return null;
+  const day = id => /\/\d{2}$/.test(id), base = id => id.split('/')[0];
+  if (a !== b) return day(a) !== day(b) && base(a) === base(b) ? 'flight-id' : null;
+  const rev = next.revision && next.revision.revision;
+  return S.ofpRevision && !(typeof rev === 'string' && rev) ? 'revision' : null;
+}
+// The revision as the crew's Yes reads it: 'flight-id' with the open flight's Flight ID (so its callsign and saved
+// record), 'revision' with the revision "-.-", as an unreleased plan prints it. A copy; the parser result is not changed.
+function _ofpReviseAs(result, ask, openId) {
+  if (ask === 'flight-id') return { ...result, fltNum: openId };
+  if (ask === 'revision') return { ...result, revision: { ...(result.revision || {}), revision: '-.-' } };
+  return result;
 }
 
 // The commit: the open flight is replaced as an import replaces it (resetStateForNewFlight(), then parseOFP() on the
@@ -288,19 +344,27 @@ async function processRevisedPDF(file) {
 // (D-TBD-4-4, Q97 B): pending alerts of airports the revision removed are dropped; an added airport is not alerted.
 // The change list (_ofpRevisionDiff) is saved with the flight (S.ofpRevisionChanges); the flight is saved once,
 // under the open flight's saved id (a different callsign or date gives no second record). next: the
-// revision's parser result; prev: the old OFP's, or null; read: the revision's { buf, fullText, pages }.
-// Atomic: if anything throws, the open flight is put back as it was and nothing is saved ('failed').
+// revision's parser result; prev: the old OFP's, or null; read: the revision's { buf, fullText, pages }; answered:
+// the question the crew answered Yes (processRevisedPDF), or undefined. Atomic: if anything throws, the open
+// flight is put back as it was and nothing is saved ('failed').
 // D-TBD-6-14 (amends D-TBD-6-9 for the Flight ID): the Flight ID (XXX123/DD, S.fltNum) is the flight's, so it
 // must match, exactly as saveFlight() matches it; an empty one on either side does not match. Another Flight ID
 // is refused before anything is read for the commit or changed ('flight-id-mismatch'). A changed callsign, date,
-// origin, destination or aircraft type is listed and never refused.
-function _ofpRevise(next, prev, read) {
+// origin, destination or aircraft type is listed and never refused. D-TBD-6-15 / -16: a revision that raises a
+// question loads only once it is answered Yes ('question' otherwise, nothing changed), then as _ofpReviseAs()
+// reads it, in the change list and in the import alike; no revision-number gate (D-TBD-6-2).
+function _ofpRevise(next, prev, read, answered) {
   if (S.ofpFormat !== 'flightkeys' || !next || !Array.isArray(next.firRaw)) return { ok: false, code: 'not-supported' };
-  if (!S.fltNum || !next.fltNum || next.fltNum !== S.fltNum) return { ok: false, code: 'flight-id-mismatch' };
+  const ask = _ofpReviseQuestion(next);
+  if (ask && answered !== ask) return { ok: false, code: 'question', question: ask };
+  if (!ask && (!S.fltNum || !next.fltNum || next.fltNum !== S.fltNum)) return { ok: false, code: 'flight-id-mismatch' };
+  const openId = S.fltNum, as = ask ? (r => _ofpReviseAs(r, ask, openId)) : undefined;
   const open = getFlights().find(f => f.fltNum === S.fltNum && f.date === S.date);
   const undo = _ofpReviseUndo();
   try {
-    const rows = prev ? _ofpRevisionDiff(prev, next, airportData) : [];
+    // Question 1 Yes: both OFPs compared under the open Flight ID (the stored PDF may print the other form)
+    const nx = as ? as(next) : next, pv = prev && ask === 'flight-id' ? as(prev) : prev;
+    const rows = pv ? _ofpRevisionDiff(pv, nx, airportData) : [];
     const before = _aptAlertSnapSafe();
     const kept = { userNotes: S.userNotes, preParkingNotes: S.preParkingNotes, descParkingNotes: S.descParkingNotes,
                    fcirAsap: S.fcirAsap, fcirNarrative: S.fcirNarrative };
@@ -308,8 +372,8 @@ function _ofpRevise(next, prev, read) {
     ++_loadSeq;   // the revision now owns the open flight: a pending re-read of the old PDF writes nothing
     resetStateForNewFlight();
     pdfArrayBuffer = read.buf; pdfRawText = read.fullText; pdfPages = read.pages;
-    _saveHold = true;
-    try { parseOFP(); } finally { _saveHold = false; }
+    _saveHold = true; _parseAs = as || null;
+    try { parseOFP(); } finally { _saveHold = false; _parseAs = null; }
     Object.assign(S, kept);
     _fcirActive = !!S.fcirAsap;
     const tog = document.getElementById('fcirToggle');
@@ -332,7 +396,7 @@ function _ofpRevise(next, prev, read) {
       });
     } else _aptAlertSyncTab();
     S.ofpRevisionChanges = { status: !prev ? 'previous-unavailable' : rows.length ? 'changes' : 'no-changes',
-      from: prev && prev.revision ? prev.revision.revision : null, to: next.revision ? next.revision.revision : null, rows };
+      from: prev && prev.revision ? prev.revision.revision : null, to: nx.revision ? nx.revision.revision : null, rows };
     _ofpReviseRedraw();
     saveFlight(open ? open.id : undefined);
     _saveResumeView();
@@ -361,7 +425,7 @@ function _ofpReviseUndo() {
     _aptAlerts.clear(); g.alerts.forEach(i => _aptAlerts.add(i));
     _aptAlertCause.clear(); g.cause.forEach(([i, c]) => _aptAlertCause.set(i, c));
     _aptAlertIcon = g.icon; _aptAlertScroll = g.scroll; _aptAlertSyncTab();
-    _saveHold = false;
+    _saveHold = false; _parseAs = null;
     try { if (saved === null) localStorage.removeItem('rp_flights'); else localStorage.setItem('rp_flights', saved); } catch (e) {}
     const tog = document.getElementById('fcirToggle');
     if (tog) tog.checked = _fcirActive;

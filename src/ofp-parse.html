@@ -379,6 +379,9 @@ function _ofpRevisionDiff(prev, next, aptBefore) {
   return rows;
 }
 
+// D-TBD-6-15 / -16: set by _ofpRevise() only, around its parseOFP(), for a revision the crew accepted with Yes:
+// the parser result as that answer reads it (_ofpReviseAs). null for every other import (as _saveHold).
+let _parseAs = null;
 // Returns false when the package is refused (D89): the caller stays on the import screen.
 function parseOFP() {
   let result;
@@ -389,6 +392,7 @@ function parseOFP() {
     throw err;
   }
   if (!result) return;
+  if (_parseAs) result = _parseAs(result);
   // Step 5f display (O-173 A): the advisory rules, after the format parser (both formats; NavBlue empty, D118).
   const _adv = _ofpAdvisories(result);
 

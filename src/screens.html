@@ -386,4 +386,16 @@
   </div>
 </div>
 
+<!-- D-TBD-6-15 / -16: the question before a revised OFP loads (_ofpReviseAsk); No or a tap outside: not loaded -->
+<div class="oei-overlay" id="reviseAskOverlay" onclick="answerReviseAsk(false, event)">
+  <div class="oei-sheet" onclick="event.stopPropagation()">
+    <div class="oei-sheet-title" id="reviseAskTitle"></div>
+    <div id="reviseAskBody"><!-- populated by _ofpReviseAsk() --></div>
+    <div class="edit-actions" style="margin-top:var(--sp3)">
+      <button class="edit-btn" onclick="answerReviseAsk(false)">No</button>
+      <button class="edit-btn confirm" onclick="answerReviseAsk(true)">Yes</button>
+    </div>
+  </div>
+</div>
+
 
