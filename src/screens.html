@@ -386,6 +386,15 @@
   </div>
 </div>
 
+<!-- Item 5a (Q99): the OFP Alerts messages (opened by the OFP Alerts card in NOTES) -->
+<div class="oei-overlay" id="ofpAlertsOverlay" onclick="closeOfpAlerts(event)">
+  <div class="oei-sheet" onclick="event.stopPropagation()" style="max-height:70vh;display:flex;flex-direction:column">
+    <div class="oei-sheet-title" style="flex-shrink:0">OFP Alerts</div>
+    <div class="callout-text" id="ofpAlertsBody" style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch"><!-- populated by openOfpAlerts() --></div>
+    <button class="oei-cancel-btn" onclick="closeOfpAlerts()" style="flex-shrink:0">Done</button>
+  </div>
+</div>
+
 <!-- D-TBD-6-15 / -16: the question before a revised OFP loads (_ofpReviseAsk); No or a tap outside: not loaded -->
 <div class="oei-overlay" id="reviseAskOverlay" onclick="answerReviseAsk(false, event)">
   <div class="oei-sheet" onclick="event.stopPropagation()">

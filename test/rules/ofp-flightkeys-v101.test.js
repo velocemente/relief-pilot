@@ -308,7 +308,7 @@ fixtureTest('TC-175-011 pinned values on all 26 (expected/ofp-flightkeys-v1.0.1/
   assert.equal(total, 143);
 });
 
-// The app's real import path (processPDF → parseOFP → S.ofpFindings → the Preflight card), with an index.html.
+// The app's real import path (processPDF → parseOFP → S.ofpFindings → the OFP Alerts sheet), with an index.html.
 // Step 5f display / DEF-013 / Sprint 1b PR-2: the committed index.html carries v1.2.0; HTML_V101 is it with v1.0.1 put back (in memory, the app
 // from O-116 to step 5f), HTML_V100 with v1.0.0 put back (the app before O-116).
 const HTML_V101 = (() => {
@@ -319,11 +319,10 @@ const HTML_V100 = (() => {
   assert.equal(HTML.split(BUILT_SRC).length, 2);
   return HTML.replace(BUILT_SRC, () => OLD_SRC);
 })();
-const unEsc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const { alertLines } = require('../lib/ofp-alerts');   // Item 5a (Q99): the messages are in the sheet, not on the card
 async function alerts(fx, html) {
   const imp = await importFixture(fx, FIX, { html });
-  const m = imp.app.renderPreflightPhase().match(/<div class="section"><div class="callout"[^>]*>[\s\S]*?<span class="callout-title[^"]*"[^>]*>OFP Alerts<\/span>([\s\S]*?)<\/span><\/div><\/div>/);
-  return { list: m ? m[1].split('<br>').map(unEsc) : [], stored: JSON.parse(JSON.stringify(imp.S.ofpFindings || [])) };
+  return { list: alertLines(imp.app), stored: JSON.parse(JSON.stringify(imp.S.ofpFindings || [])) };
 }
 
 fixtureTest('TC-175-020 the 4 shown WARNs (NAT CREW ALERT x2, NZWN takeoff alternate, ETAR curfew) show the new text on OFP Alerts (v1.0.1 put back); with v1.0.0 put back the old text', async () => {

@@ -6,7 +6,7 @@
  *
  *   TC-178-001  both files are labelled SYNTHETIC (file name and first line); invented identifiers only
  *   TC-178-010  O-68 / D79: the filed NAT track Z is not in the track message → the WARN with the D79 text is
- *               stored with the flight and is a line of OFP Alerts on the Preflight card.
+ *               stored with the flight and is a line of OFP Alerts (the sheet the Preflight card opens).
  *               NEGATIVE: the same text with NATB printed in the route → no D79, track B marked
  *   TC-178-020  D57: no readable flight date → "Operating date needed", the date pop-up open, and a later time
  *               past 0000Z (ETA 0130Z after OUT 2330Z): once the crew enters the date, the ETA is on the next UTC
@@ -31,7 +31,6 @@ const F_D57 = 'SYNTHETIC-d57-no-flight-date.txt';
 const F_D57B = 'SYNTHETIC-d57-no-date-line.txt';
 const read = f => fs.readFileSync(path.join(DIR, f), 'utf8');
 const plain = x => JSON.parse(JSON.stringify(x));   // a value made in the app's vm realm, as a plain value here
-const unEsc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const D79 = (l, tmi, dir) => `FILED NAT ${l} NOT IN TRACK MESSAGE TMI ${tmi} (${dir}) – CHECK OCEANIC CLEARANCE`;
 
 // The import screen's text box (#manualText) holds the pasted text; every other element stays as it was.
@@ -47,11 +46,8 @@ function pasted(text, opts = {}) {
   app.importManual();
   return app;
 }
-// The OFP Alerts lines of the Preflight card, as the crew reads them.
-function alertLines(app) {
-  const m = app.renderPreflightPhase().match(/<div class="section"><div class="callout"[^>]*>[\s\S]*?<span class="callout-title[^"]*"[^>]*>OFP Alerts<\/span>([\s\S]*?)<\/span><\/div><\/div>/);
-  return m ? m[1].split('<br>').map(unEsc) : [];
-}
+// The OFP Alerts lines, as the crew reads them: in the sheet the Preflight card opens (Item 5a, Q99).
+const { alertLines, assertReads } = require('../lib/ofp-alerts');
 const at = ms => class extends Date { constructor(...a) { if (a.length) super(...a); else super(ms); } static now() { return ms; } };
 
 test('TC-178-001 the synthetic inputs are labelled SYNTHETIC in the file name and the first line', () => {
@@ -75,6 +71,7 @@ test('TC-178-010 O-68 / D79 (synthetic paste): the filed NAT track is not in the
   const ok = pasted(read(F_O68).replace('NATZ', 'NATB'));
   assert.ok(!ok.S.ofpFindings.some(f => f.code === 'NAT-FILED-NOT-IN-MESSAGE'), 'no D79 stored');
   assert.ok(!alertLines(ok).some(l => /NOT IN TRACK MESSAGE/.test(l)), 'no D79 on OFP Alerts');
+  assertReads(ok);
   assert.deepEqual(plain(ok.S.natTrack.blocks.flatMap(b => b.tracks.filter(t => t.assigned).map(t => t.id))), ['B']);
 });
 

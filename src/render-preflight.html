@@ -67,6 +67,7 @@ function renderNote() {
   document.getElementById('noteBody').innerHTML = h;
   wireNotePads();
   _revisionSheetSync();
+  _ofpAlertsSheetSync();
 }
 
 // ── Item 6 PR 3: the revised OFP on the screen ────────────────────────────
@@ -287,29 +288,47 @@ function setPhase(phase) {
   _saveResumeView();
 }
 
-// ── OFP Alerts title selected by the crew (O-89) ──────────────────────────
-// The title is red until the crew taps the callout (O-98: anywhere on it), then the normal title colour.
-// Stored with the flight (S.ofpAlertsSeen); a new import starts red again.
-function ofpAlertsSelect() {
+// ── OFP Alerts card (step 5e-1, O-76 / O-87 / O-88 / O-89; O-154: shown in NOTES, under the airport status) ──
+// Item 5a (Q99): the title only, the import screen's .section + .callout as they are; a tap anywhere on it (O-98)
+// opens the sheet that lists the messages. The title is red (the existing .nt-red) until then (O-89). No list → nothing.
+function renderOfpAlerts() {
+  if (!renderOfpAlertsList()) return '';
+  let h = `<div class="section"><div class="callout" onclick="openOfpAlerts()" role="button" aria-label="OFP Alerts">`;
+  h += `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 7h.01"/></svg>`;
+  h += `<span class="callout-text"><span class="callout-title${S.ofpAlertsSeen === true ? '' : ' nt-red'}">OFP Alerts</span></span>`;
+  h += `</div></div>`;
+  return h;
+}
+// The sheet's body: one general list, message text only, one per line. '' when there is none.
+function renderOfpAlertsList() {
+  return _ofpShownFindings(_ofpAlertFindings()).map(f => esc(f.message)).join('<br>');   // F-3: with the card's own NAT parses
+}
+// The open sheet's flight (its _loadSeq); null: closed.
+let _ofpAlertsSeq = null;
+// Opening marks the alerts seen (O-89): stored with the flight (S.ofpAlertsSeen); a new import starts red again.
+function openOfpAlerts() {
+  const list = renderOfpAlertsList();
+  if (!list) return;
+  document.getElementById('ofpAlertsBody').innerHTML = list;
+  document.getElementById('ofpAlertsOverlay').classList.add('open');
+  _ofpAlertsSeq = _loadSeq;
   if (S.ofpAlertsSeen === true) return;
   S.ofpAlertsSeen = true;
   saveFlight();
   renderNote();
 }
-
-// ── OFP Alerts callout (step 5e-1, O-76 / O-87 / O-88 / O-89; O-154: shown in NOTES, under the airport status) ──
-// One general list, the import screen's .section + .callout as they are; message text only. The
-// title is red (the existing .nt-red) until the crew taps the callout (O-89, O-98). No list → nothing.
-function renderOfpAlerts() {
-  const _findings = _ofpShownFindings(_ofpAlertFindings());   // F-3: with the card's own NAT parses
-  if (!_findings.length) return '';
-  const _alertsSeen = S.ofpAlertsSeen === true;
-  let h = `<div class="section"><div class="callout" onclick="ofpAlertsSelect()" role="button" aria-label="OFP Alerts">`;
-  h += `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 7h.01"/></svg>`;
-  h += `<span class="callout-text"><span class="callout-title${_alertsSeen ? '' : ' nt-red'}">OFP Alerts</span>`;
-  h += _findings.map(f => esc(f.message)).join('<br>');
-  h += `</span></div></div>`;
-  return h;
+function closeOfpAlerts(e) {
+  if (e && e.target !== document.getElementById('ofpAlertsOverlay')) return;
+  document.getElementById('ofpAlertsOverlay').classList.remove('open');
+  document.getElementById('ofpAlertsBody').innerHTML = '';
+  _ofpAlertsSeq = null;
+}
+// Called by renderNote(). Another flight opened or imported (a revised OFP included) while the sheet is open: it
+// closes, also when that flight has alerts; they stay as they are, seen or not. The same flight redrawn: the current list.
+function _ofpAlertsSheetSync() {
+  if (_ofpAlertsSeq === null) return;
+  const list = _ofpAlertsSeq === _loadSeq ? renderOfpAlertsList() : '';
+  if (list) document.getElementById('ofpAlertsBody').innerHTML = list; else closeOfpAlerts();
 }
 
 // One remark as NOTES text (DEF-014, Exec ruling): span.notes-sub-body as the permit lines use it, no status ball; the

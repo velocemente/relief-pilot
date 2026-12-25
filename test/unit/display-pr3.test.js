@@ -68,7 +68,7 @@ function pasted(text, app) {
   return app;
 }
 const alertsTitle = h => { const m = h.match(/<span class="callout-title( nt-red)?">OFP Alerts<\/span>/); return m ? (m[1] ? 'red' : 'normal') : null; };
-const alertLines = h => { const m = h.match(/<div class="section"><div class="callout"[^>]*>[\s\S]*?<span class="callout-title[^"]*"[^>]*>OFP Alerts<\/span>([\s\S]*?)<\/span><\/div><\/div>/); return m ? m[1].split('<br>').map(unesc) : []; };
+const { CARD_OPEN, alertLines, assertReads } = require('../lib/ofp-alerts');   // Item 5a (Q99): the messages are in the sheet, not on the card
 
 // ── A small document model for the airport card: the harness stubs the DOM, so the card's HTML is parsed here into
 // elements with the few members the toggle code uses (attributes, classList, nextElementSibling, querySelector[All]).
@@ -265,15 +265,15 @@ test('TC-179-020 O-154 (synthetic D79 input): the OFP Alerts callout is in NOTES
   const app = pasted(text);
   let h = app.renderPreflightPhase();
   // position: in NOTES, above DDG, and no longer above the Departure subcard
-  const at = h.indexOf('<div class="section"><div class="callout" onclick="ofpAlertsSelect()" role="button" aria-label="OFP Alerts">');
+  const at = h.indexOf(CARD_OPEN);
   assert.ok(at > h.indexOf('<span class="notes-section-title">NOTES</span>') && at < h.indexOf('<span class="notes-sub-header">DDG</span>'), 'in NOTES, above DDG');
   assert.ok(at > h.indexOf('OFP Fuel &amp; Weight Summary'), 'NEGATIVE: not at the top of the card');
   assert.equal(h.split('class="callout"').length, 2, 'one list');
-  assert.ok(alertLines(h).includes(D79('Z', '361', 'WEST')), 'the list is the parser\'s, unchanged');
+  assert.ok(alertLines(app).includes(D79('Z', '361', 'WEST')), 'the list is the parser\'s, unchanged');
+  assert.ok(!h.includes('NOT IN TRACK MESSAGE'), 'Item 5a: not on the card, only in its sheet');
   // red until the crew taps it (the callout is the tap target, O-98)
   assert.equal(alertsTitle(h), 'red');
-  assert.ok(h.slice(at, at + 200).includes('onclick="ofpAlertsSelect()"'));
-  app.ofpAlertsSelect();
+  app.openOfpAlerts();
   assert.equal(app.S.ofpAlertsSeen, true);
   assert.equal(alertsTitle(app.renderPreflightPhase()), 'normal', 'after the tap: the normal colour');
   // stored per flight; the flight reopens normal in another session
@@ -282,7 +282,7 @@ test('TC-179-020 O-154 (synthetic D79 input): the OFP Alerts callout is in NOTES
   const app2 = loadApp({ storageData: { rp_flights: [saved] } });
   app2.loadFlight(app2.getFlights()[0]);
   assert.equal(alertsTitle(app2.renderPreflightPhase()), 'normal', 'survives the reload');
-  assert.ok(alertLines(app2.renderPreflightPhase()).includes(D79('Z', '361', 'WEST')));
+  assert.ok(alertLines(app2).includes(D79('Z', '361', 'WEST')));
   // a re-import (same session) starts red again; the old selection is not carried over
   pasted(text, app);
   assert.ok(!('ofpAlertsSeen' in app.S), 'not carried over');
@@ -295,7 +295,7 @@ test('TC-179-020 O-154 (synthetic D79 input): the OFP Alerts callout is in NOTES
   // NEGATIVE: no list → no callout, no title, no handler
   app.S.ofpFindings = [];
   h = app.renderPreflightPhase();
-  assert.ok(!h.includes('OFP Alerts') && !h.includes('ofpAlertsSelect') && !h.includes('class="callout"'));
+  assert.ok(!h.includes('OFP Alerts') && !h.includes('openOfpAlerts') && !h.includes('class="callout"'));
   // the other phases do not show it (it was only on the Preflight card)
   pasted(text, app);
   assert.ok(!app.renderEnroutePhase().includes('OFP Alerts'));
@@ -310,7 +310,8 @@ fixtureTest('TC-179-021 O-154: the callout is under the airport status rows (Fli
   assert.ok(at > rows[rows.length - 1], 'under the airport status rows');
   assert.ok(at < h.indexOf('<span class="notes-sub-header">DDG</span>'), 'above DDG');
   const shown = imp.app._ofpShownFindings(run(imp.app, '_ofpAlertFindings()')).map(f => f.message);
-  assert.deepEqual(alertLines(h), plain(shown), 'the same list, the same order (D92)');
+  assert.ok(shown.length === 2);
+  assert.deepEqual(alertLines(imp.app), plain(shown), 'the same list, the same order (D92)');
   assert.equal(alertsTitle(h), 'red');
   // NEGATIVE: a package with nothing to show has no callout; neither has a NavBlue package
   const none = fkFixtures().find(f => f.id === 'FK_KCVG-KSEA_04NOV26_pax-catiii_live');
@@ -469,7 +470,7 @@ test('TC-179-060 O-159 (SYNTHETIC-o68): the D79 warning is also on the TMI row o
   assert.ok(!/Eastbound NAT Tracks[^<]*NOT IN TRACK MESSAGE/.test(card), 'not on the other direction\'s row');
   assert.ok(card.includes('<span class="nt-red">'), 'the existing .nt-red style');
   // it stays on OFP Alerts (D92)
-  assert.ok(alertLines(app.renderPreflightPhase()).includes(msg), 'still on OFP Alerts');
+  assert.ok(alertLines(app).includes(msg), 'still on OFP Alerts');
   // the card object carries it for the one direction only
   assert.deepEqual(plain(app._natCardTrack().dirWarn), { WEST: [msg] });
   // escaped
@@ -489,7 +490,8 @@ test('TC-179-060 O-159 (SYNTHETIC-o68): the D79 warning is also on the TMI row o
   const ok = pasted(text.replace('NATZ', 'NATB'));
   assert.ok(!ok.S.ofpFindings.some(f => f.code === 'NAT-FILED-NOT-IN-MESSAGE'));
   assert.ok(!/NOT IN TRACK MESSAGE|nt-red/.test(ok.renderEnroutePhase()), 'no warning on the card');
-  assert.ok(!alertLines(ok.renderPreflightPhase()).some(l => /NOT IN TRACK MESSAGE/.test(l)));
+  assert.ok(!alertLines(ok).some(l => /NOT IN TRACK MESSAGE/.test(l)));
+  assertReads(ok);
   // a flight saved without natMessages / findings renders as before
   const old = loadApp();
   old.S.natTrack = plain(app.S.natTrack);

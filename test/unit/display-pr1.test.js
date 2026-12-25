@@ -282,7 +282,7 @@ const msgTrack = (dir, ids, extra = {}) => ({ trackType: 'NAT', tmi: '301', flig
   blocks: ids.length ? [{ dir, tracks: ids.map(i => trk(i, dir, extra.filed === i)) }] : [], ...extra.over });
 
 const WARN_NT = msg => ({ level: 'WARN', field: 'natTrack', code: 'NAT-NO-TRACKS', message: msg });
-const alertsOf = app => { const m = app.renderPreflightPhase().match(/OFP Alerts<\/span>([\s\S]*?)<\/span><\/div><\/div>/); return m ? m[1].split('<br>') : []; };
+const { alertLines: alertsOf } = require('../lib/ofp-alerts');   // Item 5a (Q99): the messages are in the sheet, not on the card
 
 test('TC-176-021 D85 synthetic: a published message with no tracks keeps the card; filed track in its direction only; no message and no tracks → no card', () => {
   const app = loadApp();
@@ -792,7 +792,7 @@ fixtureTest('TC-176-080 D92 OFP Alerts: order unchanged; red until tapped, per f
   const lv = plain(shown.map(f => f.level));
   assert.deepEqual(lv, [...lv].sort((a, b) => (a === 'WARN' ? 0 : 1) - (b === 'WARN' ? 0 : 1)), 'every WARN first, then the NAT INFOs');
   assert.equal(alertsTitle(app.renderPreflightPhase()), 'red');
-  app.ofpAlertsSelect();
+  app.openOfpAlerts();
   assert.equal(alertsTitle(app.renderPreflightPhase()), 'normal');
   // the new items of this PR: crew chips, the NAT card, the dispatch row, a date entry, a save → still normal
   app.toggleCrewMember(3);

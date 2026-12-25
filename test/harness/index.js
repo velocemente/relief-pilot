@@ -27,8 +27,8 @@ const EXPOSED = ['_ofpRulesetParse', '_splitNotams', 'evalNotams', 'xNW_standalo
                  // Step 5e-1 (TC-174): the format detector, the router, the findings shown and the
                  // Preflight card that shows them; the pasted-text import.
                  '_ofpDetectFormat', '_ofpParse', '_ofpShownFindings', 'renderPreflightPhase', 'importManual',
-                 // O-89: the crew selects the OFP Alerts title.
-                 'ofpAlertsSelect',
+                 // Item 5a (Q99; O-89): the tap on the OFP Alerts card opens its sheet and marks the alerts seen.
+                 'openOfpAlerts', 'closeOfpAlerts',
                  // Step 5f module PR A (TC-180-061): the NOTES section, which shows the perishables banner (O-182).
                  'renderNotesSection',
                  // Step 5e-2 display PR 1 (TC-176): the NAT card object, the D67b rows, the date pop-up,

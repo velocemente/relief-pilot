@@ -75,6 +75,7 @@ const os     = require('os');
 const path   = require('path');
 const crypto = require('crypto');
 const { findFixtures, readManifest, importFixture } = require('../lib/app-path');
+const { alertsHtml } = require('../lib/ofp-alerts');
 const { loadApp } = require('../harness');
 const { normalize } = require('../golden/serialize');
 const { diff } = require('../golden/diff');
@@ -635,8 +636,9 @@ fixtureTest('TC-180-061 the app with v1.1.0 put back against v1.0.1 put back (in
   const strip = s => { const o = JSON.parse(JSON.stringify(s)); delete o.ofpFindings; return o; };
   // O-175: v1.0.1 carried the Company line only; the row's text is checked in TC-182
   const noDispatch = h => h.replace(/<div class="data-row"><span class="data-label">Dispatch contact<\/span><span class="data-value">[\s\S]*?<\/span><\/div>/g, '');
-  const cards = app => [app.renderPreflightPhase(), app.renderNotesSection()].map(noDispatch);
-  const advW = new Set(['VA-ADVISORY-REMARK', 'VA-REMARK-ROUTING']);
+  // Item 5a (Q99): the OFP Alerts messages are in the sheet the card opens, so it is compared with the cards
+  const cards = app => [app.renderPreflightPhase(), app.renderNotesSection(), alertsHtml(app)].map(noDispatch);
+  const advW = new Set(['VA-ADVISORY-REMARK', 'VA-REMARK-ROUTING']), withAlerts = [];
   for (const p of fk()) {
     const before = await importFixture(p.fx, FIX, { html: HTML_V101 }), after = await importFixture(p.fx, FIX, { html: HTML_V110 });
     const own = s => JSON.parse(JSON.stringify(s.ofpFindings)).filter(f => !advW.has(f.code));   // the advisory WARNs follow (TC-182)
@@ -648,9 +650,11 @@ fixtureTest('TC-180-061 the app with v1.1.0 put back against v1.0.1 put back (in
       assert.doesNotMatch(after.app.renderNotesSection(), /PERISHABLES — SEE SP/, `${p.lbl}: v1.1.0: no banner`);
       before.app.S.hasPerishables = false;   // with it set, everything else is identical (the Dispatch row aside)
     }
+    if (alertsHtml(after.app)) withAlerts.push(p.lbl);
     assert.deepEqual(cards(after.app), cards(before.app), `${p.lbl}: the Preflight card and the NOTES section are otherwise unchanged`);
     assert.deepEqual(strip(after.S), strip(before.S), `${p.lbl}: the stored flight is otherwise unchanged`);
   }
+  assert.deepEqual(withAlerts, ['L03', 'L08', 'L12', 'L21', 'L22', 'L23', 'T1'], 'the packages whose messages were compared');
 });
 
 test('TC-180-090 fixtures missing → the fixture tests FAIL, never skip', () => {

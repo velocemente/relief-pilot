@@ -65,6 +65,7 @@ const path   = require('path');
 const vm     = require('vm');
 const crypto = require('crypto');
 const { loadApp } = require('../harness');
+const { alertsHtml } = require('../lib/ofp-alerts');
 const { findFixtures, readManifest, importFixture, importItems, fakePdfjs, peek } = require('../lib/app-path');
 const { NOT_BUILT_IN } = require('../lib/not-built-in');   // step 5f: the declared *-next keys (D90, D96)
 
@@ -783,9 +784,9 @@ fixtureTest('TC-177-040 NavBlue screens (30) byte-identical to main; OFP Alerts 
   // D92: the OFP Alerts list is the parser's, unchanged by this PR (FlightKeys)
   for (const fx of fkFixtures()) {
     const imp = await imported(fx);
-    const h = imp.app.renderPreflightPhase();
     const shown = imp.app._ofpShownFindings(run(imp.app, '_ofpAlertFindings()')).map(f => f.message);
-    if (shown.length) assert.ok(h.includes(shown.map(m => run(imp.app, `esc(${J(m)})`)).join('<br>')), fx.id);
+    // Item 5a (Q99): the list is in the sheet the card opens
+    assert.equal(alertsHtml(imp.app), shown.map(m => run(imp.app, `esc(${J(m)})`)).join('<br>'), fx.id);
   }
 });
 
