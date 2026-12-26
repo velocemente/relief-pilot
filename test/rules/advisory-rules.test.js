@@ -91,7 +91,7 @@ test('TC-181-001 identity: v1.0.0 under advisory-rules (was advisory-rules-next)
   assert.equal(e.sha256, '8373fb54866a19fbedd7f0547d237046987146e24f9e821cb03863a7f523ebff', 'the bytes of the module PR (#78) = the Drive master, moved unchanged');
   assert.deepEqual(fs.readdirSync(path.join(RULES, 'advisory-rules')).filter(f => f.endsWith('.js')), ['advisory-rules-v1.0.0.js']);
   assert.ok(!fs.existsSync(path.join(RULES, 'advisory-rules-next')), 'no rules/advisory-rules-next');
-  assert.deepEqual(NOT_BUILT_IN, [], 'Sprint 1b PR-2 integration: no *-next key declared');
+  assert.deepEqual(NOT_BUILT_IN, ['ofp-flightkeys-next'], 'item 5 PR 1 module PR: the one declared *-next key (D96): ofp-flightkeys v1.3.0');
   assert.deepEqual(Object.keys(MANIFEST).filter(k => !/-next$/.test(k)).slice(-2), ['nat-rules', 'advisory-rules']);
   const pinned = {
     'ofp-flightkeys':   ['1.2.0',  'a15332969581ceefebef34eccf65fe8b8c08a86a23780cd9488f4628b1e40feb'],

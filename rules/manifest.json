@@ -33,5 +33,10 @@
     "version": "1.0.0",
     "file": "advisory-rules/advisory-rules-v1.0.0.js",
     "sha256": "8373fb54866a19fbedd7f0547d237046987146e24f9e821cb03863a7f523ebff"
+  },
+  "ofp-flightkeys-next": {
+    "version": "1.3.0",
+    "file": "ofp-flightkeys-next/ofp-flightkeys-v1.3.0.js",
+    "sha256": "cb92b4b32638ddb100aebed3977c7343b740b21d3da1b7692a613bc8e25da7bb"
   }
 }
