@@ -11,6 +11,8 @@
  * Sprint 1b PR-1 (module PR): ofp-flightkeys v1.2.0 (sections[] headingTop, wxCharts) waited under
  * ofp-flightkeys-next until its integration PR (PR-2).
  * Sprint 1b PR-2 (integration PR): ofp-flightkeys v1.2.0 moved from ofp-flightkeys-next to ofp-flightkeys,
- * built in. No *-next key is declared.
+ * built in.
+ * Item 5 PR 1 (module PR): ofp-flightkeys v1.3.0 (finding keys, OFP Alerts inputs) waits under
+ * ofp-flightkeys-next until its integration PR (PR 3).
  */
-module.exports = { NOT_BUILT_IN: Object.freeze([]) };
+module.exports = { NOT_BUILT_IN: Object.freeze(['ofp-flightkeys-next']) };
