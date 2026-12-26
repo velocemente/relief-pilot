@@ -110,9 +110,9 @@ test('TC-183-001 identity: v1.1.1, contract 2.5, frozen in test/oracle (replaced
   assert.equal(sha(fs.readFileSync(BUILT_FILE)), e.sha256, 'the module file = the manifest SHA-256');
   assert.equal(e.sha256, 'a15332969581ceefebef34eccf65fe8b8c08a86a23780cd9488f4628b1e40feb', 'the bytes of the module PR (#91) = the Drive master, moved unchanged');
   assert.deepEqual(fs.readdirSync(path.join(RULES, 'ofp-flightkeys')).filter(f => f.endsWith('.js')), ['ofp-flightkeys-v1.2.0.js'], 'one module file in rules/ofp-flightkeys (v1.1.1 and v1.1.0 out)');
-  assert.deepEqual(NOT_BUILT_IN, [], 'no *-next key declared (Sprint 1b PR-2 integration)');
-  assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), [], 'no *-next key');
-  assert.ok(!fs.existsSync(path.join(RULES, 'ofp-flightkeys-next')), 'no rules/ofp-flightkeys-next');
+  assert.deepEqual(NOT_BUILT_IN, ['ofp-flightkeys-next'], 'item 5 PR 1 module PR: the one declared *-next key (D96): ofp-flightkeys v1.3.0');
+  assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), NOT_BUILT_IN, 'no *-next key but the declared one');
+  assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)), NOT_BUILT_IN, 'no *-next folder but the declared one');
   // v1.1.0: frozen in test/oracle, byte for byte (the bytes of the 5f module PR, built in by the 5f display PR)
   assert.equal(v110.RULESET_VERSION, '1.1.0');
   assert.equal(sha(fs.readFileSync(OLD_FILE)), 'd2e1d7a17eea2badec40c599cd2ee5d459e9172e0b54b76b841fb6fad0691ff9', 'test/oracle/ofp-flightkeys-v1.1.0.js = v1.1.0 byte for byte');
