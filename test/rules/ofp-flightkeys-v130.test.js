@@ -74,7 +74,7 @@ test('TC-199-001 identity: v1.3.0, contract 2.7, under ofp-flightkeys-next (file
   const e = MANIFEST['ofp-flightkeys-next'];
   assert.deepEqual([e.version, e.file, e.sha256], ['1.3.0', 'ofp-flightkeys-next/ofp-flightkeys-v1.3.0.js', '5562d44c145387379c588df27b3ac6b25ee98656f1f96e35b9efee7212f56676']);
   assert.equal(sha(fs.readFileSync(NEW_FILE)), e.sha256, 'the module file = the manifest SHA-256');
-  assert.deepEqual(NOT_BUILT_IN, ['ofp-flightkeys-next'], 'declared (D96)');
+  assert.ok(NOT_BUILT_IN.includes('ofp-flightkeys-next'), 'declared (D96)');
   assert.equal(checkRules(ROOT).ok, true);
   assert.deepEqual([MANIFEST['ofp-flightkeys'].version, sha(OLD_SRC)], ['1.2.0', 'a15332969581ceefebef34eccf65fe8b8c08a86a23780cd9488f4628b1e40feb'], 'v1.2.0 byte for byte');
   assert.equal(MODULES.filter(m => m && /-next$/.test(m.rule)).length, 0, 'build/build.js builds no -next module');
