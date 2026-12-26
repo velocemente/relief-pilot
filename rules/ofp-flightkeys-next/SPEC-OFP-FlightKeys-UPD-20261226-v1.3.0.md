@@ -489,6 +489,7 @@ On the 26 (TC-183-011, TC-183-012): the cover sentence is printed on all 26 (sho
   - or it reads `Dispatch / Dispatcher / DSP contact [is] required / req'd / necessary / needed`.
 - **Negatives (R2e)** apply to every verb and target. Added: `No [further / prior / additional / other] Dispatch contact required`; for `calling`: `without`, `avoid`, `refrain from`, `instead of`, `rather than` and `no` right before it. After a negation, `without / before / until / prior to calling Dispatch` tells the crew to call ("Do not depart without calling Dispatch"): REQUIRED.
 - **Not read:** `advise`, `notify`, `coordinate with`; `contacting`; a name of four words or more; "Contact Maintenance and Dispatch" (`and` ends the gap).
+- **Known limit, abbreviations:** any other abbreviation with a point ends the sentence. The kept remark can then be cut short, a SUGGESTION can become REQUIRED ("Contact Dispatch approx. 1 hour before departure with questions"), or a negation can be cut off ("not req. to contact Dispatch" reads as REQUIRED; before a capital letter v1.2.0 did the same). It errs towards contacting Dispatch.
 - **Unchanged from v1.1.1 (O-TBD-5-11):** "Do not depart until you contact Dispatch" (rule 2) and "Contact Dispatch if a slot is not required" (rule 4) are taken as negative.
 - **On the 26:** no change (TC-199-064): 23 SUGGESTION, 3 `null`.
 
