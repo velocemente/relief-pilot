@@ -67,6 +67,7 @@ CI (`.github/workflows/test.yml`) runs all of these on every PR; it reads the fi
 
 ## Session workflow (author and QA sessions)
 
+- **Skills.** The steps that repeat in every session are in `.claude/skills/`: `scope-session`, `build-session`, `qa-session`, `diagnose-defect`. A brief names the one to follow and holds only what is special to the task. Where they differ, the brief wins. `REVIEW.md` sets what `/code-review` reports.
 - **Brief first.** The brief (pasted prompt) sets scope, decisions and output. Decisions the Exec has made are binding; the master register is the latest `PilotBrief-DecisionRegister` file in the Exec's Google Drive; any other copy is for reference only.
 - **Scoping before code.** A package with judgement calls starts with a read-only scoping pass: counts on the fixtures, every question for the Exec as an open item (O-n) with the options and their impact. No code until the Exec has answered.
 - **Open items.** A question for the Exec is posted as O-n (next free number in the ledger). Continue only with what the brief covers; never guess a safety rule.
