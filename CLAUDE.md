@@ -41,7 +41,10 @@ npm ci                                   # pdfjs-dist is pinned to exactly 3.11.
 node build/build.js                      # assemble src/ → dist/index.html
 node test/check-syntax.js                # node --check of every inline script, sw.js, manifest.json
 npm test                                 # unit tests
+node --test "test/rules/*.test.js"       # rules module tests; set PB_FIXTURES=<path-to-pilotbrief-fixtures>
 node test/golden/run.js compare --fixtures <path-to-pilotbrief-fixtures>
+node test/golden/notam.js compare --fixtures <path-to-pilotbrief-fixtures>
+node test/golden/app.js compare --fixtures <path-to-pilotbrief-fixtures>
 node tools/extract/verify.js <path-to-pilotbrief-fixtures>
 ```
 
