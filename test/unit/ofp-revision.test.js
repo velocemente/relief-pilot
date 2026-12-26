@@ -52,6 +52,8 @@
  *               tap outside: byte-identical with the toast; negative "-.-" printed, a readable revision, an open flight
  *               without a revision: no question; both questions apply: Question 1 only
  *   TC-198-078  the questions: overtaken while open (discarded, nothing loads), only one open, the IDs escaped
+ *   TC-198-083  Item 5a (Q99): the OFP Alerts sheet open while the stored PDF is re-read (stays) and while a revised
+ *               OFP loads (closes, red again) or is refused (stays)
  *   TC-198-079  plan v1.54 Question 3 "Same revision": Yes loads and compares, No and a tap outside change nothing, "-.-"
  *               on both asks, overtaken discards; negative a different readable revision and an open flight without a
  *               revision ask nothing; Question 1 wins over the same revision
@@ -780,7 +782,7 @@ test('TC-198-060 F-120: a crew block entry made through the edit box is reset by
 function screen(env) {
   const els = {};
   ['briefingStickyHeader', 'noteBody', 'revisionOverlay', 'revisionTitle', 'revisionBody', 'revisedPdfInput',
-   'reviseAskOverlay', 'reviseAskTitle', 'reviseAskBody'].forEach(id => {
+   'reviseAskOverlay', 'reviseAskTitle', 'reviseAskBody', 'ofpAlertsOverlay', 'ofpAlertsBody'].forEach(id => {
     const cls = new Set();
     els[id] = { id, innerHTML: '', textContent: '', value: 'C:\\fakepath\\last.pdf', clicks: [], querySelector: () => null, querySelectorAll: () => [],
       addEventListener() {}, click() { this.clicks.push(this.value); },
@@ -1375,4 +1377,32 @@ test('TC-198-079 rule 6, Question 3 "Same revision" (L16, L14, literals): positi
   const q = await askThen(e6, els6, viaPill(e6, lit(bump(doc('L16'), 3), { dayless: true }), 'new'), true);
   assert.equal(q.sheet.title, 'Different Flight ID'); assert.equal(els6.reviseAskOverlay.classList.contains('open'), false, 'no second question');
   assert.deepStrictEqual([e6.app.S.fltNum, e6.app.S.ofpRevision], ['TST0001/08', '3.0']); assert.equal(els6.open(), true);
+});
+
+// ══ TC-198-083: Item 5a (Q99), the OFP Alerts sheet and the open flight's own redraws ══
+test('TC-198-083 the OFP Alerts sheet (L22, two alerts; L14, none): positive a revised OFP loaded while it is open closes it and starts red, or has no card; negative the re-read of the stored PDF and a refused revision leave it open with the same list', async () => {
+  const env = await opened(doc('L22'), 'old'), els = screen(env), S = env.app.S;
+  const open = () => els.ofpAlertsOverlay.classList.contains('open'), lines = () => els.ofpAlertsBody.innerHTML.split('<br>').length;
+  const red = () => / nt-red">OFP Alerts</.test(els.noteBody.innerHTML);
+  env.app.loadFlight(clone(env.app.getFlights()[0]));
+  assert.equal(red(), true);
+  env.app.openOfpAlerts(); assert.equal(open(), true); assert.equal(lines(), 2); assert.equal(red(), false);
+  const list = els.ofpAlertsBody.innerHTML;
+  // NEGATIVE: the re-read of the same flight's stored PDF redraws the screen
+  assert.equal(read(env, 'pdfRawText'), '', 'not re-read yet');
+  els.noteBody.innerHTML = ''; await settle();
+  assert.ok(read(env, 'pdfRawText').length > 1000 && els.noteBody.innerHTML.length > 100, 're-read and redrawn');
+  assert.equal(open(), true); assert.equal(els.ofpAlertsBody.innerHTML, list);
+  // NEGATIVE: another Flight ID is refused: the open flight and its sheet as they were
+  await pill(env, setFlightId(bump(doc('L22'), 7), 'TST9999/09'), 'refused');
+  env.app.renderNote(); assert.equal(open(), true); assert.equal(els.ofpAlertsBody.innerHTML, list); assert.equal(S.ofpAlertsSeen, true);
+  // POSITIVE: a revised OFP with alerts: the alerts sheet closes, the change list opens, the title is red again
+  await pill(env, bump(doc('L22'), 7), 'new');
+  assert.equal(S.ofpRevision, '7.0'); assert.equal(els.open(), true, 'the change list');
+  assert.equal(open(), false); assert.equal(red(), true); assert.equal('ofpAlertsSeen' in S, false);
+  env.app.renderNote(); assert.equal(open(), false);
+  // a flight with no alerts imported while it is open: closed, no card
+  env.app.openOfpAlerts(); assert.equal(open(), true);
+  await importDoc(env, doc('L14'), 'other');
+  assert.equal(open(), false); assert.ok(!els.noteBody.innerHTML.includes('OFP Alerts'));
 });

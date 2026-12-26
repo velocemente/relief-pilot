@@ -111,7 +111,7 @@ function groups(h) {
   while ((m = re.exec(h))) starts.push({ label: unesc(m[1]), hidden: !!m[2], at: re.lastIndex, from: m.index });
   return starts.map((s, k) => ({ label: s.label, hidden: s.hidden, body: h.slice(s.at, k + 1 < starts.length ? starts[k + 1].from : h.length) }));
 }
-const alertLines = h => { const m = h.match(/<div class="section"><div class="callout"[^>]*>[\s\S]*?<span class="callout-title[^"]*"[^>]*>OFP Alerts<\/span>([\s\S]*?)<\/span><\/div><\/div>/); return m ? m[1].split('<br>').map(unesc) : []; };
+const { CARD, alertLines, assertReads } = require('../lib/ofp-alerts');   // Item 5a (Q99): the messages are in the sheet, not on the card
 const alertsTitle = h => { const m = h.match(/<span class="callout-title( nt-red)?">OFP Alerts<\/span>/); return m ? (m[1] ? 'red' : 'normal') : null; };
 const remarksGroup = app => groups(app.renderPreflightPhase()).find(g => g.label === 'OFP Remarks') || null;
 const dispatchRow = h => { const m = h.match(/<div class="data-row"><span class="data-label">Dispatch contact<\/span><span class="data-value">([\s\S]*?)<\/span><\/div>/); return m ? unesc(m[1].replace(/<br>/g, '\n')) : null; };
@@ -208,13 +208,18 @@ test('TC-182-001 AdvisoryRules built in once; parseOFP() calls it right after th
 // ══ TC-182-010 … 013 the 26 ══════════════════════════════════════════════════════════════════════
 
 fixtureTest('TC-182-010 the 26: where each advisory output is shown (OFP Alerts, OFP Remarks open, RAIM, FIR / hazard groups)', async () => {
-  const table = [], vaLines = {}, open = [], noGroup = [];
+  const table = [], vaLines = {}, open = [], noGroup = [], counts = {};
   let raimShown = 0;
   for (const fx of fkFixtures()) {
     const lbl = LBL[fx.id], imp = await imported(fx), { r, e } = ref(fx);
     const h = imp.app.renderPreflightPhase();
-    const va = alertLines(h).filter(l => /VOLCANIC/.test(l));
+    const alerts = alertLines(imp.app), va = alerts.filter(l => /VOLCANIC/.test(l));
     if (va.length) vaLines[lbl] = va;
+    // Item 5a (Q99): the card (title only) on the packages that have alerts, none on the others
+    if (alerts.length) counts[lbl] = alerts.length;
+    assert.equal(CARD.test(h), alerts.length > 0, `${lbl}: the OFP Alerts card`);
+    assert.equal(h.includes('OFP Alerts'), alerts.length > 0, `${lbl}: no card without alerts`);
+    for (const l of alerts) assert.ok(!h.includes(escH(l)), `${lbl}: no message on the card`);
     const g = remarksGroup(imp.app);
     // DEF-013: the group holds the Dispatch row (23 packages), a Security message or a record; one package has none of them
     if (!g) {
@@ -224,7 +229,7 @@ fixtureTest('TC-182-010 the 26: where each advisory output is shown (OFP Alerts,
     // O-171: every package prints a PASSED form → no RAIM record anywhere on the card
     const raim = (r.ofpRemarks || []).filter(x => x.category === 'raim').map(x => x.text);
     assert.equal(raim.length > 0 && e.raim.passed, true, `${lbl}: a PASSED form is printed`);
-    for (const t of raim) assert.ok(!raws(h).includes(t) && !h.includes(escH(t)), `${lbl}: NEGATIVE: the PASSED line is not shown (O-171)`);
+    for (const t of raim) assert.ok(!raws(h).includes(t) && !h.includes(escH(t)) && !alerts.includes(t), `${lbl}: NEGATIVE: the PASSED line is not shown (O-171)`);
     raimShown += plain(imp.app._getOfpTexts().raim).length;
     const firs = openFirs(imp.app, /^FIR \S+ NOTAMs$/), haz = openFirs(imp.app, /^FIR \S+ Hazards$/);
     assert.deepEqual(firs, FIR_OPEN[lbl] || [], `${lbl}: the FIR NOTAMs groups open (O-180)`);
@@ -232,6 +237,7 @@ fixtureTest('TC-182-010 the 26: where each advisory output is shown (OFP Alerts,
     table.push(`${lbl} | alerts ${va.length ? 'VA routing' : '-'} | OFP Remarks ${!g ? 'none' : g.hidden ? 'collapsed' : 'open'} | RAIM - | FIR open ${firs.join('/') || '-'} | hazards open ${haz.join('/') || '-'}`);
   }
   console.log('TC-182-010 placement on the 26:\n  ' + table.join('\n  '));
+  assert.deepEqual(counts, { T1: 2, L03: 1, L08: 2, L12: 1, L21: 1, L22: 2, L23: 2 }, 'the messages in the sheet, per package');
   assert.deepEqual(vaLines, { L03: [ROUTING] }, 'one VA line on the 26: L03, the routing WARN (O-177); L02 none (O-170), L14 none');
   assert.equal(raimShown, 0, 'no RAIM attention record on the 26 (O-171)');
   // D123 / O-179: open = security, the Dispatch category REQUIRED (none of the 26) or the advisory flag (L03 only)
@@ -245,7 +251,7 @@ fixtureTest('TC-182-011 L03: the routing WARN on OFP Alerts as returned, red unt
   const fx = fkByLbl('L03'), imp = await imported(fx), { r, e } = ref(fx);
   assert.deepEqual(plain(e.findings).map(f => f.message), [ROUTING]);
   let h = imp.app.renderPreflightPhase();
-  const lines = alertLines(h);
+  const lines = alertLines(imp.app);
   assert.equal(lines.filter(l => l === e.findings[0].message).length, 1, 'the module text exactly, once (O-178)');
   assert.ok(!lines.includes(ADVISORY) && !h.includes(escH(ADVISORY)), 'NEGATIVE: not the advisory text (no advisory page on L03)');
   assert.deepEqual(plain(imp.S.ofpFindings).slice(-1), plain(e.findings), 'stored with the flight after the parser\'s findings (D92 / D125)');
@@ -256,10 +262,11 @@ fixtureTest('TC-182-011 L03: the routing WARN on OFP Alerts as returned, red unt
   assert.ok(raws(g.body).includes(vaRem.text), 'the VA remark in the OFP Remarks group, as printed');
   // NEGATIVE: the same import without the advisory outputs (in memory) → no VA line; the group open by D123 alone
   const b = await importFixture(fx, FIX, { html: HTML.replace('const _adv = _ofpAdvisories(result);', 'const _adv = null;') });
-  assert.ok(!alertLines(b.app.renderPreflightPhase()).some(l => /VOLCANIC/.test(l)), 'NEGATIVE control: no VA line without the rules');
+  assert.ok(!alertLines(b.app).some(l => /VOLCANIC/.test(l)), 'NEGATIVE control: no VA line without the rules');
+  assertReads(b.app);
   assert.equal(b.S.ofpRemarksOpen, undefined);
   assert.equal(remarksGroup(b.app).hidden, !((b.S.securityMessages || []).some(Boolean) || (b.S.dispatchContact && b.S.dispatchContact.category === 'REQUIRED')), 'NEGATIVE control: D123 alone');
-  imp.app.ofpAlertsSelect();
+  imp.app.openOfpAlerts();
   assert.equal(alertsTitle(imp.app.renderPreflightPhase()), 'normal', 'tapped → the normal title colour');
 });
 
@@ -268,7 +275,8 @@ fixtureTest('TC-182-012 L02 (O-170) and L14 (negative remark): nothing from the 
     const fx = fkByLbl(lbl), imp = await imported(fx), { r, e } = ref(fx);
     const h = imp.app.renderPreflightPhase();
     assert.deepEqual(plain(e.findings), [], `${lbl}: the rules return no WARN`);
-    assert.ok(!alertLines(h).some(l => /VOLCANIC|\bVA\b/.test(l)), `${lbl}: no VA line on OFP Alerts`);
+    assert.ok(!alertLines(imp.app).some(l => /VOLCANIC|\bVA\b/.test(l)), `${lbl}: no VA line on OFP Alerts`);
+    assertReads(imp.app);
     assert.ok(!(imp.S.ofpFindings || []).some(f => f.field === 'volcanicAsh' && f.level === 'WARN'), `${lbl}: no VA WARN stored`);
     assert.equal(imp.S.ofpRemarksOpen, undefined, `${lbl}: no O-179 flag`);
     const vaText = r.volcanicAsh && r.volcanicAsh.text;
@@ -325,7 +333,7 @@ fixtureTest('TC-182-020 DEF-013: the Dispatch contact row as the parser gives it
       assert.deepEqual(plain(imp.S.dispatchContact), { category: d.category }, `${lbl}: the category only is saved`);
     }
     // the category only in the save and decides the open state: on no screen
-    for (const screen of [h, imp.app.renderEnroutePhase(), run(imp.app, 'renderDescentPhase()')]) {
+    for (const screen of [h, imp.app.renderEnroutePhase(), run(imp.app, 'renderDescentPhase()'), alertLines(imp.app).join('\n')]) {
       assert.ok(!CATEGORY_SHOWN(screen), `${lbl}: NEGATIVE: no category word on the phases`);
     }
     // ruling 3 / D123: the open state from the category REQUIRED and security, where no advisory flag is set; SUGGESTION does not open it
@@ -341,7 +349,8 @@ fixtureTest('TC-182-020 DEF-013: the Dispatch contact row as the parser gives it
   const rem = await synth({});
   assert.deepEqual(plain(rem.S.dispatchContact), { category: 'SUGGESTION' });
   assert.equal(dispatchRow(rem.app.renderPreflightPhase()), 'Contact Dispatch with questions', 'the sentence only, as printed');
-  assert.ok(!rem.app.renderPreflightPhase().includes(escH(S5.BOILER[0])), 'NEGATIVE: the boilerplate line is nowhere on the card');
+  assert.ok(!rem.app.renderPreflightPhase().includes(escH(S5.BOILER[0])) && !alertLines(rem.app).some(l => l.includes(S5.BOILER[0])), 'NEGATIVE: the boilerplate line is nowhere on the card or its alerts sheet');
+  assertReads(rem.app);
   // SYNTHETIC REQUIRED: the sentence, and the group open
   const req = await synth({ boiler: ['Contact Dispatch before departure.'] });
   assert.deepEqual(plain(req.S.dispatchContact), { category: 'REQUIRED' });
@@ -362,7 +371,7 @@ fixtureTest('TC-182-021 D107: no Dispatch contact remark or RAIM text in the sav
   const a = await reopened(imp.app, readItems(fx));
   assert.equal(dispatchRow(a.renderPreflightPhase()), want, 'with the PDF: the remark row');
   assert.equal(remarksGroup(a).hidden, false);
-  assert.deepEqual(alertLines(a.renderPreflightPhase()).filter(l => /VOLCANIC/.test(l)), [ROUTING], 'the WARN is saved with the flight');
+  assert.deepEqual(alertLines(a).filter(l => /VOLCANIC/.test(l)), [ROUTING], 'the WARN is saved with the flight');
   const n = await reopened(imp.app, readItems(fx), { pdf: false });
   assert.equal(dispatchRow(n.renderPreflightPhase()), 'Review OFP Remarks', 'ruling 5: without the PDF the remark cannot be rebuilt');
   assert.ok(!n.renderPreflightPhase().includes(escH(RAW_MISSING)), 'NEGATIVE: no RAW-missing line for the Dispatch contact');
@@ -378,7 +387,8 @@ fixtureTest('TC-182-021 D107: no Dispatch contact remark or RAIM text in the sav
   for (const pdf of [true, false]) {
     const o = await reopened(imp.app, readItems(fx), { pdf, saves: JSON.stringify(old) });
     assert.doesNotThrow(() => { o.renderPreflightPhase(); o.renderEnroutePhase(); run(o, 'renderDescentPhase()'); });
-    assert.ok(!alertLines(o.renderPreflightPhase()).some(l => /VOLCANIC/.test(l)), '1.10.0 save: its own alerts');
+    assert.ok(!alertLines(o).some(l => /VOLCANIC/.test(l)), '1.10.0 save: its own alerts');
+    assertReads(o);
     assert.equal(dispatchRow(o.renderPreflightPhase()), pdf ? want : 'Review OFP Remarks', `1.10.0 save, PDF ${pdf}: the new row, or the fallback without the PDF (ruling 5)`);
     assert.ok(!o.renderPreflightPhase().includes(escH(RAW_MISSING)), 'NEGATIVE: no RAW-missing line for the Dispatch contact');
     // a REQUIRED label of 1.10.0 is never read: the group is not opened by Dispatch (the PDF says SUGGESTION)
@@ -506,12 +516,13 @@ test('TC-182-030 SYNTHETIC RAIM (O-171, D115): attention record in the OFP Remar
   const a = await synth({ raim: OUTAGE });
   assert.deepEqual(plain(a.S.dispatchContact), { category: 'SUGGESTION' }, 'a SUGGESTION: D123 does not open the group');
   assert.equal(dispatchRow(a.app.renderPreflightPhase()), 'Contact Dispatch with questions', 'the remark as printed');
-  assert.ok(!a.app.renderPreflightPhase().includes(escH(S5.BOILER[0])), 'NEGATIVE: the boilerplate around the Contact Dispatch remark is nowhere on the card');
+  assert.ok(!a.app.renderPreflightPhase().includes(escH(S5.BOILER[0])) && !alertLines(a.app).some(l => l.includes(S5.BOILER[0])), 'NEGATIVE: the boilerplate around the Contact Dispatch remark is nowhere on the card or its alerts sheet');
   let g = remarksGroup(a.app);
   assert.ok(raws(g.body).includes(OUTAGE.join('\n')), 'the RAIM remark as printed, line breaks kept');
   assert.equal(g.hidden, false, 'the group open (O-179)');
   assert.equal(a.S.ofpRemarksOpen, true);
-  assert.ok(!alertLines(a.app.renderPreflightPhase()).some(l => /RAIM/.test(l)), 'no OFP Alerts line for RAIM (O-171)');
+  assert.ok(!alertLines(a.app).some(l => /RAIM/.test(l)), 'no OFP Alerts line for RAIM (O-171)');
+  assertReads(a.app);
   assert.ok(!(a.S.ofpFindings || []).some(f => f.level === 'WARN' && /RAIM/.test(f.message)));
   assert.ok(!savedJson(a.app).includes('PRN 12 0300Z-0345Z'), 'D107: the RAIM text is not saved');
   const re = await reopened(a.app, synthDoc({ raim: OUTAGE }));
@@ -541,7 +552,7 @@ test('TC-182-031 SYNTHETIC volcanic ash (O-170, O-177, O-178, O-179): the WARNs 
   // advisory + linked positive remark → the advisory WARN, the group open, the remark in it (escaped)
   const a = await synth({ remarks: [S5.BL, POS + ' <A&B>', S5.BL] }, vaa());
   let h = a.app.renderPreflightPhase();
-  assert.deepEqual(alertLines(h).filter(l => /VOLCANIC/.test(l)), [ADVISORY]);
+  assert.deepEqual(alertLines(a.app).filter(l => /VOLCANIC/.test(l)), [ADVISORY]);
   assert.equal(remarksGroup(a.app).hidden, false);
   assert.ok(h.includes(escH(POS + ' <A&B>')) && !h.includes('<A&B>'), 'esc() on the remark text (rule 2)');
   // WARNs first, the module's after the parser's own WARNs (D92 / D125)
@@ -549,17 +560,18 @@ test('TC-182-031 SYNTHETIC volcanic ash (O-170, O-177, O-178, O-179): the WARNs 
   assert.ok(shown.findIndex(f => f.message === ADVISORY) === shown.filter(f => f.level === 'WARN').length - 1, 'the last WARN, before any INFO');
   // advisory, no remark → nothing (O-170); the group not opened by it
   const b = await synth({}, vaa());
-  h = b.app.renderPreflightPhase();
-  assert.ok(!alertLines(h).some(l => /VOLCANIC/.test(l)), 'NEGATIVE: no VA line (O-170, Exec-decided hide)');
+  assert.ok(!alertLines(b.app).some(l => /VOLCANIC/.test(l)), 'NEGATIVE: no VA line (O-170, Exec-decided hide)');
+  assertReads(b.app);
   assert.equal(b.S.ofpRemarksOpen, undefined);
   assert.equal(remarksGroup(b.app).hidden, true);
   // positive remark, no advisory (no VA page) → the routing WARN
   const c = await synth({ remarks: [S5.BL, POS, S5.BL] });
-  assert.deepEqual(alertLines(c.app.renderPreflightPhase()).filter(l => /VOLCANIC/.test(l)), [ROUTING]);
+  assert.deepEqual(alertLines(c.app).filter(l => /VOLCANIC/.test(l)), [ROUTING]);
   assert.equal(remarksGroup(c.app).hidden, false);
   // NEGATIVE: the negative form → nothing
   const d = await synth({ remarks: [S5.BL, 'NO VA ACTIVITY AFFECTING FLIGHT', S5.BL] });
-  assert.ok(!alertLines(d.app.renderPreflightPhase()).some(l => /VOLCANIC/.test(l)));
+  assert.ok(!alertLines(d.app).some(l => /VOLCANIC/.test(l)));
+  assertReads(d.app);
   assert.equal(d.S.ofpRemarksOpen, undefined);
 });
 
