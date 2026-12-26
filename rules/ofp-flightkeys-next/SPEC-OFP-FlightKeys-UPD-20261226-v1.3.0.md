@@ -16,7 +16,7 @@
 **v1.3.0 (item 5 PR 1, module PR, 26 Dec; Exec E-27, O-TBD-5-6 = A).** Facts and stable keys for the OFP Alerts. The module decides nothing about what is shown: alert, group, order and wording are the shared `advisory-rules` (D88, rule 16; item 5 PR 2). On the 26 every field and finding is identical to v1.2.0 except what is listed here, and no WARN is added (TC-199-010). Contract 2.7 (addendum 8):
 1. **A key on every WARN (§5.28):** `code` and `about` after `message`; the list is exported as `FINDING_CODES`. `level`, `field` and `message` are unchanged.
 2. **Slot and exemption remarks that are not read (§5.29; F-137, F-138):** told with a WARN. `slotTime` and `dotExemption` are unchanged; no new form is read.
-3. **A release airport with no NOTAM block (§5.30; F-141):** told with a WARN.
+3. **A release airport with no NOTAM block (§5.30; F-141), and a page 1 alternate line that cannot be read (§5.32; F-145, O-TBD-5-12 = A):** told with a WARN.
 4. **Contact Dispatch (§5.18; DEF-020):** more ways of saying it are read; a sentence ends at `.`, `?` or `!` and a space.
 5. **Two NAT facts (§5.31):** `filedNatTracks` and `routeFirs`, filled whether or not a track message is in the package.
 
@@ -490,7 +490,7 @@ On the 26 (TC-183-011, TC-183-012): the cover sentence is printed on all 26 (sho
 - **Negatives (R2e)** apply to every verb and target. Added: `No [further / prior / additional / other] Dispatch contact required`; for `calling`: `without`, `avoid`, `refrain from`, `instead of`, `rather than` and `no` right before it. After a negation, `without / before / until / prior to calling Dispatch` tells the crew to call ("Do not depart without calling Dispatch"): REQUIRED.
 - **Not read:** `advise`, `notify`, `coordinate with`; `contacting`; a name of four words or more; "Contact Maintenance and Dispatch" (`and` ends the gap).
 - **Known limit, abbreviations:** any other abbreviation with a point ends the sentence. The kept remark can then be cut short, a SUGGESTION can become REQUIRED ("Contact Dispatch approx. 1 hour before departure with questions"), or a negation can be cut off ("not req. to contact Dispatch" reads as REQUIRED; before a capital letter v1.2.0 did the same). It errs towards contacting Dispatch.
-- **Unchanged from v1.1.1 (O-TBD-5-11):** "Do not depart until you contact Dispatch" (rule 2) and "Contact Dispatch if a slot is not required" (rule 4) are taken as negative.
+- **Known gap by Exec decision (O-TBD-5-11 = B), unchanged from v1.1.1:** "Do not depart until you contact Dispatch" (rule 2) and "Contact Dispatch if a slot is not required" (rule 4) are taken as negative.
 - **On the 26:** no change (TC-199-064): 23 SUGGESTION, 3 `null`.
 
 `companyNotams[]`, one record per printed item, the HSCN item first, then the Company items in printed order: `{ id, location, subject, start, end, severity, origin, text, source }` — `location` the header's location, else `'GENERAL'` (`PUBS-` is no location); `subject` the `SUBJECT:` key; `start` / `end` as printed (`'UFN'`, `'UFN(EST …)'`); `severity` `'high'` (HSCN) or `'normal'`; `origin` `'HSCN'` or `'COMPANY'` (the source flag of O-40); `text` the item as printed, header rows included, line breaks and indentation kept (D54); `source` the printed positions as in `notamItems`. The P0110 pair (HSCN and Company) is two records, never merged (D43). On the 26: **298 = 26 HSCN + 272**, per package = grammar §A.2, texts = the independent reading with the Contact line kept (TC-163-011).
@@ -654,63 +654,63 @@ No VA document → `volcanicAsh` **`null`**; with other briefing documents read,
 
 Every WARN this module raises itself is `{ level, field, message, code, about }`. `code` is one stable key per row of the OFP Alerts table; every site of a row shares it, also for rows that are not shown. It names no OFP format and is never a key of `nat-rules` or `advisory-rules`. `about` is a flat object with the values the alert text needs, `{}` when it needs none. INFO findings stay `{ level, field, message }`. The findings of the NAT ruleset are forwarded as given, with their own `code` and no `about`.
 
-Sites are line numbers of `ofp-flightkeys-v1.3.0.js`: 102 sites, 49 codes. Rows 4, 5, 7, 36 and 51–53, and the other findings of row 35, belong to other modules.
+Sites are line numbers of `ofp-flightkeys-v1.3.0.js`: 103 sites, 49 codes. Rows 4, 5, 7, 36 and 51–53, and the other findings of row 35, belong to other modules.
 
 | Row | `code` | `about` keys | Sites |
 | ---: | :--- | :--- | :--- |
-| 1 | `TKOF-ALTERNATE-MISSING` | — | 1669 |
-| 2 | `EXEMPTION-ALTERNATE-NOT-STATED` | — | 1008 |
-| 3 | `PERMIT-MISSING` | `country`, `permit` | 1805 |
-| 6 | `NAT-FILED-DIFFERS` | `ofp`, `fpl` | 3128 |
-| 8 | `OFP-PAGES-UNREAD` | — | 717, 718, 735, 737 |
-| 9 | `OFP-COPIES-DIFFER` | — | 741 |
-| 10 | `REVISION-UNCERTAIN` | — | 1933, 1936, 1937 |
-| 11 | `FLIGHT-NUMBER-UNCERTAIN` | — | 786, 791, 793 |
-| 12 | `FPL-UNREAD` | — | 727, 728, 729 |
-| 13 | `AIRCRAFT-TYPE-UNKNOWN` | — | 802, 1587 |
-| 14 | `WEIGHT-UNIT-ASSUMED` | — | 814 |
-| 15 | `FLIGHT-DATE-DIFFERS` | — | 831 |
-| 16 | `PAGE-ONE-ITEM-UNREAD` | `item`, `airport` | 879, 886, 888 |
-| 17 | `FUEL-ROW-UNREAD` | `row` | 944, 1772, 1779 |
-| 18 | `WEIGHT-ROW-UNREAD` | `row` | 971 |
-| 19 | `REMARKS-UNREAD` | — | 993, 1949, 1981 |
-| 20 | `CAT-REMARK-UNREAD` | `airport` | 1653 |
-| 21 | `ETOPS-ENTRY-UNCERTAIN` | — | 1080, 1081, 1085 |
-| 22 | `ETOPS-EXIT-OR-RULE-UNREAD` | `item` | 1092, 1095 |
-| 23 | `ETP-TIME-UNREAD` | `etp` | 1153 |
-| 24 | `ETOPS-ALTERNATE-WINDOW-UNREAD` | `airport` | 1164 |
-| 25 | `POR-UNCERTAIN` | — | 1107, 1109, 1110, 1114, 1120 |
-| 26 | `NAV-LOG-UNREAD` | — | 1064, 1070 |
-| 27 | `BRIEFING-UNREAD` | — | 2333, 2340, 2343, 2344, 2414, 2558, 2559, 2946 |
-| 28 | `BRIEFING-PAGES-UNREAD` | `page` | 2106, 2109, 2113, 2119, 2144 |
-| 29 | `AIRPORT-WEATHER-MISSING` | `airport` | 2385, 2421 |
-| 30 | `NOTAMS-NOT-CUT` | `airport`, `fir` | 2277, 2278, 2282, 2531, 2532, 2547 |
-| 31 | `WEATHER-LINES-UNPLACED` | `airport` | 2310 |
-| 32 | `EWINS-MORE-THAN-ONE` | `airport` | 2408 |
-| 33 | `CURFEW-UNCERTAIN` | `airport` | 2772 |
-| 34 | `CURFEW-UNREAD` | `airport` | 2774 |
-| 35 | `NAT-MESSAGE-UNREAD` | — | 3071, 3096, 3097, 3098 |
-| 37 | `MEL-LIST-UNREAD` | — | 1422, 1955 |
-| 38 | `PERMIT-LIST-UNREAD` | — | 1792, 1806, 1809 |
-| 39 | `CREW-LIST-UNREAD` | — | 1343, 1381, 1392, 1393 |
-| 40 | `LANDING-EXPIRY-UNREAD` | — | 1370, 1373, 1384 |
-| 41 | `PERFORMANCE-REPORT-INCOMPLETE` | — | 1847 |
-| 42 | `WAKE-UNREAD` | — | 804 |
-| 43 | `FLIGHT-DATE-UNREAD` | — | 823, 827, 836 |
-| 44 | `SPECIAL-QUALIFICATION-DIFFERS` | — | 875 |
-| 45 | `PAGE-MARGIN-LINE` | `page` | 2127 |
-| 46 | `AIRPORT-BLOCK-TWICE` | `airport` | 2360 |
-| 47 | `FIR-NOTAMS-KEPT-TWICE` | `count` | 2893 |
-| 48 | `NAT-OTHER-DIRECTION-ONLY` | `printed`, `tmi`, `flight` | 3110 |
-| 49 | `NAT-MESSAGE-TWICE` | `tmi`, `count` | 3115 |
-| 50 | `MEL-NOTE-LAYOUT` | `item` | 1436 |
-| 61 | `SLOT-UNREAD` | — | 1754 |
-| 62 | `EXEMPTION-UNREAD` | — | 1754 |
-| 63 | `AIRPORT-NOTAMS-MISSING` | `airport` | 2427 |
+| 1 | `TKOF-ALTERNATE-MISSING` | — | 1677 |
+| 2 | `EXEMPTION-ALTERNATE-NOT-STATED` | — | 1016 |
+| 3 | `PERMIT-MISSING` | `country`, `permit` | 1813 |
+| 6 | `NAT-FILED-DIFFERS` | `ofp`, `fpl` | 3136 |
+| 8 | `OFP-PAGES-UNREAD` | — | 720, 721, 738, 740 |
+| 9 | `OFP-COPIES-DIFFER` | — | 744 |
+| 10 | `REVISION-UNCERTAIN` | — | 1941, 1944, 1945 |
+| 11 | `FLIGHT-NUMBER-UNCERTAIN` | — | 789, 794, 796 |
+| 12 | `FPL-UNREAD` | — | 730, 731, 732 |
+| 13 | `AIRCRAFT-TYPE-UNKNOWN` | — | 805, 1595 |
+| 14 | `WEIGHT-UNIT-ASSUMED` | — | 817 |
+| 15 | `FLIGHT-DATE-DIFFERS` | — | 834 |
+| 16 | `PAGE-ONE-ITEM-UNREAD` | `item`, `airport` | 875, 887, 894, 896 |
+| 17 | `FUEL-ROW-UNREAD` | `row` | 952, 1780, 1787 |
+| 18 | `WEIGHT-ROW-UNREAD` | `row` | 979 |
+| 19 | `REMARKS-UNREAD` | — | 1001, 1957, 1989 |
+| 20 | `CAT-REMARK-UNREAD` | `airport` | 1661 |
+| 21 | `ETOPS-ENTRY-UNCERTAIN` | — | 1088, 1089, 1093 |
+| 22 | `ETOPS-EXIT-OR-RULE-UNREAD` | `item` | 1100, 1103 |
+| 23 | `ETP-TIME-UNREAD` | `etp` | 1161 |
+| 24 | `ETOPS-ALTERNATE-WINDOW-UNREAD` | `airport` | 1172 |
+| 25 | `POR-UNCERTAIN` | — | 1115, 1117, 1118, 1122, 1128 |
+| 26 | `NAV-LOG-UNREAD` | — | 1072, 1078 |
+| 27 | `BRIEFING-UNREAD` | — | 2341, 2348, 2351, 2352, 2422, 2566, 2567, 2954 |
+| 28 | `BRIEFING-PAGES-UNREAD` | `page` | 2114, 2117, 2121, 2127, 2152 |
+| 29 | `AIRPORT-WEATHER-MISSING` | `airport` | 2393, 2429 |
+| 30 | `NOTAMS-NOT-CUT` | `airport`, `fir` | 2285, 2286, 2290, 2539, 2540, 2555 |
+| 31 | `WEATHER-LINES-UNPLACED` | `airport` | 2318 |
+| 32 | `EWINS-MORE-THAN-ONE` | `airport` | 2416 |
+| 33 | `CURFEW-UNCERTAIN` | `airport` | 2780 |
+| 34 | `CURFEW-UNREAD` | `airport` | 2782 |
+| 35 | `NAT-MESSAGE-UNREAD` | — | 3079, 3104, 3105, 3106 |
+| 37 | `MEL-LIST-UNREAD` | — | 1430, 1963 |
+| 38 | `PERMIT-LIST-UNREAD` | — | 1800, 1814, 1817 |
+| 39 | `CREW-LIST-UNREAD` | — | 1351, 1389, 1400, 1401 |
+| 40 | `LANDING-EXPIRY-UNREAD` | — | 1378, 1381, 1392 |
+| 41 | `PERFORMANCE-REPORT-INCOMPLETE` | — | 1855 |
+| 42 | `WAKE-UNREAD` | — | 807 |
+| 43 | `FLIGHT-DATE-UNREAD` | — | 826, 830, 839 |
+| 44 | `SPECIAL-QUALIFICATION-DIFFERS` | — | 883 |
+| 45 | `PAGE-MARGIN-LINE` | `page` | 2135 |
+| 46 | `AIRPORT-BLOCK-TWICE` | `airport` | 2368 |
+| 47 | `FIR-NOTAMS-KEPT-TWICE` | `count` | 2901 |
+| 48 | `NAT-OTHER-DIRECTION-ONLY` | `printed`, `tmi`, `flight` | 3118 |
+| 49 | `NAT-MESSAGE-TWICE` | `tmi`, `count` | 3123 |
+| 50 | `MEL-NOTE-LAYOUT` | `item` | 1444 |
+| 61 | `SLOT-UNREAD` | — | 1762 |
+| 62 | `EXEMPTION-UNREAD` | — | 1762 |
+| 63 | `AIRPORT-NOTAMS-MISSING` | `airport` | 2435 |
 
 Values of `about`:
-- `airport`: the ICAO code. `fir`: the FIR code; row 30 only, when the NOTAMs of a FIR are concerned. Row 30 for the Company NOTAMs: `{}` (O-TBD-5-9).
-- `item`, row 16: `DEPARTURE`, `DESTINATION` (the line is not found), `OUT`, `IN` (its time is not a clock time), or `ALTERNATE TIME` with `airport` (O-TBD-5-8). Row 22: `EXIT` or `RULE TIME`. Row 50: the MEL item.
+- `airport`: the ICAO code. `fir`: the FIR code; row 30 only, when the NOTAMs of a FIR are concerned. Row 30 for the Company NOTAMs: `{}` (O-TBD-5-9 = A).
+- `item`, row 16: `DEPARTURE`, `DESTINATION` (the line is not found), `ALTERNATE` (an alternate line that cannot be read, §5.32), `OUT`, `IN` (its time is not a clock time), or `ALTERNATE TIME` with `airport` (O-TBD-5-8 = A). Row 22: `EXIT` or `RULE TIME`. Row 50: the MEL item.
 - `row`: the printed name of the fuel row (`BLOCK`, `MINF`, `FRES`, `TAXI`, `TRIP`, `ALT1`, `REMF`, `EXTRA`, `PCF`) or weight row (`ZFW`, `LDGW`, `TOGW`).
 - `etp`: the ETP name. `country`, `permit`: the country and the kind of permit (row 3, kept although the row is not shown).
 - `ofp`, `fpl`: the track letters of the two routes, a space between letters. `printed`, `flight`: the two directions. `tmi`: the TMI.
@@ -728,7 +728,7 @@ Values of `about`:
 Known limits:
 - "Do not land before …" and other times with no slot word are not covered. They stay with the unrecognised-remark alert of PR 2.
 - An exemption named only by its number (`DOT-SP…`, without the word) is not told.
-- **Two values in known forms (F-144, O-TBD-5-10):** when two wheels-up limits, or two exemptions, are printed in known forms, only one reaches the field and nothing is told. Unchanged from v1.2.0; not seen on the 26.
+- **Two values in known forms: a known gap by Exec decision (F-144, O-TBD-5-10 = C):** when two wheels-up limits, or two exemptions, are printed in known forms, only one reaches the field and nothing is told. Unchanged from v1.2.0; not seen on the 26.
 
 ### 5.30 A release airport with no NOTAM block (v1.3.0; F-141; row 63; rule 6)
 
@@ -746,13 +746,21 @@ After the briefing is read, each release airport (OFP page 1, `p1Icaos`) with no
 - Both are filled whether or not a track message is in the package and whatever the city pair; empty lists when nothing is read. No NAT rule and no list of oceanic FIRs is in this module.
 - **On the 26 (TC-199-011):** letters on L11 only, in both routes; at least one of the five North Atlantic oceanic FIRs on L08, L11, L12, L22, L23 only.
 
+### 5.32 A page 1 alternate line that cannot be read (v1.3.0; F-145, O-TBD-5-12 = A; row 16)
+
+A line of OFP page 1 (first copy) that starts with an alternate keyword (`PALT`, `SALT`, `RAPT`, `RALT`, `TALT`) and does not have the known form was skipped with no word, so the alternate was missing from `altData`. Now each such line gives one WARN `PAGE-ONE-ITEM-UNREAD`, field `altData`, `about` `{ item: 'ALTERNATE' }`.
+- No value is guessed: the airport is not named, and `altData` and `airportData` stay as they were.
+- The keyword counts also when the ICAO code is glued to it.
+- Not told: a line that is read (a time that is no clock time keeps `ALTERNATE TIME`, §5.28); a flight with no alternate line; the same words in the Remarks, on another page or in the briefing.
+- On the 26: every page 1 alternate line is read; no WARN.
+
 ---
 
 ## 6. Tests (run by `npm test`)
 
 | ID | What | Result (2026-11-20; TC-180: 2026-11-22) |
 | :--- | :--- | :--- |
-| **TC-199-001 … 090** | **v1.3.0** (`test/rules/ofp-flightkeys-v130.test.js`, item 5 PR 1 module PR, 18 tests, run with `node --test "test/rules/*.test.js"`): 001 identity, SHA-256, not built in; 002 schema and its negatives; 003 every WARN site of the source has a listed code and its `about` keys, with v1.2.0's level, field and message; 010, 011 the 26 against v1.2.0; 020 `code` / `about` at run time; 030, 031 slot; 040 exemption; 050, 051 NOTAM block; 060 … 064 Dispatch; 070 NAT facts; 090 fixtures missing fail | 18/18 PASS (2026-12-26) |
+| **TC-199-001 … 090** | **v1.3.0** (`test/rules/ofp-flightkeys-v130.test.js`, item 5 PR 1 module PR, 19 tests, run with `node --test "test/rules/*.test.js"`): 001 identity, SHA-256, not built in; 002 schema and its negatives; 003 every WARN site of the source has a listed code and its `about` keys, with v1.2.0's level, field and message; 010, 011 the 26 against v1.2.0; 020 `code` / `about` at run time; 021 page 1 alternate line; 030, 031 slot; 040 exemption; 050, 051 NOTAM block; 060 … 064 Dispatch; 070 NAT facts; 090 fixtures missing fail | 19/19 PASS (2026-12-26) |
 | **TC-187-001 … 090** | **v1.2.0** (`test/rules/ofp-flightkeys-v120.test.js`, Sprint 1b PR-1 module PR, 20 tests): 001 identity, version 1.2.0, contract 2.6, key `ofp-flightkeys-next`, v1.1.1 built in, the other modules as pinned, a changed byte caught; 002 not built in (D90): `index.html` carries v1.1.1 once and nothing of v1.2.0, build = `index.html`; 003 the code differs from v1.1.1 only in the declared declarations (new `_badgeTop`, `_chartRuns`, `_headingLines`, `_headingTop`, `_inputPage`, `_lineTopOf`, `_topFraction`; changed `CONTRACT_VERSION`, `RULESET_VERSION`, `_readSections`, `inputFromExtractor`), PATTERNS and schema lists identical; 010 rule 16 on all 26, flag present and removed: every field but `sections` byte-identical to v1.1.1, findings identical, `sections` = v1.1.1's + `headingTop` (+ `wxCharts` with the flag); 011 start pages = the scoping table; absent sections absent; 012 `headingTop` = the scoping values to 3 decimals and = the heading item top over the page height computed independently in the test; the first badge, its column, never the second block's; 013 `wxCharts`: 142 pages, 25 sections, 23 packages, L16 / L18 two runs (inside first), T1–T3 none; 014 INTAMS (Q15): `companyNotams.startPage` = the INTAMS pill page re-derived from the PDF outline with pdf.js, 26 / 26; 015 SIGMET (Q18): `hazardBriefing` on 26 / 26 with its heading; 016 E-12 condition 2: the only `null` `headingTop` values are the 13 `pacots` sections (10 packages); 017 the outline is never read (removed → identical output); 020 SYNTHETIC two runs; 021 SYNTHETIC NEGATIVES (no flag, flag + text, `hasImage: false`, a truthy non-`true` flag, flag absent = v1.1.1); 021b fixture NEGATIVES (a chart page given text, the flag removed from one page); 022 SYNTHETIC badge in either column, the second block never used; 023 / 023b heading not found → `null`, no finding (synthetic and on a fixture); 024 SYNTHETIC absent sections; 025 SYNTHETIC anchor words inside NOTAM text move nothing; 090 fixtures missing → FAIL | 20/20 PASS (2026-12-08) |
 | **TC-183-001 … 090** | **v1.1.1** (`test/rules/ofp-flightkeys-v111.test.js`, DEF-013 module PR): 001 identity, key `ofp-flightkeys-next`, v1.1.0 unchanged, a changed byte caught; 002 not built in, build = `index.html`, labels 1.10.0; 003 the code differs from v1.1.0 only in `RULESET_VERSION` and `_readDispatchContact` (3 new, 2 removed declarations; PATTERNS and schema lists identical); 010 all 26 vs v1.1.0 (every field but `dispatchContact` and `findings` byte-identical; one INFO text differs per package); 011 the 26: 23 SUGGESTION (18 W1, 5 W2), 3 null, 0 REQUIRED, L15 and L08 = SUGGESTION "with questions"; 012 R1: the cover sentences printed on all 26 and ignored; 020 R2 / R2d synthetic (wrapped lines, sentence only, full stop dropped); 021 R2a synthetic (REQUIRED and SUGGESTION, positive and negative); 022 R2b synthetic (both categories → the REQUIRED sentence, either order, one paragraph or two records); 023 R2c synthetic (same category → the first printed; same sentence twice once); 024 R2e synthetic (17 negative wordings alone → null; negative + REQUIRED, negative + SUGGESTION, both categories + negative, either order, one paragraph or two records; a negative counts for neither R2b nor R2c; "Do not hesitate to contact Dispatch" and similar stay Dispatch sentences); 025 R2e fix round after gate NO-GO on d383779 (21 negative wordings incl. "Do not contact or call Dispatch", "Do not call or contact Dispatch", "Crews are not to contact Dispatch", "Do not attempt to contact Dispatch", plain, wrapped at every position, upper and lower case, with a real sentence on either side; 13 condition sentences stay REQUIRED, same variants; the mixed "Do not contact or call Dispatch. Contact Dispatch with questions." → SUGGESTION); 030 R1 synthetic; 040 R3 synthetic; 050 R4 synthetic (exactly `{ category, remark }`); 060 R5 synthetic; 070 negative controls (v1.1.0 labels from the cover sentence); 090 fixtures missing → fail | 18/18 PASS |
 | **TC-180-001 … 090** | **v1.1.0** (`test/rules/ofp-flightkeys-v110.test.js`, step 5f module PR A): 001 identity, key `ofp-flightkeys-next`, v1.0.1 frozen in `test/oracle`; 002 not built in, build = `index.html`, labels 1.10.0; 003 schema (volcanicAsh, the `5d` step refused); 004 the code differs from v1.0.1 only in 10 declared declarations, 3 new ones and 11 new patterns (+ `RMK_RAIM`); 005 O-117 texts; 010 all 26 vs v1.0.1 (every other field byte-identical; 3 declared finding changes per package); 011 volcanicAsh on the 26; 012 dispatchContact on the 26; 013 RAIM on the 26; 014 perishables on the 26 (O-176 f); 015 pinned values (`expected/ofp-flightkeys-v1.1.0/changes.json`); 020 VA synthetic; 030 RAIM synthetic; 031 QA F-01 synthetic (each category naming RAIM keeps it and its field, with and without PASSED); 040 perishables synthetic (QA F-03: YES after any punctuation or spacing); 050 Dispatch contact synthetic; 060 NavBlue 30/30 with v1.1.0 swapped in; 061 the app with v1.1.0 swapped in, all 26 (card, NOTES section and stored flight unchanged but the findings and, on the 7 bare packages, the perishables banner, O-182); 090 fixtures missing → fail | 19/19 PASS |
@@ -1075,10 +1083,10 @@ For the grammar report `docs/RPT-OFP-FlightKeys-BriefingGrammar-UPD-20261118-v1.
 | Item | Note |
 | :--- | :--- |
 | Integration (v1.3.0) | **Not built in (D90, D96).** `ofp-flightkeys-next`, declared in `test/lib/not-built-in.js`. PR 2 (`advisory-rules`) reads the keys and facts; PR 3 builds both in. |
-| Second slot limit or exemption (F-144, O-TBD-5-10) | Only one of two values in known forms is kept, with no WARN (§5.29). Unchanged from v1.2.0. |
-| Page 1 alternate line that cannot be read (F-145) | Left out with no WARN. Unchanged from v1.2.0; not seen on the 26. |
-| `about` for an alternate's time (O-TBD-5-8), for a FIR or the Company NOTAMs in row 30 (O-TBD-5-9) | As built in §5.28; PR 2 words them. |
-| Two Dispatch sentences taken as negative (O-TBD-5-11) | §5.18. Unchanged from v1.1.1. |
+| Second slot limit or exemption (F-144) | **Known gap, Exec O-TBD-5-10 = C (26 Dec).** Only one of two values in known forms is kept, with no WARN (§5.29). Unchanged from v1.2.0. |
+| Page 1 alternate line that cannot be read (F-145) | **Done, Exec O-TBD-5-12 = A (26 Dec):** told with a WARN (§5.32). |
+| `about` for an alternate's time (O-TBD-5-8), for a FIR or the Company NOTAMs in row 30 (O-TBD-5-9) | **Exec, 26 Dec: A for both.** As built in §5.28; PR 2 words them. |
+| Two Dispatch sentences taken as negative | **Known gap, Exec O-TBD-5-11 = B (26 Dec).** §5.18. Unchanged from v1.1.1. |
 | Integration (v1.2.0) | **Not built in (D90, D96).** v1.2.0 is `ofp-flightkeys-next` (declared in `test/lib/not-built-in.js`). The integration PR (Sprint 1b PR-2) moves it to `ofp-flightkeys`, adds the same image check to the app's reader (`src/pdf.html` `_pdfReadText`, the `hasImage` flag on text-free pages, as `tools/extract`), shows the pills and removes the declaration. Until then the app's pages carry no flag, so no `wxCharts` section is made in the app. |
 | E-12 condition 2 (no landing section with a `null` heading) | **Met on the 26:** the only `null` `headingTop` values are the 13 `pacots` sections (no landing, by rule). A future layout that moves a heading off its start page gives `null` (TC-187-023) and no finding. |
 | `hazardBriefing` heading line (Q18) | The measured line is the first FIR block's name line, as the anchor names it. The FIR block's large badge on that line's row is about 4 pt higher than the name line's top on the 26 (the NOTAM / Weather sections measure their badge); within the display's pad. Reported to the Exec (F-43); no change here. |
@@ -1148,4 +1156,4 @@ For the grammar report `docs/RPT-OFP-FlightKeys-BriefingGrammar-UPD-20261118-v1.
 | **1.1.0** | 2026-11-22 | UPD (not built in, D90, D96) | Step 5f module PR A, Exec answers O-169 … O-181 (22 Nov), contract 2.5 (addendum 5): `volcanicAsh` — the Volcanic Ash Advisories page, state NONE / ADVISORY / UNREADABLE, text as printed, advisories `{ volcano, vaac, number }` (O-169, §5.26); RAIM remarks — first line names RAIM → `raim`, PASSED forms one line, other forms take their continuation lines to the D63a end (O-172, §5.27); `dispatchContact` carries every printed Contact Dispatch text — `company` (the Company NOTAM line) and `remark` (the whole OFP remark), `text` both — label kept as the internal flag (O-175, O-181, O-183, §5.18); deferred INFO without internal phrases, step `5d` removed (O-117, §5.25); perishables only when YES is printed — `: NO` and the bare line set nothing (O-129, O-182, §5.9; 7 packages true → false). Everything else byte-identical to v1.0.1 on all 26 (TC-180-010). |
 | **1.1.1** | 2026-11-23 | UPD (not built in, D90, D96) | DEF-013 module PR, Exec rulings R1–R5, O-C, O-D (23 Nov), amended before the gate by R2a–R2e and R4, contract 2.5 unchanged: `dispatchContact` = `{ category, remark }` from the OFP Remarks only — the one Dispatch sentence kept as printed (wrapped lines joined, final full stop dropped), category REQUIRED (an instruction to contact or call Dispatch) or SUGGESTION (contact only if there are questions); both categories → the first REQUIRED; several of one category → the first; a sentence telling the crew not to contact or call Dispatch ignored whatever words sit between the negation and "Dispatch", a negation that belongs to a condition does not count (R2e; fix round after gate NO-GO on d383779); `null` when none; the cover-page / Company NOTAM sentences ignored; no REQUIRED / IF QUESTIONS label from them; NOTAM-body wording untouched (§5.18). The `dispatchContact` INFO reworded (16a, 17a). Everything else byte-identical to v1.1.0 on all 26 (TC-183-010). |
 | **1.2.0** | 2026-12-08 | UPD (not built in, D90, D96) | Sprint 1b PR-1 module PR, Exec E-11 = A, E-12 = "A, with two conditions", Q15, Q16 = C, Q18 (8 Dec), contract 2.6 (addendum 7): the optional input flag `pages[].hasImage` (§3.2); `sections[]` entries gain `headingTop` — the heading line's top on the start page over the page height, the first airport block's ICAO badge for the NOTAM and Weather Briefings, `0` for `wxCharts`, `null` for `pacots` and a heading not found (no finding); the new section `wxCharts` (SigWx Charts), one per run of text-free pages with `hasImage: true` (§5.17). Every other field and finding byte-identical to v1.1.1 on all 26 (TC-187-010). |
-| **1.3.0** | 2026-12-26 | UPD (not built in, D90, D96) | Item 5 PR 1 module PR, Exec E-27, O-TBD-5-6 = A, contract 2.7 (addendum 8): `code` and `about` on every WARN, `FINDING_CODES` (§5.28); WARNs for a slot or exemption remark that is not read (§5.29; F-137, F-138) and for a release airport with no NOTAM block (§5.30; F-141); `dispatchContact` reads CTC, calling, Dispatcher, dispatch desk, DSP, a company name between and "Dispatch contact required" (§5.18; DEF-020); `filedNatTracks`, `routeFirs` (§5.31). Every other output identical to v1.2.0 on all 26 (TC-199-010). |
+| **1.3.0** | 2026-12-26 | UPD (not built in, D90, D96) | Item 5 PR 1 module PR, Exec E-27, O-TBD-5-6 = A, contract 2.7 (addendum 8): `code` and `about` on every WARN, `FINDING_CODES` (§5.28); WARNs for a slot or exemption remark that is not read (§5.29; F-137, F-138) for a release airport with no NOTAM block (§5.30; F-141) and for a page 1 alternate line that cannot be read (§5.32; F-145); `dispatchContact` reads CTC, calling, Dispatcher, dispatch desk, DSP, a company name between and "Dispatch contact required" (§5.18; DEF-020); `filedNatTracks`, `routeFirs` (§5.31). Every other output identical to v1.2.0 on all 26 (TC-199-010). |

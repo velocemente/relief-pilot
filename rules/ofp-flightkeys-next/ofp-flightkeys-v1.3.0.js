@@ -13,7 +13,8 @@
  * message are unchanged, INFO findings and the findings forwarded from the NAT ruleset too. (2) An OFP remark that
  * speaks of a slot / wheels-up time or of an exemption in no known form is told (SLOT-UNREAD, EXEMPTION-UNREAD);
  * slotTime and dotExemption are unchanged and no new form is read. (3) A release airport (page 1) with no block in
- * the NOTAM Briefing is told (AIRPORT-NOTAMS-MISSING). (4) dispatchContact also reads CTC / calling, the Dispatcher,
+ * the NOTAM Briefing is told (AIRPORT-NOTAMS-MISSING), and so is a page 1 alternate line that cannot be read
+ * (PAGE-ONE-ITEM-UNREAD, F-145). (4) dispatchContact also reads CTC / calling, the Dispatcher,
  * the dispatch desk, DSP, a company name between, and "Dispatch contact required" (DEF-020); a sentence ends at . ? !
  * and a space whatever follows. (5) Two top-level extensions: filedNatTracks { ofp, fpl } and routeFirs, filled
  * whether or not a track message is in the package. On the 26 FlightKeys packages every other output is identical to
@@ -255,7 +256,7 @@ const FINDING_CODES = Object.freeze({
   'AIRCRAFT-TYPE-UNKNOWN':           'WARN',   // 13
   'WEIGHT-UNIT-ASSUMED':             'WARN',   // 14
   'FLIGHT-DATE-DIFFERS':             'WARN',   // 15
-  'PAGE-ONE-ITEM-UNREAD':            'WARN',   // 16  about: item (DEPARTURE, DESTINATION, OUT, IN; ALTERNATE TIME with airport)
+  'PAGE-ONE-ITEM-UNREAD':            'WARN',   // 16  about: item (DEPARTURE, DESTINATION, ALTERNATE, OUT, IN; ALTERNATE TIME with airport)
   'FUEL-ROW-UNREAD':                 'WARN',   // 17  about: row
   'WEIGHT-ROW-UNREAD':               'WARN',   // 18  about: row
   'REMARKS-UNREAD':                  'WARN',   // 19
@@ -312,6 +313,8 @@ const PATTERNS = {
   // the 3-letter code may be absent ("IIII/ NAME", L22) — the correct rule,
   // not the NavBlue template (NB-F1).
   APT_LINE:        /^(ORIG|DEST|PALT|SALT|RAPT|RALT|TALT)\s+([A-Z]{4})\/([A-Z0-9]{3})?(?:\s+(.*?))?\s+([NS]\d{5}[EW]\d{6})\s+(\d{4})Z\s*$/,
+  // v1.3.0 (F-145): the start of a page 1 alternate line, readable or not; the ICAO code may be glued to the keyword
+  P1_ALT_START:    /^\s*(PALT|SALT|RAPT|RALT|TALT)(?:\b|(?=[A-Z]{4}\/))/,
   // Fuel table row, first column (rows 9–16): "NAME nnnnnn [HH.MM] …"
   FUEL_ROW:        /^(TRIP|CONT|ALT1|FRES|ADD\.AL|ADD\.LD|PCF|BALST|MINF|EXTRA|TOF|TAXI|BLOCK|REMF)\s+(\d{3,7})(?:\s+(\d{2})\.(\d{2}))?(?=\s|$)/,
   // Row 17: MINF second column (POR)-DEST — "MINF nnnnnn HH.MM .... nnnnnn HH.MM …"
@@ -866,7 +869,12 @@ function _readAirports(ctx) {
   const lines = [];
   for (const l of p1) {
     const m = PATTERNS.APT_LINE.exec(l);
-    if (!m) continue;
+    if (!m) {
+      // v1.3.0 (F-145, O-TBD-5-12 = A): an alternate line that cannot be read is told; no value is guessed
+      const alt = PATTERNS.P1_ALT_START.exec(l);
+      if (alt) add('WARN', 'altData', `${alt[1]} line on OFP page 1 not read: that alternate is missing`, 'PAGE-ONE-ITEM-UNREAD', { item: 'ALTERNATE' });
+      continue;
+    }
     let name = (m[4] || '').trim();
     let q = false;
     if (/(?:^|\s)Q$/.test(name)) { q = true; name = name.replace(/\s*Q$/, '').trim(); }

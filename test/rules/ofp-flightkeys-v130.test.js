@@ -10,6 +10,7 @@
  *   TC-199-010  on the 26: identical to v1.2.0 but code / about on WARNs and the two new fields; no new WARN
  *   TC-199-011  on the 26: filed letters on L11 only; an oceanic FIR on L08, L11, L12, L22, L23 only
  *   TC-199-020  SYNTHETIC code / about at run time; INFO findings keep three keys
+ *   TC-199-021  SYNTHETIC a page 1 alternate line that cannot be read (F-145)
  *   TC-199-030  SYNTHETIC slot remark not read (F-137)          TC-199-031  the plain "no slot" forms, and what is not one
  *   TC-199-040  SYNTHETIC exemption not read (F-138)
  *   TC-199-050  SYNTHETIC no NOTAM block (F-141)                 TC-199-051  no NOTAM Briefing at all
@@ -71,7 +72,7 @@ const OCEANIC = ['KZWY', 'LPPO', 'CZQX', 'EGGX', 'BIRD'];
 test('TC-199-001 identity: v1.3.0, contract 2.7, under ofp-flightkeys-next (file, SHA-256); v1.2.0 untouched; not built in', () => {
   assert.deepEqual([mod.RULESET_TYPE, mod.OFP_FORMAT, mod.RULESET_VERSION, mod.SCHEMA_VERSION, mod.CONTRACT_VERSION], ['ofp', 'flightkeys', '1.3.0', 2, '2.7']);
   const e = MANIFEST['ofp-flightkeys-next'];
-  assert.deepEqual([e.version, e.file, e.sha256], ['1.3.0', 'ofp-flightkeys-next/ofp-flightkeys-v1.3.0.js', 'cb92b4b32638ddb100aebed3977c7343b740b21d3da1b7692a613bc8e25da7bb']);
+  assert.deepEqual([e.version, e.file, e.sha256], ['1.3.0', 'ofp-flightkeys-next/ofp-flightkeys-v1.3.0.js', '5562d44c145387379c588df27b3ac6b25ee98656f1f96e35b9efee7212f56676']);
   assert.equal(sha(fs.readFileSync(NEW_FILE)), e.sha256, 'the module file = the manifest SHA-256');
   assert.deepEqual(NOT_BUILT_IN, ['ofp-flightkeys-next'], 'declared (D96)');
   assert.equal(checkRules(ROOT).ok, true);
@@ -120,7 +121,7 @@ test('TC-199-003 every WARN site in the source has a listed code and its about k
   const sites = addCalls(NEW_SRC).filter(isWarn), old = addCalls(OLD_SRC).filter(isWarn);
   assert.ok(old.length > 90, `the scan reads the sites (${old.length} in v1.2.0)`);
   const seen = new Set();
-  const NEW = ['AIRPORT-NOTAMS-MISSING'];
+  const isNew = a => literal(a) === 'AIRPORT-NOTAMS-MISSING' || a[4] === "{ item: 'ALTERNATE' }";      // the sites v1.2.0 does not have
   const literal = a => (/^'([A-Z-]+)'$/.exec(a[3] || '') || [])[1];
   const problems = a => {
     const code = literal(a);
@@ -140,7 +141,8 @@ test('TC-199-003 every WARN site in the source has a listed code and its about k
   // no WARN is made any other way: findings.push only in add() and for the findings of the NAT ruleset
   assert.deepEqual([...NEW_SRC.matchAll(/findings\.push\((\w+)/g)].map(m => m[1]), ['level', 'f']);
   // the sites of v1.2.0, in order, with the same level, field and message text; only the new ones are added
-  const kept = sites.filter(a => !table.includes(a) && !NEW.includes(literal(a)));
+  const kept = sites.filter(a => !table.includes(a) && !isNew(a));
+  assert.equal(sites.length, old.length + 3, 'three new sites: the remarks, the NOTAM block, the alternate line');
   assert.deepEqual(kept.map(a => a.slice(0, 3)), old.map(a => a.slice(0, 3)));
   // the codes: the table's, each used, each one row; none of another module's; no format name
   assert.deepEqual(Object.keys(mod.FINDING_CODES), Object.values(ROWS).map(r => r[0]));
@@ -207,6 +209,35 @@ test('TC-199-020 SYNTHETIC code / about at run time; INFO findings keep three ke
   // NEGATIVE: the items printed → none of these
   const ok = parse(rel([]));
   assert.equal(warns(ok, 'PAGE-ONE-ITEM-UNREAD').length + warns(ok, 'FUEL-ROW-UNREAD').length, 0);
+});
+
+test('TC-199-021 SYNTHETIC a page 1 alternate line that cannot be read is told, one per line, and no value is guessed', () => {
+  const LINE = 'PALT KCCC/CCC CHARLIE N42000W082000 0345Z';
+  const alt = (...ls) => parse(rel([], s => s.replace(LINE + '\n', ls.map(l => l + '\n').join(''))));
+  const told = r => warns(r, 'PAGE-ONE-ITEM-UNREAD').map(f => f.about);
+  const ALT = { item: 'ALTERNATE' };
+  for (const kw of ['PALT', 'SALT', 'RAPT', 'RALT', 'TALT']) {
+    const ok = `${kw} KDDD/DDD DELTA N43000W083000 0400Z`;
+    // time not printed as nnnnZ, no position, no ICAO code, keyword alone, code glued to the keyword
+    for (const bad of [ok.replace('0400Z', '----'), ok.replace(' N43000W083000', ''), ok.replace('KDDD/DDD', 'DELTA'), kw, ok.replace(' KDDD', 'KDDD')]) {
+      const r = alt(LINE, bad);
+      assert.deepEqual(told(r), [ALT], bad);
+      assert.deepEqual([r.altData, 'KDDD' in r.airportData], [alt(LINE).altData, false], `${bad}: the other alternate as before, this one not guessed`);
+    }
+    // NEGATIVE: the readable line
+    const r = alt(LINE, ok);
+    assert.deepEqual([told(r), 'KDDD' in r.airportData], [[], true], ok);
+  }
+  const two = alt('PALT KCCC/CCC CHARLIE N42000W082000 ----', 'SALT KDDD/DDD DELTA N43000W083000 ----');
+  assert.deepEqual([told(two), two.altData], [[ALT, ALT], []], 'two unread lines, two warnings');
+  assert.deepEqual(told(alt('PALT KCCC/CCC CHARLIE N42000W082000 2560Z')), [{ item: 'ALTERNATE TIME', airport: 'KCCC' }], 'NEGATIVE: a line that is read, its time is no clock time (O-TBD-5-8)');
+  // NEGATIVE: no alternate line at all; the same words elsewhere in the OFP or as part of a longer word on page 1
+  assert.deepEqual(told(alt()), []);
+  assert.deepEqual(told(rmk('SALT SPRAY NOTED', 'PALT KDDD/DDD DELTA')), [], 'in the Remarks');
+  assert.deepEqual(told(parse(rel([], s => s.replace('MORA 3000', 'TALT KDDD\nMORA 3000')))), [], 'on a later release page');
+  assert.deepEqual(told(alt(LINE, 'SALTY DCT BBBBB')), []);
+  // the briefing: a SALT line in a NOTAM text
+  assert.deepEqual(told(parse(S5.input(S5.release(), [S5.notamPage(['COMPANY NOTAMS', 'SALT TESTVILLE AREA'])]))), []);
 });
 
 test('TC-199-030 SYNTHETIC slot remark not read: told once per remark, slotTime unchanged; the six known forms are not told', () => {
