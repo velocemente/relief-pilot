@@ -1,11 +1,11 @@
 # FlightKeys OFP Parser — Revision Ledger
 
-**File Standard:** `RPT-OFP-FlightKeys-RevisionLedger-UPD-20261208-v1.11.md` (supersedes ledger v1.10 of 23 Nov)
-**Module:** `ofp-flightkeys` — built in: `rules/ofp-flightkeys/ofp-flightkeys-v1.1.1.js` (key `ofp-flightkeys`, since the DEF-013 integration PR); next: `rules/ofp-flightkeys-next/ofp-flightkeys-v1.2.0.js` (key `ofp-flightkeys-next`, not built in, D90, D96); frozen: `test/oracle/ofp-flightkeys-v1.1.0.js`, `-v1.0.1.js`, `-v1.0.0.js`, `-v0.4.0.js`
-**Current Version:** 1.2.0 (Sprint 1b PR-1 module PR, contract 2.6; not built in until its integration PR, D90); the app runs 1.1.1
+**File Standard:** `RPT-OFP-FlightKeys-RevisionLedger-UPD-20261226-v1.12.md` (supersedes ledger v1.11 of 8 Dec)
+**Module:** `ofp-flightkeys` — built in: `rules/ofp-flightkeys/ofp-flightkeys-v1.2.0.js` (key `ofp-flightkeys`, since Sprint 1b PR-2); next: `rules/ofp-flightkeys-next/ofp-flightkeys-v1.3.0.js` (key `ofp-flightkeys-next`, not built in, D90, D96); frozen: `test/oracle/ofp-flightkeys-v1.1.1.js`, `-v1.1.0.js`, `-v1.0.1.js`, `-v1.0.0.js`, `-v0.4.0.js`
+**Current Version:** 1.3.0 (item 5 PR 1 module PR, contract 2.7; not built in until its integration PR, D90); the app runs 1.2.0
 **Contents:** `parseFlightKeys()`. Release rows 1–23, 29–31, 33, 34, 36, 39–41 (v0.1.0) plus rows 24–28, 32, 32a, 35 and the Appendix B release/remarks extensions (v0.2.0) of field map v1.1, the briefing (v0.3.0, step 5d, D64): rows 37, 38, 43–45, 48, 50, and the rest of the briefing package (v0.4.0, step 5d-2, O-33 … O-45): rows 42, 46, 47, 49, Company NOTAMs, hazards, PACOTS; airport NOTAM type headings for NOTAM v1.14.0 (D67); the Exec answers O-46 … O-49 (K-11) and O-50 … O-52 (K-12); v1.0.0 (step 5e-1 PR 1): the NAT call with `{ filed, findings }`, NAT findings forwarded (O-68), version-free deferred INFO (O-84) (K-13).; v1.0.1 (step 5e-2): crew-facing finding texts without internal references (O-100) (K-14). v1.1.0 (step 5f module PR A, K-15): the Volcanic Ash Advisories page (`volcanicAsh`, O-169), RAIM remarks (O-172), every printed Contact Dispatch text (O-175, O-183), O-117, perishables only on YES (O-129, O-182). Contract 2.5. v1.1.1 (DEF-013, K-16): `dispatchContact` = `{ category, remark }` from the OFP Remarks only. v1.2.0 (Sprint 1b PR-1, K-17): `sections[]` — `headingTop` on every entry and the `wxCharts` section from the new input flag `pages[].hasImage`. Contract 2.6.
-**QA Status:** TC-160 20/20, TC-161 27/27, TC-162 22/22, TC-163 28/28, TC-164 14/14, TC-175 10/10, TC-180 19/19 PASS on the 26 FlightKeys fixtures; independent QA of v1.1.0: CHANGES-REQUESTED (F-01, F-03), fix round 1 applied, re-QA pending; v1.1.1: TC-183 18/18 PASS (independent QA pending); v1.2.0: TC-187 20/20 PASS (independent QA pending)
-**Last Updated:** 2026-12-08
+**QA Status:** TC-160 20/20, TC-161 27/27, TC-162 22/22, TC-163 28/28, TC-164 14/14, TC-175 10/10, TC-180 19/19 PASS on the 26 FlightKeys fixtures; independent QA of v1.1.0: CHANGES-REQUESTED (F-01, F-03), fix round 1 applied, re-QA pending; v1.1.1: TC-183 18/18 PASS (independent QA pending); v1.2.0: TC-187 20/20 PASS; v1.3.0: TC-199 18/18 PASS (independent QA pending)
+**Last Updated:** 2026-12-26
 
 ---
 
@@ -13,16 +13,29 @@
 
 | Metric | Value |
 |:-------|:------|
-| Total entries | 17 (K-01 … K-17) |
-| Current Version | 1.2.0 (next, not built in); 1.1.1 built in |
+| Total entries | 18 (K-01 … K-18) |
+| Current Version | 1.3.0 (next, not built in); 1.2.0 built in |
 | Sources | Field map `SPRINT-OFP-FlightKeysMigration-REF-20261113-v1.1`, since K-09 v1.2 (`…-UPD-20261118-v1.2-FieldMap.md`) (rows, SME-1 … SME-23, SME-3a, SME-18a); `rules/ofp-navblue` v2.0.1 (contract and NavBlue rules, FK-P); `rules/icao-fpl` v1.0.0; `rules/aircraft-profile` v1.0.0; 5b-1 QA on relief-pilot #60 (F3, F4); QA of relief-pilot #62 (F1–F4); Exec decisions D63, D63a; the Exec's 8 truth sheets (Rev 00) |
-| Masters reconciled | v1.1.0: none yet — published to the Drive after its own QA, before its integration PR (D90, CLAUDE.md rule 14); it must be byte-identical to `rules/ofp-flightkeys-next/ofp-flightkeys-v1.1.0.js` (SHA-256 in `rules/manifest.json`). v1.0.1: as K-14 v1.1.1: none yet — published to the Drive after its own QA, before its integration PR (D90, CLAUDE.md rule 14); it must be byte-identical to `rules/ofp-flightkeys-next/ofp-flightkeys-v1.1.1.js` (SHA-256 in `rules/manifest.json`). v1.2.0: none yet — published to the Drive after its own QA, before its integration PR (D90, CLAUDE.md rule 14); it must be byte-identical to `rules/ofp-flightkeys-next/ofp-flightkeys-v1.2.0.js` (SHA-256 in `rules/manifest.json`); it is not uploaded to `00_General Rulesets` by this PR. |
+| Masters reconciled | v1.1.0: none yet — published to the Drive after its own QA, before its integration PR (D90, CLAUDE.md rule 14); it must be byte-identical to `rules/ofp-flightkeys-next/ofp-flightkeys-v1.1.0.js` (SHA-256 in `rules/manifest.json`). v1.0.1: as K-14 v1.1.1: none yet — published to the Drive after its own QA, before its integration PR (D90, CLAUDE.md rule 14); it must be byte-identical to `rules/ofp-flightkeys-next/ofp-flightkeys-v1.1.1.js` (SHA-256 in `rules/manifest.json`). v1.2.0: none yet — published to the Drive after its own QA, before its integration PR (D90, CLAUDE.md rule 14); it must be byte-identical to `rules/ofp-flightkeys-next/ofp-flightkeys-v1.2.0.js` (SHA-256 in `rules/manifest.json`); it is not uploaded to `00_General Rulesets` by this PR. v1.3.0: none yet; published after its own QA, before its integration PR; it must be byte-identical to `rules/ofp-flightkeys-next/ofp-flightkeys-v1.3.0.js`. |
 | Gate Status | release version; gate O-68 met on the module side (the crew display is PR 2, O-76) |
-| Integration | v1.1.0 **not built in** (D90, D96: this module PR A, then the advisory-rules module PR B, then the integration and display PR); declared in `test/lib/not-built-in.js`. The app keeps v1.0.1 (built in by display PR 1, O-116), routed as K-13 / K-14 **v1.1.1 not built in** (DEF-013; module PR, then an integration PR for the display, the group's open state and flights saved under 1.10.0, O-D); declared in `test/lib/not-built-in.js`. v1.1.1 built in by the DEF-013 integration PR. **v1.2.0 not built in** (Sprint 1b PR-1 module PR; PR-2 builds it in and adds the image check to the app's reader); declared in `test/lib/not-built-in.js`. |
+| Integration | v1.1.0 **not built in** (D90, D96: this module PR A, then the advisory-rules module PR B, then the integration and display PR); declared in `test/lib/not-built-in.js`. The app keeps v1.0.1 (built in by display PR 1, O-116), routed as K-13 / K-14 **v1.1.1 not built in** (DEF-013; module PR, then an integration PR for the display, the group's open state and flights saved under 1.10.0, O-D); declared in `test/lib/not-built-in.js`. v1.1.1 built in by the DEF-013 integration PR. **v1.2.0 not built in** (Sprint 1b PR-1 module PR; PR-2 builds it in and adds the image check to the app's reader); declared in `test/lib/not-built-in.js`. v1.2.0 built in by Sprint 1b PR-2. **v1.3.0 not built in** (item 5 PR 1; PR 3 builds it in with `advisory-rules`); declared in `test/lib/not-built-in.js`. |
 
 ---
 
 ## History
+
+### K-18 — v1.3.0: keys on the WARNs, unread slot / exemption remarks, missing NOTAM blocks, more Dispatch forms, NAT facts (item 5 PR 1 module PR) (2026-12-26)
+
+**Type:** UPD · **Brief:** `SPRINT-OFP-5PR1AlertInputs-NEW-20261226-v1.0` (Exec E-27, O-TBD-5-6 = A; base v1.2.0) · **contract 2.7** (addendum 8) · not built in (D90, D96)
+- **Keys (SPEC §5.28):** `code` and `about` on every WARN the module raises itself: 102 sites, 49 codes, exported as `FINDING_CODES`. `level`, `field` and `message` unchanged; INFO and forwarded NAT findings unchanged. What is shown is decided by `advisory-rules` (PR 2), never here (D88).
+- **Not read, now told (§5.29; F-137, F-138):** an OFP remark that speaks of a slot or an exemption in no known form. `slotTime` and `dotExemption` unchanged.
+- **NOTAM block (§5.30; F-141):** a page 1 airport with no block in the NOTAM Briefing.
+- **Contact Dispatch (§5.18; DEF-020):** CTC, calling, Dispatcher, dispatch desk, DSP, a company name of up to three words, "Dispatch contact required"; a sentence ends at `.` `?` `!` and a space.
+- **NAT facts (§5.31):** `filedNatTracks`, `routeFirs`.
+- **On the 26 (TC-199-010, 011, 064), against v1.2.0:** every field and finding identical but `code` / `about` and the two fields; no new WARN; `dispatchContact`, `slotTime`, `dotExemption` and `ofpRemarks` unchanged.
+- **Found, not changed:** F-144 (a second slot limit or exemption in a known form is dropped with no word), F-145 (a page 1 alternate line that cannot be read is left out with no word). Both as in v1.2.0.
+- **Tests:** TC-199-001 … 090 (`test/rules/ofp-flightkeys-v130.test.js`, 18 tests). Older tests that asserted "no `*-next` key" accept the declared key.
+- **Unchanged:** `index.html`, `src/`, `build/`, `tools/`, `sw.js`, `manifest.json`, every built-in module, every golden.
 
 ### K-17 — v1.2.0: sections — `headingTop` on every entry, the `wxCharts` section (Sprint 1b PR-1 module PR) (2026-12-08)
 
@@ -255,6 +268,9 @@
 | O-16 | ~~Field map §1.1 L16 / L18~~ **Closed (Exec, 18 Nov): field map v1.2** (K-09) | — |
 | O-17 | ~~Repeated NOTAM IDs~~ **Closed (Exec, 18 Nov): field map v1.2 row 44, grammar v1.1 §A.5** (K-09) | — |
 | O-18 | The app must pass `options.notamRules` at integration (Exec, 18 Nov: 5e) | integration brief (5e) |
+| O-TBD-5-8, O-TBD-5-9 | `about` for an alternate's time, and for a FIR or the Company NOTAMs in row 30: as built, PR 2 words them (K-18) | Exec |
+| O-TBD-5-10 (F-144) | A second slot limit or exemption: tell it (recommended), read both, or leave (K-18) | Exec |
+| O-TBD-5-11 | "Do not depart until you contact Dispatch", "Contact Dispatch if … not required": read as REQUIRED (recommended) or leave (K-18) | Exec |
 | R1 … R5, O-C, O-D (DEF-013) | **Closed (Exec, 23 Nov):** applied in v1.1.1 (K-16). Open for the integration PR: the display, the group's open state, flights saved under 1.10.0 | integration PR |
 | O-19 | ~~Weather order~~ **Closed (Exec D65, 18 Nov): `weather` unchanged, `weatherRaw` in the FlightKeys order** (K-09) | — |
 | O-20 | Sections: names and order at the Exec's visual check (Exec, 18 Nov: step 6) | step 6 |
