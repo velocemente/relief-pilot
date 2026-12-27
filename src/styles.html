@@ -1212,6 +1212,8 @@ body {
 }
 @media (max-width: 350px) {
   .fw-grid .data-label { font-size: var(--type-caption); min-width: 44px; }
+}
+@media (max-width: 374px) {   /* with ballast, 17 px values need a 375 px screen */
   .fw-grid.has-ballast .data-label { font-size: var(--type-overline); min-width: 40px; }
   .fw-grid.has-ballast .data-value { font-size: var(--type-caption); }
   .fw-ballast { padding: var(--sp2) 6px; }
@@ -1279,9 +1281,9 @@ body {
 @media (max-width: 560px) {
   .desc-apt-role { flex-shrink: 1; }   /* DEST ALT, EN ROUTE ALT: a second line instead of a cut label */
 }
-/* 320 px: a NOTES status row with NOTAM, WX, CURFEW and EWINS AUTH takes a second line instead of being cut,
+/* Under 375 px: a NOTES status row with NOTAM, WX, CURFEW and EWINS AUTH takes a second line instead of being cut,
    and so does the filed track and TMI in the Track Message heading */
-@media (max-width: 350px) {
+@media (max-width: 374px) {
   .notes-apt-row, .nat-tm-header { flex-wrap: wrap; }
 }
 .curfew-row {

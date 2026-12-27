@@ -18,7 +18,7 @@ const { loadApp } = require('../harness');
 
 const HTML = fs.readFileSync(process.env.PB_INDEX_HTML || path.resolve(__dirname, '..', '..', 'index.html'), 'utf8');
 const SRC  = path.resolve(__dirname, '..', '..', 'src');
-const WIDTHS = [320, 350, 351, 375, 390, 440, 441, 520, 521, 560, 561, 600, 601, 820, 1180];
+const WIDTHS = [320, 350, 351, 374, 375, 390, 440, 441, 520, 521, 560, 561, 600, 601, 820, 1180];
 
 // ══ The style rules at a width ════════════════════════════════════════════════
 const RULES = [];   // { sels, decl: [[prop, value]], min, max, at }
@@ -100,7 +100,7 @@ function preflight(o) {
     togwActual: 299000, togwLimit: 310000, ldgwLimit: 220000, zfwIncrFactor: 0, addlFfAdj: null }, o);
   return app.renderPreflightPhase();
 }
-test('S2b PR 2 part 2 (rule 6): Fuel & Weight columns are as wide as their content up to 440 px; ballast has its own sizes up to 350', () => {
+test('S2b PR 2 part 2 (rule 6): Fuel & Weight columns are as wide as their content up to 440 px; ballast has its own sizes up to 374', () => {
   const label = '.fw-grid .data-label', b = '.fw-grid.has-ballast';
   each(441, 1180, w => {
     assert.equal(css('.fw-grid', w)['grid-template-columns'], '1fr 1fr'); assert.equal(px(css('.fw-grid', w).gap, w), '16px');
@@ -112,9 +112,10 @@ test('S2b PR 2 part 2 (rule 6): Fuel & Weight columns are as wide as their conte
     assert.equal(css('.fw-grid .data-row', w).gap, '6px'); assert.equal(css(label, w)['white-space'], 'nowrap');
     assert.equal(css(label, w)['min-width'], w <= 350 ? '44px' : '48px');
   });
-  each(351, 440, w => assert.deepEqual([css(label, w)['font-size'], css(`${b} .data-label`, w), css(`${b} .data-value`, w)], [undefined, {}, {}], `${w}: 17 px`));
-  each(320, 350, w => {
-    assert.equal(size(label, w), '15px');
+  each(351, 440, w => assert.equal(css(label, w)['font-size'], undefined, `${w}: 17 px`));
+  each(320, 350, w => assert.equal(size(label, w), '15px'));
+  each(375, 440, w => assert.deepEqual([css(`${b} .data-label`, w), css(`${b} .data-value`, w)], [{}, {}], `${w}: 17 px with ballast too`));
+  each(320, 374, w => {
     assert.deepEqual([size(`${b} .data-label`, w), css(`${b} .data-label`, w)['min-width'], size(`${b} .data-value`, w)], ['13px', '40px', '15px']);
     assert.deepEqual(sides('.fw-ballast', w), ['6px', '6px']);
   });
@@ -164,7 +165,7 @@ test('S2b PR 2 part 3 (rule 6): on a narrow screen the airport words stand under
     assert.equal(css('.cat-restr-row', w)['flex-wrap'], 'nowrap', 'the restriction wraps beside its label');
   });
   for (const w of WIDTHS) assert.equal(css('.apt-wx-window span', w)['white-space'], 'nowrap', 'the time window never breaks inside');
-  each(320, 350, w => { for (const s of ['.notes-apt-row', '.nat-tm-header']) assert.equal(css(s, w)['flex-wrap'], 'wrap', `${s} at ${w}`); });
+  each(320, 374, w => { for (const s of ['.notes-apt-row', '.nat-tm-header']) assert.equal(css(s, w)['flex-wrap'], 'wrap', `${s} at ${w}`); });
 });
 
 // ══ Criteria 5 and 7, part 4: the flight header and the top bars ══════════════
