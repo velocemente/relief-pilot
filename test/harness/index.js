@@ -143,6 +143,7 @@ function loadApp({ html, storageData, domModel } = {}) {
 
   const stub = makeStub();
   const dom = domModel ? makeDomModel(src, src.indexOf(scripts[mainIdx]), stub) : null;
+  const listeners = [];   // { on: 'document' | 'window', type, fn }: what the app registered, for a test to call
   const doc = new Proxy({
     getElementById: dom ? dom.getElementById : () => stub,
     querySelector: () => stub,
@@ -151,7 +152,7 @@ function loadApp({ html, storageData, domModel } = {}) {
     getElementsByTagName: () => [],
     createElement: () => stub,
     createTextNode: () => stub,
-    addEventListener: (type, fn) => { if (dom && type === 'DOMContentLoaded') dom.listeners.push(fn); },
+    addEventListener: (type, fn) => { listeners.push({ on: 'document', type, fn }); if (dom && type === 'DOMContentLoaded') dom.listeners.push(fn); },
     removeEventListener: () => {},
     body: stub,
     documentElement: stub,
@@ -188,7 +189,7 @@ function loadApp({ html, storageData, domModel } = {}) {
     fetch: () => Promise.reject(new Error('network disabled in tests')),
     matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
     getComputedStyle: () => stub,
-    addEventListener: () => {}, removeEventListener: () => {},
+    addEventListener: (type, fn) => { listeners.push({ on: 'window', type, fn }); }, removeEventListener: () => {},
     alert() {}, confirm: () => false, prompt: () => null,
     performance: { now: () => 0 },
     URL, URLSearchParams, TextEncoder, TextDecoder,
@@ -233,7 +234,7 @@ function loadApp({ html, storageData, domModel } = {}) {
     }
     api.notamEngine = file;
   }
-  const out = { ...api, sandbox, document: doc, fireDomReady: dom ? dom.fireDomReady : () => {} };
+  const out = { ...api, sandbox, document: doc, listeners, fireDomReady: dom ? dom.fireDomReady : () => {} };
   // evalNotams() called as src/airports.html evalAirport() calls it (test/lib/acft.js): the profile is
   // built by the app's own AircraftProfile module from the ICAO type string, and getWingspan is passed.
   // Goes to out.evalNotams, so PB_NOTAM_ENGINE (a second NOTAM module copy) is honoured.

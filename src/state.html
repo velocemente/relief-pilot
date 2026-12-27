@@ -690,6 +690,7 @@ function resetStateForNewFlight() {
   _pdfDocProxy = null;
   _aptAlerts.clear(); _aptAlertCause.clear(); _aptAlertScroll = false; _aptAlertIcon = false; _aptAlertSyncTab();   // Item 4: no status-change alert carries to another flight
   _aptAlertTextsDrop();   // D-TBD-4-6 (Q67 B)
+  if (_rawTextSeq !== null) closeRawText();   // D-TBD-2b-14: also when the import is then refused and nothing is redrawn
   _fcirActive = false;
   _hdrCollapsed = false;
   window._flightDateISO = '';

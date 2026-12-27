@@ -1448,8 +1448,10 @@ body {
   font-family: var(--font-mono); font-size: var(--type-caption); line-height: 1.5;
   color: var(--label2); white-space: pre-wrap; word-break: break-all;
   background: var(--fill4); border-radius: var(--r-sm);
-  padding: var(--sp2) var(--sp3); margin: 2px 0 var(--sp2);
+  padding: var(--sp2) 6px; margin: 2px 0 var(--sp2);   /* D-TBD-2b-15: a line of 80 characters stands on one line at 820 px */
 }
+/* The printed texts that open the pop-out (openRawText); Safari sends their taps to the page only with this */
+.notam-raw-text, [id^="enr-notam-"] > pre { cursor: pointer; }
 .notam-dot {
   width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
 }
@@ -2437,6 +2439,22 @@ body {
     <div class="oei-sheet-title" style="flex-shrink:0">OFP Alerts</div>
     <div class="callout-text" id="ofpAlertsBody" style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch"><!-- populated by openOfpAlerts() --></div>
     <button class="oei-cancel-btn" onclick="closeOfpAlerts()" style="flex-shrink:0">Done</button>
+  </div>
+</div>
+
+<!-- D-TBD-2b-14 (Sketch 18): a printed text as printed, every line whole (opened by a tap on the text: openRawText) -->
+<div class="oei-overlay" id="rawTextOverlay" onclick="closeRawText(event)">
+  <div class="oei-sheet" onclick="event.stopPropagation()" style="max-height:70vh;display:flex;flex-direction:column;padding-left:8px;padding-right:8px">
+    <div class="oei-sheet-title" id="rawTextTitle" style="flex-shrink:0;padding-left:6px;padding-right:6px;overflow-wrap:anywhere"></div>
+    <div id="rawTextBox"
+      style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+             background:var(--fill4);border-radius:var(--r-md);
+             padding:var(--sp2) 6px;min-height:80px">
+      <pre id="rawTextBody"
+        style="font-family:var(--font-mono);font-size:15px;line-height:1.5;
+               color:var(--label);white-space:pre-wrap;word-break:break-all"></pre>
+    </div>
+    <button class="oei-cancel-btn" onclick="closeRawText()" style="flex-shrink:0">Done</button>
   </div>
 </div>
 
@@ -7996,6 +8014,7 @@ function resetStateForNewFlight() {
   _pdfDocProxy = null;
   _aptAlerts.clear(); _aptAlertCause.clear(); _aptAlertScroll = false; _aptAlertIcon = false; _aptAlertSyncTab();   // Item 4: no status-change alert carries to another flight
   _aptAlertTextsDrop();   // D-TBD-4-6 (Q67 B)
+  if (_rawTextSeq !== null) closeRawText();   // D-TBD-2b-14: also when the import is then refused and nothing is redrawn
   _fcirActive = false;
   _hdrCollapsed = false;
   window._flightDateISO = '';
@@ -15990,6 +16009,7 @@ function renderNote() {
   wireNotePads();
   _revisionSheetSync();
   _ofpAlertsSheetSync();
+  _rawTextSheetSync();
 }
 
 // ── D-TBD-2b-6: the collapsible flight header, up to 600 px (the width decides in CSS) ──
@@ -19217,6 +19237,107 @@ function renderAptRaw(icao) {
   }
   return h ? `<div class="apt-issues-list"><div class="notam-groups">${h}</div></div>` : '';
 }
+
+// ── The pop-out for printed text (D-TBD-2a-2, D-TBD-2b-14: Sketch 18) ─────────
+// A tap on a printed text (.notam-raw-text; the Company NOTAM groups on Enroute) that has a line too long for its
+// place opens the same text in the bottom sheet, as large as every printed line still stands on one line, at most
+// 15 px. A text whose lines all fit: the tap does nothing. The text in place is only read, never changed.
+const _RAW_TEXTS = 'pre.notam-raw-text, [id^="enr-notam-"] > pre';
+const _RAW_TEXT_PX = 15;
+// The open sheet's flight (its _loadSeq); null: closed.
+let _rawTextSeq = null;
+// Measures el's text on a hidden copy: fits(size, width) is true when no printed line breaks at that size in that
+// width. The drawn height is counted in lines of a whole 20 px (a line height of 1.5 is rounded at odd sizes).
+function _rawTextRuler(el) {
+  const r = document.createElement('pre');
+  r.append(...Array.from(el.childNodes, n => n.cloneNode(true)));
+  r.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;font-family:var(--font-mono);line-height:20px;white-space:pre-wrap;word-break:break-all';
+  document.body.appendChild(r);
+  const lines = r.textContent.replace(/\n$/, '').split('\n').length;
+  return {
+    fits: (size, width) => {
+      r.style.fontSize = `${size}px`; r.style.width = `${width}px`;
+      return Math.round(r.getBoundingClientRect().height / 20) === lines;
+    },
+    remove: () => r.remove(),
+  };
+}
+// Does every printed line of the shown text stand on one line where it is? Not known: no, so that it can be opened.
+function _rawTextFitsInPlace(el) {
+  let ruler = null;
+  try {
+    const cs = getComputedStyle(el);
+    ruler = _rawTextRuler(el);
+    return ruler.fits(parseFloat(cs.fontSize), el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+  } catch (e) { return false; } finally { if (ruler) ruler.remove(); }
+}
+// The sheet's text size, in steps of 0.05 px. It cannot be worked out: 15 px, and the long lines wrap as in place.
+function _rawTextFit() {
+  const body = document.getElementById('rawTextBody');
+  let size = _RAW_TEXT_PX, ruler = null;
+  try {
+    const width = body.getBoundingClientRect().width;
+    ruler = _rawTextRuler(body);
+    const fits = n => ruler.fits(n / 20, width);
+    let lo = 20, hi = _RAW_TEXT_PX * 20;
+    if (!fits(hi) && fits(lo)) {
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fits(mid)) lo = mid; else hi = mid; }
+      size = lo / 20;
+    }
+  } catch (e) { size = _RAW_TEXT_PX; } finally { if (ruler) ruler.remove(); }
+  body.style.fontSize = `${size}px`;
+}
+// title: plain text; el: the shown element, whose content is copied as it is (the waypoint marks with it).
+function openRawText(title, el) {
+  document.getElementById('rawTextTitle').textContent = title;
+  document.getElementById('rawTextBody').replaceChildren(...Array.from(el.childNodes, n => n.cloneNode(true)));
+  document.getElementById('rawTextOverlay').classList.add('open');
+  document.getElementById('rawTextBox').scrollTop = 0;
+  _rawTextSeq = _loadSeq;
+  _rawTextFit();
+}
+function closeRawText(e) {
+  if (e && e.target !== document.getElementById('rawTextOverlay')) return;
+  document.getElementById('rawTextOverlay').classList.remove('open');
+  document.getElementById('rawTextBody').replaceChildren();
+  _rawTextSeq = null;
+}
+// Called by renderNote(), as _ofpAlertsSheetSync(): another flight opened or imported, or a revised OFP loaded,
+// closes the sheet; the same flight redrawn leaves it as it is. An import closes it at its first step already
+// (resetStateForNewFlight()).
+function _rawTextSheetSync() {
+  if (_rawTextSeq !== null && _rawTextSeq !== _loadSeq) closeRawText();
+}
+// The title: the airport and the label of the row or group the text is under; on Enroute the label alone.
+function _rawTextTitle(el) {
+  const own = el.previousElementSibling;
+  const hdr = own && own.classList.contains('notam-item-hdr') ? own : el.parentElement.previousElementSibling;
+  const lbl = hdr && hdr.querySelector('.notam-item-label, .notam-group-label');
+  const card = el.closest('.apt-card');
+  return [card ? card.id.replace(/^apc-/, '') : '', lbl ? lbl.textContent.trim() : ''].filter(Boolean).join(' · ');
+}
+// Text is selected in el (long press): a tap is about the selection, not about the pop-out.
+function _rawTextSelected(el) {
+  const sel = window.getSelection();
+  return !!(sel && !sel.isCollapsed && sel.containsNode(el, true));
+}
+let _rawTextHeld = false;   // it was when the finger went down: that tap ends the selection
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest(_RAW_TEXTS);
+  _rawTextHeld = !!el && _rawTextSelected(el);
+});
+document.addEventListener('click', e => {
+  const el = e.target.closest(_RAW_TEXTS);
+  if (!el || _rawTextHeld || _rawTextSelected(el)) return;
+  if (!el.textContent.trim() || el.textContent === _RAW_MISSING || _rawTextFitsInPlace(el)) return;
+  openRawText(_rawTextTitle(el), el);
+});
+window.addEventListener('resize', () => {   // the size is worked out again; the crew's place in the text stays
+  if (_rawTextSeq === null) return;
+  const box = document.getElementById('rawTextBox'), at = box.scrollTop / box.scrollHeight;
+  _rawTextFit();
+  box.scrollTop = at * box.scrollHeight;
+});
 
 function buildAirportCards() {
   _aptAlertTextsDrop();   // D-TBD-4-6 (Q67 B): a redraw leaves no alert text to close
