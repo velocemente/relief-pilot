@@ -17,16 +17,20 @@ function renderNote() {
     const _numM  = S.fltNum.match(/^[A-Z]{2,4}(\d+)/i);
     const _num   = _numM ? _numM[1] : '';
     const _heavy = S.isHeavy ? ' Heavy' : '';
-    hero = `<div class="flt-callsign-hero">${esc(S.verbalCallsign)} ${esc(_num)}${esc(_heavy)}</div>`;
+    hero = `<div class="flt-callsign-hero">${renderHeaderToggle(`${esc(S.verbalCallsign)} ${esc(_num)}${esc(_heavy)}`)}</div>`;
   }
   sh += renderRevisionHeader(hero);
   // Flight ID row: Flight ID left + share button right / Date below
-  sh += `<div class="flt-header-row">`;
+  // D-TBD-2b-6: collapsed, a row marked hdr-keep stays: "Operating date needed" (D57), and the Flight ID line, which
+  // carries the arrow, on a flight without a callsign.
+  const keep = on => on ? ' hdr-keep' : '';
+  sh += `<div class="flt-header-row${keep(!hero || !S.date)}${hero ? '' : ' flt-no-callsign'}">`;
   sh += `<div class="flt-header-left">`;
-  sh += `<div class="flt-id-row">`;
-  sh += `<span class="flt-id${_fcirActive ? ' fcir-active' : ''}">${esc(S.fltNum || '------')}</span>`;
+  sh += `<div class="flt-id-row${keep(!hero)}">`;
+  const fltId = `<span class="flt-id${_fcirActive ? ' fcir-active' : ''}">${esc(S.fltNum || '------')}</span>`;
+  sh += hero ? fltId : renderHeaderToggle(fltId);
   sh += `</div>`;
-  sh += `<div class="flt-date-row">`;
+  sh += `<div class="flt-date-row${keep(!S.date)}">`;
   // D57 (O-106): no readable flight date → "Operating date needed" in the date slot; a tap opens
   // the date pop-up (also for a date the crew entered, to correct it).
   if (!S.date || S.dateEnteredByCrew) {
@@ -51,6 +55,7 @@ function renderNote() {
   });
   sh += `</div>`;
   document.getElementById('briefingStickyHeader').innerHTML = sh;
+  _headerCollapseSync();
 
   // ── Scrolling body: phase-specific card ──
   const phase = S.activePhase || 'preflight';
@@ -68,6 +73,24 @@ function renderNote() {
   wireNotePads();
   _revisionSheetSync();
   _ofpAlertsSheetSync();
+}
+
+// ── D-TBD-2b-6: the collapsible flight header, up to 600 px (the width decides in CSS) ──
+// The line that opens and closes it (html: escaped by the caller). Above 600 px the text alone, as it was; up to
+// 600 px the whole line is a button with the arrow at its right end. Both are in the markup, one is shown.
+function renderHeaderToggle(html) {
+  return `<span class="hdr-wide">${html}</span><button class="hdr-narrow flt-hdr-toggle" aria-expanded="${!_hdrCollapsed}" onclick="toggleFlightHeader()">`
+    + `<span class="flt-hdr-text">${html}</span><span class="flt-hdr-arrow" aria-hidden="true"><span class="flt-hdr-dn">${CHEV_DN}</span><span class="flt-hdr-rt">${CHEV_RT}</span></span></button>`;
+}
+// No redraw: the page below keeps its scroll position and what is being typed.
+function toggleFlightHeader() {
+  _hdrCollapsed = !_hdrCollapsed;
+  _headerCollapseSync();
+  const btn = document.querySelector('#briefingStickyHeader .flt-hdr-toggle');
+  if (btn) btn.setAttribute('aria-expanded', String(!_hdrCollapsed));
+}
+function _headerCollapseSync() {
+  document.getElementById('briefingStickyHeader').classList[_hdrCollapsed ? 'add' : 'remove']('hdr-collapsed');
 }
 
 // ── Item 6 PR 3: the revised OFP on the screen ────────────────────────────

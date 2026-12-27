@@ -58,6 +58,10 @@ function calcInflightRest() {
   };
 }
 
+// The arrow pair of a card that opens and closes; also the flight header's (renderHeaderToggle)
+const CHEV_DN = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
+const CHEV_RT = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>`;
+
 function renderBlockList(blocks, fmtZ, fmtDur) {
   let h = `<div style="display:flex;flex-direction:column;gap:var(--sp2)">`;
   blocks.forEach(b => {
@@ -123,8 +127,6 @@ function renderInflightRestModule() {
   const hasEnough = opCount >= 3;
 
   const cardCollapsed = !!S.restCardCollapsed;
-  const CHEV_DN = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
-  const CHEV_RT = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>`;
 
   let h = `<div class="subcard" id="inflightRestCard">`;
 

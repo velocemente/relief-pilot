@@ -629,6 +629,10 @@ let _aptAlertTexts  = new Map();
 
 // Recalculate DEST ETA and all alt ETAs from current outZ
 // ── IMPORTANT: New flight = clean slate. No data carries between flights. ──
+// D-TBD-2b-6: the flight header collapsed by the crew, on a narrow screen (up to 600 px: CSS). For the open flight
+// only: not in S, so not saved; every flight opens with the full header (resetStateForNewFlight()).
+let _hdrCollapsed = false;
+
 // resetStateForNewFlight() wipes every field so the previous flight's
 // crew-entered values (ATIS, parking, notes, STAB, GA, FCIR, scratchpad)
 // never bleed into a new import.
@@ -687,6 +691,7 @@ function resetStateForNewFlight() {
   _aptAlerts.clear(); _aptAlertCause.clear(); _aptAlertScroll = false; _aptAlertIcon = false; _aptAlertSyncTab();   // Item 4: no status-change alert carries to another flight
   _aptAlertTextsDrop();   // D-TBD-4-6 (Q67 B)
   _fcirActive = false;
+  _hdrCollapsed = false;
   window._flightDateISO = '';
   _tlClear();
   clearOFPPanel();

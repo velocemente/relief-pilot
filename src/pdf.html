@@ -430,7 +430,7 @@ function _ofpRevise(next, prev, read, answered) {
 // it back. (The reset and the import replace these objects; they never change the old ones in place.)
 function _ofpReviseUndo() {
   const s = { ...S }, apt = airportData, tl = JSON.parse(JSON.stringify(_tl)), seq = _loadSeq;
-  const g = { pdfArrayBuffer, pdfRawText, pdfPages, _rawViews, _ofpTexts, _ofpPills, _pdfDocProxy, _fcirActive,
+  const g = { pdfArrayBuffer, pdfRawText, pdfPages, _rawViews, _ofpTexts, _ofpPills, _pdfDocProxy, _fcirActive, _hdrCollapsed,
               iso: window._flightDateISO, alerts: [..._aptAlerts], cause: JSON.parse(JSON.stringify([..._aptAlertCause])), icon: _aptAlertIcon, scroll: _aptAlertScroll };
   let saved = null;
   try { saved = localStorage.getItem('rp_flights'); } catch (e) {}
@@ -438,7 +438,7 @@ function _ofpReviseUndo() {
     Object.keys(S).forEach(k => { delete S[k]; });
     Object.assign(S, s);
     airportData = apt; _tl = tl; _loadSeq = seq;
-    ({ pdfArrayBuffer, pdfRawText, pdfPages, _rawViews, _ofpTexts, _ofpPills, _pdfDocProxy, _fcirActive } = g);
+    ({ pdfArrayBuffer, pdfRawText, pdfPages, _rawViews, _ofpTexts, _ofpPills, _pdfDocProxy, _fcirActive, _hdrCollapsed } = g);
     window._flightDateISO = g.iso;
     _aptAlerts.clear(); g.alerts.forEach(i => _aptAlerts.add(i));
     _aptAlertCause.clear(); g.cause.forEach(([i, c]) => _aptAlertCause.set(i, c));

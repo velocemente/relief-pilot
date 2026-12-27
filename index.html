@@ -1157,6 +1157,27 @@ body {
   .etops-date-stack .etops-hdr-inline + .etops-hdr-inline { grid-area: 2 / 2; }
   .flt-id { font-size: var(--type-caption); letter-spacing: 0; }
   .flt-id, .flt-date, .etops-date-stack .etops-hdr-inline { line-height: 22px; }
+  /* D-TBD-2b-6: the line that collapses the header. Text centred, arrow at the right end. The tap area is 32 px or more:
+     its padding reaches into the header's own 4 px above and the line's below, so nothing moves. Not positioned: a
+     button that reaches into its edge stays on top. */
+  .flt-hdr-toggle {
+    display: grid; grid-template-columns: minmax(18px, 1fr) auto minmax(18px, 1fr); align-items: center;
+    width: 100%; margin: -4px 0 -5px; padding: 4px 0 5px; border: none; background: none; cursor: pointer;
+    font: inherit; letter-spacing: inherit; color: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .flt-hdr-text { grid-column: 2; white-space: nowrap; }
+  .flt-hdr-arrow { grid-column: 3; justify-self: end; color: var(--label3); line-height: 0; }
+  .flt-hdr-toggle[aria-expanded="true"] .flt-hdr-rt, .flt-hdr-toggle[aria-expanded="false"] .flt-hdr-dn { display: none; }
+  /* No callsign: the Flight ID line is that line, across the whole width; ETOPS and ENTRY make room for the arrow */
+  .flt-no-callsign .flt-id-row { grid-area: 1 / 1 / auto / -1; }
+  .flt-no-callsign .flt-hdr-toggle { grid-template-columns: auto 1fr; margin: 0; padding: 5px 0; text-align: left; }
+  .flt-no-callsign .flt-hdr-text { grid-column: 1; }
+  .flt-no-callsign .flt-hdr-arrow { grid-column: 2; }
+  .flt-no-callsign .etops-hdr-inline { position: relative; right: 20px; pointer-events: none; }   /* the columns keep their width */
+  /* Collapsed: the callsign line, the phase tabs and the rows marked hdr-keep stay */
+  .hdr-collapsed .flt-rev-stack, .hdr-collapsed .etops-date-stack, .hdr-collapsed .time-row,
+  .hdr-collapsed .flt-header-row:not(.hdr-keep), .hdr-collapsed .flt-id-row:not(.hdr-keep), .hdr-collapsed .flt-date-row:not(.hdr-keep) { display: none; }
 }
 /* ── Callsign note (ACMI / native Atlas ops) — legacy/compact fallback ── */
 .flt-callsign-note {
@@ -1903,11 +1924,11 @@ body {
   .rest-module-narrow  { display: none; }
   .rest-module-regular { display: block; }
 }
-/* 3-pilot schedule rows (D-TBD-2b-10): label, times, length; up to 374 px the label is on its own line above, as in the 4-pilot view */
+/* 3-pilot schedule rows (D-TBD-2b-10): label, times, length; up to 400 px the label is on its own line above, as in the 4-pilot view (D-TBD-2b-12) */
 .rest-row { grid-template-columns: 52px 1fr auto; gap: var(--sp3); }
 .rest-row > :first-child { white-space: nowrap; }
-@media (max-width: 374px) {
-  .rest-row { grid-template-columns: 1fr auto; row-gap: 3px; }
+@media (max-width: 400px) {
+  .rest-row { grid-template-columns: 1fr auto; gap: 3px 6px; }
   .rest-row > :first-child { grid-column: 1 / -1; }
 }
 /* 4-pilot schedule columns — side-by-side in regular, stacked in narrow */
@@ -7914,6 +7935,10 @@ let _aptAlertTexts  = new Map();
 
 // Recalculate DEST ETA and all alt ETAs from current outZ
 // ── IMPORTANT: New flight = clean slate. No data carries between flights. ──
+// D-TBD-2b-6: the flight header collapsed by the crew, on a narrow screen (up to 600 px: CSS). For the open flight
+// only: not in S, so not saved; every flight opens with the full header (resetStateForNewFlight()).
+let _hdrCollapsed = false;
+
 // resetStateForNewFlight() wipes every field so the previous flight's
 // crew-entered values (ATIS, parking, notes, STAB, GA, FCIR, scratchpad)
 // never bleed into a new import.
@@ -7972,6 +7997,7 @@ function resetStateForNewFlight() {
   _aptAlerts.clear(); _aptAlertCause.clear(); _aptAlertScroll = false; _aptAlertIcon = false; _aptAlertSyncTab();   // Item 4: no status-change alert carries to another flight
   _aptAlertTextsDrop();   // D-TBD-4-6 (Q67 B)
   _fcirActive = false;
+  _hdrCollapsed = false;
   window._flightDateISO = '';
   _tlClear();
   clearOFPPanel();
@@ -9003,7 +9029,7 @@ function _ofpRevise(next, prev, read, answered) {
 // it back. (The reset and the import replace these objects; they never change the old ones in place.)
 function _ofpReviseUndo() {
   const s = { ...S }, apt = airportData, tl = JSON.parse(JSON.stringify(_tl)), seq = _loadSeq;
-  const g = { pdfArrayBuffer, pdfRawText, pdfPages, _rawViews, _ofpTexts, _ofpPills, _pdfDocProxy, _fcirActive,
+  const g = { pdfArrayBuffer, pdfRawText, pdfPages, _rawViews, _ofpTexts, _ofpPills, _pdfDocProxy, _fcirActive, _hdrCollapsed,
               iso: window._flightDateISO, alerts: [..._aptAlerts], cause: JSON.parse(JSON.stringify([..._aptAlertCause])), icon: _aptAlertIcon, scroll: _aptAlertScroll };
   let saved = null;
   try { saved = localStorage.getItem('rp_flights'); } catch (e) {}
@@ -9011,7 +9037,7 @@ function _ofpReviseUndo() {
     Object.keys(S).forEach(k => { delete S[k]; });
     Object.assign(S, s);
     airportData = apt; _tl = tl; _loadSeq = seq;
-    ({ pdfArrayBuffer, pdfRawText, pdfPages, _rawViews, _ofpTexts, _ofpPills, _pdfDocProxy, _fcirActive } = g);
+    ({ pdfArrayBuffer, pdfRawText, pdfPages, _rawViews, _ofpTexts, _ofpPills, _pdfDocProxy, _fcirActive, _hdrCollapsed } = g);
     window._flightDateISO = g.iso;
     _aptAlerts.clear(); g.alerts.forEach(i => _aptAlerts.add(i));
     _aptAlertCause.clear(); g.cause.forEach(([i, c]) => _aptAlertCause.set(i, c));
@@ -15908,16 +15934,20 @@ function renderNote() {
     const _numM  = S.fltNum.match(/^[A-Z]{2,4}(\d+)/i);
     const _num   = _numM ? _numM[1] : '';
     const _heavy = S.isHeavy ? ' Heavy' : '';
-    hero = `<div class="flt-callsign-hero">${esc(S.verbalCallsign)} ${esc(_num)}${esc(_heavy)}</div>`;
+    hero = `<div class="flt-callsign-hero">${renderHeaderToggle(`${esc(S.verbalCallsign)} ${esc(_num)}${esc(_heavy)}`)}</div>`;
   }
   sh += renderRevisionHeader(hero);
   // Flight ID row: Flight ID left + share button right / Date below
-  sh += `<div class="flt-header-row">`;
+  // D-TBD-2b-6: collapsed, a row marked hdr-keep stays: "Operating date needed" (D57), and the Flight ID line, which
+  // carries the arrow, on a flight without a callsign.
+  const keep = on => on ? ' hdr-keep' : '';
+  sh += `<div class="flt-header-row${keep(!hero || !S.date)}${hero ? '' : ' flt-no-callsign'}">`;
   sh += `<div class="flt-header-left">`;
-  sh += `<div class="flt-id-row">`;
-  sh += `<span class="flt-id${_fcirActive ? ' fcir-active' : ''}">${esc(S.fltNum || '------')}</span>`;
+  sh += `<div class="flt-id-row${keep(!hero)}">`;
+  const fltId = `<span class="flt-id${_fcirActive ? ' fcir-active' : ''}">${esc(S.fltNum || '------')}</span>`;
+  sh += hero ? fltId : renderHeaderToggle(fltId);
   sh += `</div>`;
-  sh += `<div class="flt-date-row">`;
+  sh += `<div class="flt-date-row${keep(!S.date)}">`;
   // D57 (O-106): no readable flight date → "Operating date needed" in the date slot; a tap opens
   // the date pop-up (also for a date the crew entered, to correct it).
   if (!S.date || S.dateEnteredByCrew) {
@@ -15942,6 +15972,7 @@ function renderNote() {
   });
   sh += `</div>`;
   document.getElementById('briefingStickyHeader').innerHTML = sh;
+  _headerCollapseSync();
 
   // ── Scrolling body: phase-specific card ──
   const phase = S.activePhase || 'preflight';
@@ -15959,6 +15990,24 @@ function renderNote() {
   wireNotePads();
   _revisionSheetSync();
   _ofpAlertsSheetSync();
+}
+
+// ── D-TBD-2b-6: the collapsible flight header, up to 600 px (the width decides in CSS) ──
+// The line that opens and closes it (html: escaped by the caller). Above 600 px the text alone, as it was; up to
+// 600 px the whole line is a button with the arrow at its right end. Both are in the markup, one is shown.
+function renderHeaderToggle(html) {
+  return `<span class="hdr-wide">${html}</span><button class="hdr-narrow flt-hdr-toggle" aria-expanded="${!_hdrCollapsed}" onclick="toggleFlightHeader()">`
+    + `<span class="flt-hdr-text">${html}</span><span class="flt-hdr-arrow" aria-hidden="true"><span class="flt-hdr-dn">${CHEV_DN}</span><span class="flt-hdr-rt">${CHEV_RT}</span></span></button>`;
+}
+// No redraw: the page below keeps its scroll position and what is being typed.
+function toggleFlightHeader() {
+  _hdrCollapsed = !_hdrCollapsed;
+  _headerCollapseSync();
+  const btn = document.querySelector('#briefingStickyHeader .flt-hdr-toggle');
+  if (btn) btn.setAttribute('aria-expanded', String(!_hdrCollapsed));
+}
+function _headerCollapseSync() {
+  document.getElementById('briefingStickyHeader').classList[_hdrCollapsed ? 'add' : 'remove']('hdr-collapsed');
 }
 
 // ── Item 6 PR 3: the revised OFP on the screen ────────────────────────────
@@ -17174,6 +17223,10 @@ function calcInflightRest() {
   };
 }
 
+// The arrow pair of a card that opens and closes; also the flight header's (renderHeaderToggle)
+const CHEV_DN = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
+const CHEV_RT = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>`;
+
 function renderBlockList(blocks, fmtZ, fmtDur) {
   let h = `<div style="display:flex;flex-direction:column;gap:var(--sp2)">`;
   blocks.forEach(b => {
@@ -17239,8 +17292,6 @@ function renderInflightRestModule() {
   const hasEnough = opCount >= 3;
 
   const cardCollapsed = !!S.restCardCollapsed;
-  const CHEV_DN = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
-  const CHEV_RT = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>`;
 
   let h = `<div class="subcard" id="inflightRestCard">`;
 

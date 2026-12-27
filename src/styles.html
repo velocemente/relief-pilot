@@ -1157,6 +1157,27 @@ body {
   .etops-date-stack .etops-hdr-inline + .etops-hdr-inline { grid-area: 2 / 2; }
   .flt-id { font-size: var(--type-caption); letter-spacing: 0; }
   .flt-id, .flt-date, .etops-date-stack .etops-hdr-inline { line-height: 22px; }
+  /* D-TBD-2b-6: the line that collapses the header. Text centred, arrow at the right end. The tap area is 32 px or more:
+     its padding reaches into the header's own 4 px above and the line's below, so nothing moves. Not positioned: a
+     button that reaches into its edge stays on top. */
+  .flt-hdr-toggle {
+    display: grid; grid-template-columns: minmax(18px, 1fr) auto minmax(18px, 1fr); align-items: center;
+    width: 100%; margin: -4px 0 -5px; padding: 4px 0 5px; border: none; background: none; cursor: pointer;
+    font: inherit; letter-spacing: inherit; color: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .flt-hdr-text { grid-column: 2; white-space: nowrap; }
+  .flt-hdr-arrow { grid-column: 3; justify-self: end; color: var(--label3); line-height: 0; }
+  .flt-hdr-toggle[aria-expanded="true"] .flt-hdr-rt, .flt-hdr-toggle[aria-expanded="false"] .flt-hdr-dn { display: none; }
+  /* No callsign: the Flight ID line is that line, across the whole width; ETOPS and ENTRY make room for the arrow */
+  .flt-no-callsign .flt-id-row { grid-area: 1 / 1 / auto / -1; }
+  .flt-no-callsign .flt-hdr-toggle { grid-template-columns: auto 1fr; margin: 0; padding: 5px 0; text-align: left; }
+  .flt-no-callsign .flt-hdr-text { grid-column: 1; }
+  .flt-no-callsign .flt-hdr-arrow { grid-column: 2; }
+  .flt-no-callsign .etops-hdr-inline { position: relative; right: 20px; pointer-events: none; }   /* the columns keep their width */
+  /* Collapsed: the callsign line, the phase tabs and the rows marked hdr-keep stay */
+  .hdr-collapsed .flt-rev-stack, .hdr-collapsed .etops-date-stack, .hdr-collapsed .time-row,
+  .hdr-collapsed .flt-header-row:not(.hdr-keep), .hdr-collapsed .flt-id-row:not(.hdr-keep), .hdr-collapsed .flt-date-row:not(.hdr-keep) { display: none; }
 }
 /* ── Callsign note (ACMI / native Atlas ops) — legacy/compact fallback ── */
 .flt-callsign-note {
@@ -1903,11 +1924,11 @@ body {
   .rest-module-narrow  { display: none; }
   .rest-module-regular { display: block; }
 }
-/* 3-pilot schedule rows (D-TBD-2b-10): label, times, length; up to 374 px the label is on its own line above, as in the 4-pilot view */
+/* 3-pilot schedule rows (D-TBD-2b-10): label, times, length; up to 400 px the label is on its own line above, as in the 4-pilot view (D-TBD-2b-12) */
 .rest-row { grid-template-columns: 52px 1fr auto; gap: var(--sp3); }
 .rest-row > :first-child { white-space: nowrap; }
-@media (max-width: 374px) {
-  .rest-row { grid-template-columns: 1fr auto; row-gap: 3px; }
+@media (max-width: 400px) {
+  .rest-row { grid-template-columns: 1fr auto; gap: 3px 6px; }
   .rest-row > :first-child { grid-column: 1 / -1; }
 }
 /* 4-pilot schedule columns — side-by-side in regular, stacked in narrow */

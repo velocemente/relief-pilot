@@ -1066,6 +1066,19 @@ test('TC-198-070 closed and reopened: Done closes, the revision reopens the same
   assert.ok(!('ofpRevisionChanges' in env.app.S)); assert.ok(!els.briefingStickyHeader.innerHTML.includes('openRevisionChanges'));
 });
 
+// S2b PR 3 (D-TBD-2b-6): the collapsed header is the open flight's; a revised OFP opens it, a revision that was not loaded does not
+test('S2b PR 3 revised OFP: loaded, the header is full again; negative: not loaded (unreadable, failed), it stays collapsed; an import opens it', async () => {
+  const env = await opened(doc('L16'), 'old'), els = screen(env), on = () => [read(env, '_hdrCollapsed'), els.briefingStickyHeader.classList.contains('hdr-collapsed')];
+  vm.runInContext('toggleFlightHeader()', env.app.sandbox); assert.deepEqual([...on()], [true, true]);
+  await env.app.revisedPDFChosen({ name: 'x.pdf', arrayBuffer: async () => { throw new Error('unreadable'); } }); assert.deepEqual([...on()], [true, true], 'unreadable');
+  vm.runInContext('__keepSave = saveFlight; saveFlight = function () { throw new Error("INVENTED"); };', env.app.sandbox);
+  await pill(env, bump(doc('L16'), 3), 'throws'); assert.deepEqual([...on()], [true, true], 'failed: the flight as it was');
+  vm.runInContext('saveFlight = __keepSave;', env.app.sandbox);
+  await pill(env, bump(doc('L16'), 3), 'new'); assert.equal(env.app.S.ofpRevision, '3.0'); assert.deepEqual([...on()], [false, false], 'loaded');
+  vm.runInContext('toggleFlightHeader()', env.app.sandbox); assert.deepEqual([...on()], [true, true]);
+  await importDoc(env, doc('L09'), 'other'); env.app.renderNote(); assert.deepEqual([...on()], [false, false], 'an import');
+});
+
 test('TC-198-071 nothing else moved: with and without a change list the three phase cards, the rest of the header, the airport issues and the share text are the same', async () => {
   const env = await opened(doc('L14'), 'old'), els = screen(env), S = env.app.S, apt = read(env, 'airportData');
   const all = () => ['preflight', 'enroute', 'descent'].map(p => { S.activePhase = p; env.app.renderNote();
