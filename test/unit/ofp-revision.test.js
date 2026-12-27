@@ -824,24 +824,27 @@ async function pill(env, d, tag) {
 }
 const count = (s, x) => s.split(x).length - 1;
 
-test('TC-198-063 header: positive REVISION as printed and the pill on a FlightKeys flight; negative none printed (pill only), another format (neither), markup escaped', async () => {
+test('TC-198-063 header: positive REVISION / REV as printed and the pill, Revised OFP / OFP REV, on a FlightKeys flight; negative none printed (pill only), another format (neither), markup escaped', async () => {
   const env = await opened(doc('L16'), 'old'), els = screen(env), S = env.app.S;
   const hdr = v => { if (v === undefined) delete S.ofpRevision; else S.ofpRevision = v; env.app.renderNote(); return els.briefingStickyHeader.innerHTML; };
   let h = hdr('2.0');
   assert.equal(count(h, 'REVISION 2.0'), 1); assert.equal(count(h, '>Revised OFP<'), 1);
+  // up to 600 px the same tap targets read REV and OFP REV: both wordings in the markup, one shown by CSS (text-sizes.test.js)
+  assert.equal(count(h, '<span class="hdr-wide">REVISION 2.0</span><span class="hdr-narrow">REV 2.0</span>'), 1);
+  assert.equal(count(h, '<span class="hdr-wide">Revised OFP</span><span class="hdr-narrow">OFP REV</span></button>'), 1);
   assert.ok(h.startsWith('<div class="flt-hero-row"><div class="flt-callsign-hero">'), 'beside the callsign');
   assert.ok(h.indexOf('REVISION 2.0') < h.indexOf('>Revised OFP<') && h.indexOf('>Revised OFP<') < h.indexOf('flt-header-row'), 'the pill under it, above the Flight ID row');
   assert.ok(!h.includes('openRevisionChanges'), 'no list: the revision is not a tap target');
-  assert.equal(count(hdr('-.-'), 'REVISION -.-'), 1);
+  assert.equal(count(hdr('-.-'), 'REVISION -.-'), 1); assert.equal(count(hdr('-.-'), '>REV -.-<'), 1);
   h = hdr(undefined);
-  assert.ok(!h.includes('REVISION')); assert.equal(count(h, '>Revised OFP<'), 1, 'pill stays');
+  assert.ok(!h.includes('REVISION') && !h.includes('>REV ')); assert.equal(count(h, '>Revised OFP<'), 1, 'pill stays'); assert.equal(count(h, '>OFP REV<'), 1);
   h = hdr('<img src=x>');
-  assert.ok(!h.includes('<img') && h.includes('REVISION &lt;img'), 'escaped');
+  assert.ok(!h.includes('<img') && h.includes('REVISION &lt;img') && h.includes('REV &lt;img'), 'escaped');
   S.ofpRevision = '2.0'; S.verbalCallsign = ''; env.app.renderNote();
-  assert.ok(els.briefingStickyHeader.innerHTML.includes('REVISION 2.0'), 'also without a callsign');
+  assert.ok(['REVISION 2.0', '>REV 2.0<'].every(x => els.briefingStickyHeader.innerHTML.includes(x)), 'also without a callsign');
   S.ofpRevisionChanges = { status: 'no-changes', from: '2.0', to: '2.0', rows: [] };
   delete S.ofpFormat; env.app.renderNote(); h = els.briefingStickyHeader.innerHTML;
-  assert.ok(!/REVISION|Revised OFP|flt-rev|flt-hero-row/.test(h), 'not FlightKeys: neither');
+  assert.ok(!/REVISION|REV |Revised OFP|OFP REV|flt-rev|flt-hero-row/.test(h), 'not FlightKeys: neither');
   assert.equal(env.app.renderRevisionHeader('HERO'), 'HERO', 'the callsign row as it was');
 });
 
@@ -1051,7 +1054,7 @@ test('TC-198-070 closed and reopened: Done closes, the revision reopens the same
   const html = els.revisionBody.innerHTML;
   env.app.closeRevisionChanges({ target: els.revisionBody }); assert.equal(els.open(), true, 'a tap inside does not close');
   env.app.closeRevisionChanges(); assert.equal(els.open(), false, 'Done');
-  assert.match(els.briefingStickyHeader.innerHTML, /role="button" tabindex="0" onclick="openRevisionChanges\(\)">REVISION 3\.0</);
+  assert.match(els.briefingStickyHeader.innerHTML, /role="button" tabindex="0" onclick="openRevisionChanges\(\)"><span class="hdr-wide">REVISION 3\.0<\/span><span class="hdr-narrow">REV 3\.0</);
   els.revisionBody.innerHTML = '';
   env.app.openRevisionChanges(); assert.equal(els.open(), true); assert.equal(els.revisionBody.innerHTML, html, 'the same list');
   env.app.closeRevisionChanges(); els.revisionBody.innerHTML = '';

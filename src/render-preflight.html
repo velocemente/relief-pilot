@@ -72,16 +72,16 @@ function renderNote() {
 
 // ── Item 6 PR 3: the revised OFP on the screen ────────────────────────────
 // The callsign row. FlightKeys (the flights processRevisedPDF() accepts): the revision as printed and the "Revised
-// OFP" pill at the far right; the revision is a tap target only when the flight has a change list. Any other
+// OFP" pill at the far right (up to 600 px "REV" and "OFP REV", centred under the callsign: CSS); the revision is a tap target only when the flight has a change list. Any other
 // flight: the callsign as it was.
 function renderRevisionHeader(hero) {
   if (S.ofpFormat !== 'flightkeys') return hero;
   let h = `<div class="flt-hero-row">${hero}<div class="flt-rev-stack">`;
   if (S.ofpRevision) {
     const tap = S.ofpRevisionChanges ? ' role="button" tabindex="0" onclick="openRevisionChanges()"' : '';
-    h += `<span class="etops-hdr-inline"${tap}>${esc('REVISION ' + S.ofpRevision)}</span>`;
+    h += `<span class="etops-hdr-inline"${tap}><span class="hdr-wide">${esc('REVISION ' + S.ofpRevision)}</span><span class="hdr-narrow">${esc('REV ' + S.ofpRevision)}</span></span>`;
   }
-  return h + `<button class="flt-rev-pill" onclick="chooseRevisedPDF()">Revised OFP</button></div></div>`;
+  return h + `<button class="flt-rev-pill" onclick="chooseRevisedPDF()"><span class="hdr-wide">Revised OFP</span><span class="hdr-narrow">OFP REV</span></button></div></div>`;
 }
 
 // The change list (S.ofpRevisionChanges, built by _ofpRevisionDiff) in the bottom sheet, as the Curfew detail.

@@ -1,0 +1,200 @@
+'use strict';
+/**
+ * Sprint 2b PR 2 (text sizes, cut-off weights, flight header), acceptance criteria 1, 4, 5 and 8.
+ *
+ * Criterion 1: only 13, 15, 17, 20 and 28 px are set for the flight screens (Settings and Help are PR 4).
+ * Criterion 4 (rule 6): MINF ADJ and CHECK BLOCK FUEL, each with its value; negative: without their cause neither shows.
+ * Criterion 5: the narrow-screen rules of the Fuel & Weight card, the airport card and the flight header.
+ * Criterion 8: every section of the airport card has the same side padding.
+ *
+ * The rules are read from the built index.html at a given width: every rule for exactly that selector, in file order,
+ * the later one winning. All flights, airports (XXX_) and values are SYNTHETIC. All times are UTC.
+ */
+const test   = require('node:test');
+const assert = require('node:assert/strict');
+const fs     = require('fs');
+const path   = require('path');
+const { loadApp } = require('../harness');
+
+const HTML = fs.readFileSync(process.env.PB_INDEX_HTML || path.resolve(__dirname, '..', '..', 'index.html'), 'utf8');
+const SRC  = path.resolve(__dirname, '..', '..', 'src');
+const WIDTHS = [320, 350, 351, 375, 390, 440, 441, 520, 521, 560, 561, 600, 601, 820, 1180];
+
+// ══ The style rules at a width ════════════════════════════════════════════════
+const RULES = [];   // { sels, decl: [[prop, value]], min, max, at }
+{
+  const CSS = [...HTML.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+  const read = (text, media) => {
+    for (let i = 0; i < text.length;) {
+      const open = text.indexOf('{', i);
+      if (open < 0) break;
+      let depth = 1, j = open + 1;
+      for (; j < text.length && depth; j++) depth += text[j] === '{' ? 1 : text[j] === '}' ? -1 : 0;
+      const head = text.slice(i, open).trim(), body = text.slice(open + 1, j - 1);
+      i = j;
+      if (head.startsWith('@')) {
+        const m = head.match(/^@media\s*\((min|max)-width:\s*(\d+)px\)$/);
+        if (m) read(body, { ...media, [m[1]]: +m[2] });   // other at-rules (dark mode, keyframes, print) set no size here
+        continue;
+      }
+      RULES.push({ ...media, sels: head.split(',').map(s => s.trim().replace(/\s+/g, ' ')),
+        decl: body.split(';').map(d => d.trim()).filter(Boolean).map(d => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]) });
+    }
+  };
+  read(CSS, {});
+}
+function css(sel, w) {
+  const o = {};
+  for (const r of RULES) if (r.sels.includes(sel) && !(r.max < w) && !(r.min > w)) for (const [p, v] of r.decl) { delete o[p]; o[p] = v; }
+  return o;
+}
+// A value with its names resolved at the width: 'var(--sp4)' → '16px'.
+const px = (v, w) => { while (/var\((--[\w-]+)\)/.test(v)) v = v.replace(/var\((--[\w-]+)\)/, (m, n) => css(':root', w)[n]); return v; };
+const size = (sel, w) => px(css(sel, w)['font-size'], w);
+// [left, right] side padding, from `padding` and the later `padding-left` / `padding-right`.
+function sides(sel, w) {
+  let l, r;
+  for (const [p, v] of Object.entries(css(sel, w))) {
+    if (p === 'padding') { const x = px(v, w).split(/\s+/); r = x[1] ?? x[0]; l = x[3] ?? r; }
+    if (p === 'padding-left') l = px(v, w);
+    if (p === 'padding-right') r = px(v, w);
+  }
+  return [l, r];
+}
+const each = (from, to, f) => { const ws = WIDTHS.filter(w => w >= from && w <= to); assert.ok(ws.length > 1); ws.forEach(f); };
+
+// ══ Criterion 1 ═══════════════════════════════════════════════════════════════
+const FIVE = ['13px', '15px', '17px', '20px', '28px'];
+const NOT_YET = ['.section-header', '.settings-section-header', '.seg-btn'];   // Settings and Help only: PR 4
+test('S2b PR 2 criterion 1: the flight screens set only 13, 15, 17, 20 and 28 px; the shared names hold them', () => {
+  const names = { h1: 28, h2: 28, h3: 20, 'body-lg': 20, body: 17, 'body-sm': 17, caption: 15, overline: 13 };
+  for (const [n, v] of Object.entries(names)) assert.equal(css(':root', 820)[`--type-${n}`], `${v}px`, n);
+  let read = 0;
+  for (const w of WIDTHS) for (const r of RULES) {
+    const f = r.decl.find(([p]) => p === 'font-size');
+    if (!f || r.max < w || r.min > w || r.sels.every(s => NOT_YET.includes(s))) continue;
+    read++; assert.ok(FIVE.includes(px(f[1], w)), `${r.sels.join(', ')} at ${w}: ${f[1]}`);
+  }
+  assert.ok(read > 1000, `premise: ${read} rules read`);
+  for (const file of fs.readdirSync(SRC, { recursive: true }).filter(f => f.endsWith('.html') && !['settings.html', 'styles.html'].includes(f)))
+    for (const m of fs.readFileSync(path.join(SRC, file), 'utf8').matchAll(/font-size:\s*([^;"'}]+)/g))
+      for (const w of [320, 1180]) assert.ok(FIVE.includes(px(m[1].trim(), w)), `${file}: ${m[0]}`);
+});
+
+test('S2b PR 2 part 1: the sizes that step down on a narrow screen, and the printed texts', () => {
+  for (const w of WIDTHS) {
+    const root = n => css(':root', w)[`--type-${n}`];
+    assert.equal(root('status'), w <= 440 ? '13px' : '15px', `status words at ${w}`);
+    assert.equal(root('gate'), w <= 440 ? '15px' : '17px', `gate box at ${w}`);
+    assert.equal(root('callsign'), w <= 350 ? '20px' : '28px', `callsign at ${w}`);
+    assert.equal(root('apt'), w <= 350 ? '15px' : '17px', `Descent airport code at ${w}`);
+    for (const sel of ['.notam-raw-text', '#ofpAlertsBody .notes-sub-body']) assert.equal(size(sel, w), '15px', `${sel} at ${w}`);
+  }
+});
+
+// ══ Criterion 5, part 2: Fuel & Weight ════════════════════════════════════════
+function preflight(o) {
+  const app = loadApp();
+  Object.assign(app.S, { weightUnit: 'KGS', origIcao: 'XXXO', destIcao: 'XXXD', outZ: '1000', blockFuel: '100.0', blockFuelRaw: 100000, minfFuel: '90.0',
+    minfFuelRaw: 90000, destRemf: '10.0', destRemfRaw: 10000, taxiFuelRaw: 1000, zfwActual: 200000, zfwOFP: 200000, zfwLimit: 210000,
+    togwActual: 299000, togwLimit: 310000, ldgwLimit: 220000, zfwIncrFactor: 0, addlFfAdj: null }, o);
+  return app.renderPreflightPhase();
+}
+test('S2b PR 2 part 2 (rule 6): Fuel & Weight columns are as wide as their content up to 440 px; ballast has its own sizes up to 350', () => {
+  const label = '.fw-grid .data-label', b = '.fw-grid.has-ballast';
+  each(441, 1180, w => {
+    assert.equal(css('.fw-grid', w)['grid-template-columns'], '1fr 1fr'); assert.equal(px(css('.fw-grid', w).gap, w), '16px');
+    assert.deepEqual([css(label, w), css(`${b} .data-value`, w)], [{}, {}], `${w}: nothing special to this card`);
+    assert.deepEqual([size('.data-label', w), size('.data-value', w)], ['17px', '17px']);
+  });
+  each(320, 440, w => {
+    assert.equal(css('.fw-grid', w)['grid-template-columns'], 'auto auto', `${w}`); assert.equal(px(css('.fw-grid', w).gap, w), '8px');
+    assert.equal(css('.fw-grid .data-row', w).gap, '6px'); assert.equal(css(label, w)['white-space'], 'nowrap');
+    assert.equal(css(label, w)['min-width'], w <= 350 ? '44px' : '48px');
+  });
+  each(351, 440, w => assert.deepEqual([css(label, w)['font-size'], css(`${b} .data-label`, w), css(`${b} .data-value`, w)], [undefined, {}, {}], `${w}: 17 px`));
+  each(320, 350, w => {
+    assert.equal(size(label, w), '15px');
+    assert.deepEqual([size(`${b} .data-label`, w), css(`${b} .data-label`, w)['min-width'], size(`${b} .data-value`, w)], ['13px', '40px', '15px']);
+    assert.deepEqual(sides('.fw-ballast', w), ['6px', '6px']);
+  });
+  const withB = preflight({ ballastFuel: 12888 }), without = preflight({});
+  assert.ok(withB.includes('<div class="fw-grid has-ballast">') && withB.includes('class="data-row fw-ballast"'));
+  assert.ok(without.includes('<div class="fw-grid">') && !without.includes('ballast'), 'negative: no ballast, none of its sizes');
+});
+
+// ══ Criterion 4 (rule 6): MINF ADJ and CHECK BLOCK FUEL ═══════════════════════
+test('S2b PR 2 criterion 4: a ZFW above the OFP shows MINF ADJ with its value; CHECK BLOCK FUEL only when the adjusted MIN is above Block', () => {
+  const adj = h => (h.match(/MINF ADJ<\/span>\s*<span[^>]*>([^<]*)</) || [, null])[1], check = h => h.includes('CHECK BLOCK FUEL');
+  const up = { zfwOFP: 198000, zfwIncrFactor: 300 };   // 2000 over the OFP's ZFW, 300 per 1000: MIN + 600
+  const ok = preflight(up);
+  assert.equal(adj(ok), '+0.6'); assert.equal(check(ok), false, 'negative: Block 100.0 is above MIN 90.0 + 0.6');
+  const at = preflight({ ...up, minfFuel: '99.4', minfFuelRaw: 99400 });
+  assert.equal(adj(at), '+0.6'); assert.equal(check(at), false, 'negative: adjusted MIN equal to Block');
+  const over = preflight({ ...up, minfFuel: '99.9', minfFuelRaw: 99900 });
+  assert.equal(adj(over), '+0.6'); assert.equal(check(over), true, 'positive: above Block');
+  for (const [name, o] of [['same ZFW', {}], ['lower ZFW', { zfwOFP: 202000, zfwIncrFactor: 300 }]])
+    assert.deepEqual([adj(preflight(o)), check(preflight(o))], [null, false], `negative: ${name}, no row`);
+});
+
+// ══ Criteria 5 and 8, part 3: the airport card ════════════════════════════════
+test('S2b PR 2 criterion 8: every section of the airport card has the same side padding: 16 px, 12 px up to 440', () => {
+  for (const w of WIDTHS) {
+    const want = w <= 440 ? ['12px', '12px'] : ['16px', '16px'];
+    assert.deepEqual(sides('.apt-card-header', w), want, `header at ${w}`);
+    assert.deepEqual(sides('.apt-curfew-row', w), want, `curfew at ${w}`);
+    assert.deepEqual(sides('.apt-ops-note', w), want, `Company Remarks at ${w}`);
+    assert.deepEqual(w <= 440 ? sides('.apt-card .apt-issues-list', w) : sides('.apt-issues-list', w), want, `RWY rows at ${w}`);
+  }
+  assert.deepEqual(sides('.apt-issues-list', 320), sides('.apt-issues-list', 820), 'negative: the list outside the airport card keeps its padding');
+});
+
+test('S2b PR 2 part 3 (rule 6): on a narrow screen the airport words stand under the code, the badges are stacked, and the times stay together', () => {
+  each(320, 560, w => {
+    assert.equal(css('.apt-cause-row', w)['flex-direction'], 'column', `${w}`);
+    assert.equal(css('.apt-cause-row > span > span:first-child', w).display, 'none', 'no leading dot on its own line');
+    assert.deepEqual([css('.apt-stack', w).display, css('.apt-stack', w)['flex-direction'], css('.apt-stack', w)['flex-shrink']], ['flex', 'column', '0']);
+  });
+  each(561, 1180, w => {
+    assert.equal(css('.apt-cause-row', w)['flex-direction'], undefined, `${w}: beside the code`);
+    assert.equal(css('.apt-stack', w).display, 'contents', `${w}: the badges side by side`);
+  });
+  each(320, 440, w => {
+    assert.equal(css('.apt-wx-window', w)['white-space'], 'normal'); assert.deepEqual(sides('.apt-badge', w), ['7px', '7px']);
+    assert.equal(css('.cat-restr-row', w)['flex-wrap'], 'nowrap', 'the restriction wraps beside its label');
+  });
+  for (const w of WIDTHS) assert.equal(css('.apt-wx-window span', w)['white-space'], 'nowrap', 'the time window never breaks inside');
+  each(320, 350, w => { for (const s of ['.notes-apt-row', '.nat-tm-header']) assert.equal(css(s, w)['flex-wrap'], 'wrap', `${s} at ${w}`); });
+});
+
+// ══ Criteria 5 and 7, part 4: the flight header and the top bars ══════════════
+test('S2b PR 2 part 4: the flight header has 20 px on each side, and its narrow layout up to 600 px', () => {
+  const pad = css('.briefing-sticky-header', 820).padding;
+  assert.equal(pad, 'var(--sp1) calc(var(--sar) + var(--sp5)) 0 calc(var(--sal) + var(--sp5))');
+  assert.equal(px('var(--sp5)', 820), '20px');
+  assert.ok(!RULES.some(r => r.decl.some(([, v]) => /calc\([^;]*\)[+]|calc\([^;]*[+]var/.test(v))), 'no calc() without spaces round its +: the browser drops the whole line');
+  each(320, 600, w => {
+    assert.deepEqual([css('.hdr-wide', w).display, css('.hdr-narrow', w).display], ['none', 'inline'], `${w}: REV, OFP REV`);
+    assert.equal(css('.flt-hero-row', w).display, 'block', 'the callsign alone on its line');
+    const s = css('.flt-rev-stack', w);
+    assert.deepEqual([s['flex-direction'], s['justify-content'], s['justify-self']], ['row', 'center', 'stretch'], 'revision and pill centred');
+    assert.deepEqual([css('.flt-header-row', w).display, css('.flt-header-row', w)['align-items']], ['grid', 'baseline']);
+    assert.deepEqual([css('.flt-header-left', w).display, css('.etops-date-stack', w).display], ['contents', 'contents']);
+    const spec = '.etops-date-stack .etops-hdr-inline', at = sel => css(sel, w)['grid-area'];
+    assert.deepEqual([at('.flt-id-row'), at(spec), at('.flt-date-row'), at(`${spec} + .etops-hdr-inline`)], ['1 / 1', '1 / 2', '2 / 1', '2 / 2'], 'Flight ID with ETOPS, date with ENTRY');
+    for (const s of ['.flt-id', '.flt-date', spec]) assert.equal(css(s, w)['line-height'], '22px');
+    assert.equal(css('.flt-rev-pill::after', w).position, 'absolute', 'the tap area is larger than the pill');
+  });
+  each(601, 1180, w => {
+    assert.deepEqual([css('.hdr-wide', w).display, css('.hdr-narrow', w).display], [undefined, 'none'], `${w}: REVISION, Revised OFP`);
+    assert.deepEqual([css('.flt-hero-row', w).display, css('.flt-rev-stack', w)['justify-self'], css('.flt-header-row', w).display], ['grid', 'end', 'flex'], 'as before');
+  });
+});
+
+test('S2b PR 2 part 4c: the two-row top bar up to 520 px on the flight, up to 560 on the flight list, up to 400 elsewhere', () => {
+  for (const w of [320, 400, 401, 520, 521, 560, 561, 820]) {
+    assert.equal(css('#flightNavBar', w)['flex-wrap'], w <= 520 ? 'wrap' : undefined, `flight at ${w}`);
+    assert.equal(css('#screen-flights .nav-secondary', w)['flex-wrap'], w <= 560 ? 'wrap' : undefined, `flight list at ${w}`);
+    assert.equal(css('.nav-secondary', w)['flex-wrap'], w <= 400 ? 'wrap' : undefined, `other screens at ${w}`);
+  }
+});

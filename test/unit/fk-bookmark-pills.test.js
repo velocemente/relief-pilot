@@ -297,7 +297,7 @@ test('TC-188-012 SYNTHETIC viewer: a FlightKeys flight draws the generated row, 
   const row = v.row();
   assert.equal(v.container.children[0], row, 'at the top of the viewer');
   assert.equal(row.style.cssText, 'display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:8px 4px 12px;position:sticky;top:0;z-index:2;background:var(--sys-bg)');
-  for (const btn of row.children) assert.equal(btn.style.cssText, 'flex-shrink:0;padding:5px 12px;border-radius:14px;border:1.5px solid var(--tint);background:transparent;color:var(--tint);font-size:12px;font-weight:600;letter-spacing:0.03em;cursor:pointer;white-space:nowrap;font-family:inherit');
+  for (const btn of row.children) assert.equal(btn.style.cssText, 'flex-shrink:0;padding:5px 12px;border-radius:14px;border:1.5px solid var(--tint);background:transparent;color:var(--tint);font-size:13px;font-weight:600;letter-spacing:0.03em;cursor:pointer;white-space:nowrap;font-family:inherit');
   for (const p of pills) {
     assert.equal(typeof p.headingTop, 'number', `${p.label}: a heading position the landing must ignore`);
     v.tap(p.label);

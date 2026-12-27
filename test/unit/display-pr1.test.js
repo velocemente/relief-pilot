@@ -297,7 +297,7 @@ test('TC-176-021 D85 synthetic: a published message with no tracks keeps the car
   let h = card(app);
   assert.match(h, /Track Message/, 'the card is shown');
   assert.deepEqual([rows(h, 'EAST'), rows(h, 'WEST')], [2, 0]);
-  assert.equal((h.match(/<div style="padding:var\(--sp3\);font-size:14px;color:var\(--label3\)">Tracks not readable \u2013 see OFP Alerts<\/div>/g) || []).length, 1, 'westbound: the O-122 text in the existing style');
+  assert.equal((h.match(/<div style="padding:var\(--sp3\);font-size:15px;color:var\(--label3\)">Tracks not readable \u2013 see OFP Alerts<\/div>/g) || []).length, 1, 'westbound: the O-122 text in the existing style');
   assert.ok(h.indexOf('Tracks not readable') > h.indexOf('Westbound NAT Tracks') && !/No westbound tracks found/.test(h));
   // only the no-track message: the card is still shown (before this PR: hidden)
   S.natMessages = [S.natMessages[0]];

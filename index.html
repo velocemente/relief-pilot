@@ -814,8 +814,9 @@ body {
 }
 /* Slide Over / narrow window: two-row flight nav bar
    Row 1 — brand icon centred (full width)
-   Row 2 — ‹ Flights left, FCIR/ASAP right                     */
-@media (max-width: 400px) {
+   Row 2 — ‹ Flights left, FCIR/ASAP right
+   Up to 520 px: on one row the app name runs into the gear     */
+@media (max-width: 520px) {
   #flightNavBar {
     flex-wrap: wrap;
     align-content: flex-start;
@@ -860,7 +861,8 @@ body {
     font-size: 13px;
     letter-spacing: 0.01em;
   }
-
+}
+@media (max-width: 400px) {
   /* ── Secondary screens: same two-row treatment ────────────────
      Import OFP / Settings / Help / Flights root                  */
   .nav-secondary {
@@ -889,17 +891,39 @@ body {
     min-height: 44px;
     font-size: 17px;
   }
-  /* Flights root: add-button left, settings icon right on second row */
-  .nav-secondary .flights-add-btn {
-    order: 1;
-    align-self: center;
-    min-height: 44px;
-  }
   .nav-secondary .icon-btn {
     order: 1;
     align-self: center;
     min-height: 44px;
     margin-left: auto;
+  }
+}
+/* Flights root: the same two rows up to 560 px ("Add New Flight" runs into the app name on one row);
+   add-button left, settings icon right on second row */
+@media (max-width: 560px) {
+  #screen-flights .nav-secondary {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    padding-left:  max(calc(var(--sal) + var(--sp3)), 12px);
+    padding-right: max(calc(var(--sar) + var(--sp3)), 12px);
+    padding-bottom: 0;
+    row-gap: 0;
+  }
+  #screen-flights .nav-brand-title {
+    position: static;
+    width: 100%;
+    order: -1;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    padding-bottom: 0;
+    padding-top: max(calc(var(--sat) + 2px), 6px);
+  }
+  #screen-flights .flights-add-btn,
+  #screen-flights .nav-secondary .icon-btn {
+    order: 1;
+    align-self: center;
+    min-height: 44px;
   }
 }
 /* Briefing panel: sticky header + scrolling body */
@@ -909,7 +933,7 @@ body {
 .briefing-sticky-header {
   flex-shrink: 0;
   background: var(--sys-grouped);
-  padding: var(--sp1) calc(var(--sar)+var(--sp5)) 0 calc(var(--sal)+var(--sp5));
+  padding: var(--sp1) calc(var(--sar) + var(--sp5)) 0 calc(var(--sal) + var(--sp5));
   border-bottom: 0.5px solid var(--sep);
 }
 .briefing-scroll {
@@ -1105,6 +1129,33 @@ body {
   font-size: 13px; font-weight: 600; letter-spacing: 0.03em; font-family: inherit;
   white-space: nowrap; cursor: pointer;
 }
+/* Both wordings are in the markup; the width picks one, so a resized window needs no redraw */
+.hdr-narrow { display: none; }
+/* ── Narrow flight header: callsign alone, revision + pill centred under it, Flight ID level with ETOPS, date with ENTRY ── */
+@media (max-width: 600px) {
+  .hdr-wide { display: none; }
+  .hdr-narrow { display: inline; }
+  .flt-hero-row { display: block; }
+  .flt-rev-stack {
+    justify-self: stretch;
+    flex-direction: row; justify-content: center; align-items: center; gap: var(--sp2);
+  }
+  .flt-rev-stack .etops-hdr-inline { margin-left: 0; }
+  .flt-rev-pill { position: relative; padding: 1px 9px; line-height: 18px; }
+  .flt-rev-pill::after { content: ''; position: absolute; inset: -5px -4px -4px; }   /* the tap area keeps the wide pill's height */
+  /* Two grid rows, so Flight ID / ETOPS and date / ENTRY stand on the same line whatever their fonts */
+  .flt-header-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline;
+    column-gap: var(--sp2); margin-bottom: 6px;
+  }
+  .flt-header-left, .etops-date-stack { display: contents; }
+  .flt-id-row { grid-area: 1 / 1; }
+  .flt-date-row { grid-area: 2 / 1; margin-top: 0; }
+  .etops-date-stack .etops-hdr-inline { grid-area: 1 / 2; justify-self: end; }
+  .etops-date-stack .etops-hdr-inline + .etops-hdr-inline { grid-area: 2 / 2; }
+  .flt-id { font-size: var(--type-caption); letter-spacing: 0; }
+  .flt-id, .flt-date, .etops-date-stack .etops-hdr-inline { line-height: 22px; }
+}
 /* ── Callsign note (ACMI / native Atlas ops) — legacy/compact fallback ── */
 .flt-callsign-note {
   font-family: var(--font-display); font-size: var(--type-h2); font-weight: 700;
@@ -1228,9 +1279,10 @@ body {
 @media (max-width: 560px) {
   .desc-apt-role { flex-shrink: 1; }   /* DEST ALT, EN ROUTE ALT: a second line instead of a cut label */
 }
-/* 320 px: a NOTES status row with NOTAM, WX, CURFEW and EWINS AUTH takes a second line instead of being cut */
+/* 320 px: a NOTES status row with NOTAM, WX, CURFEW and EWINS AUTH takes a second line instead of being cut,
+   and so does the filed track and TMI in the Track Message heading */
 @media (max-width: 350px) {
-  .notes-apt-row { flex-wrap: wrap; }
+  .notes-apt-row, .nat-tm-header { flex-wrap: wrap; }
 }
 .curfew-row {
   display: flex; align-items: baseline; gap: var(--sp3);
@@ -1804,16 +1856,6 @@ body {
   /* 4-pilot schedule: stack halves above quarters in narrow mode */
   .rest-4pilot-grid { flex-direction: column; }
 
-  /* Compact header: callsign top, Flight ID + date + ETOPS two-column, OUT/IN below */
-  .flt-header-row {
-    flex-direction: column;
-    gap: 2px;
-    margin-bottom: 6px;
-  }
-  .flt-header-left {
-    width: 100%;
-    order: 2;
-  }
   .flt-header-right {
     width: 100%;
     order: 1;
@@ -1826,10 +1868,6 @@ body {
     text-align: left;
     width: 100%;
     display: block;
-  }
-  .flt-id {
-    font-size: var(--type-caption);
-    letter-spacing: 0;
   }
 }
 /* Regular: show rest as its own subcard, hide inner copy */
@@ -7180,7 +7218,7 @@ return API;
       : '';
 
     var h = '<div class="subcard">';
-    h += '<div class="subcard-header" onclick="(function(el){';
+    h += '<div class="subcard-header nat-tm-header" onclick="(function(el){';
     h += 'var b=document.getElementById(\'nat-tm-body\');';
     h += 'var ch=el.querySelector(\'.nat-tm-chev\');';
     h += 'if(b.hidden){b.hidden=false;ch.style.transform=\'rotate(90deg)\';}';
@@ -15890,16 +15928,16 @@ function renderNote() {
 
 // ── Item 6 PR 3: the revised OFP on the screen ────────────────────────────
 // The callsign row. FlightKeys (the flights processRevisedPDF() accepts): the revision as printed and the "Revised
-// OFP" pill at the far right; the revision is a tap target only when the flight has a change list. Any other
+// OFP" pill at the far right (up to 600 px "REV" and "OFP REV", centred under the callsign: CSS); the revision is a tap target only when the flight has a change list. Any other
 // flight: the callsign as it was.
 function renderRevisionHeader(hero) {
   if (S.ofpFormat !== 'flightkeys') return hero;
   let h = `<div class="flt-hero-row">${hero}<div class="flt-rev-stack">`;
   if (S.ofpRevision) {
     const tap = S.ofpRevisionChanges ? ' role="button" tabindex="0" onclick="openRevisionChanges()"' : '';
-    h += `<span class="etops-hdr-inline"${tap}>${esc('REVISION ' + S.ofpRevision)}</span>`;
+    h += `<span class="etops-hdr-inline"${tap}><span class="hdr-wide">${esc('REVISION ' + S.ofpRevision)}</span><span class="hdr-narrow">${esc('REV ' + S.ofpRevision)}</span></span>`;
   }
-  return h + `<button class="flt-rev-pill" onclick="chooseRevisedPDF()">Revised OFP</button></div></div>`;
+  return h + `<button class="flt-rev-pill" onclick="chooseRevisedPDF()"><span class="hdr-wide">Revised OFP</span><span class="hdr-narrow">OFP REV</span></button></div></div>`;
 }
 
 // The change list (S.ofpRevisionChanges, built by _ofpRevisionDiff) in the bottom sheet, as the Curfew detail.
