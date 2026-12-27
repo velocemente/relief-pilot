@@ -278,3 +278,12 @@ test('S2b PR 2, D-TBD-2b-10: crew rest rows of a 3-pilot flight: up to 374 px th
   const col = app.sandbox.renderBlockColumn('Halves', [{ label: 'Rest 1', startZ: '1840', endZ: '2216', durationMins: 216 }], z => z, m => `${m} min`);
   assert.ok(col.includes('Rest 1') && !col.includes('rest-row'), 'negative: the 4-pilot view does not use these rules');
 });
+
+test('S2b PR 2, D-TBD-2b-11: change list of a revised OFP: 13 px up to 470 px, own column shares up to 374 px, from 471 px as before (S2-F20)', () => {
+  each(320, 1180, w => {
+    const g = css('.rev-grid', w);
+    assert.equal(g['font-size'], w <= 470 ? '13px' : '15px', `${w}`);
+    assert.deepEqual([g['grid-template-columns'], g['column-gap']], w <= 374 ? ['1.4fr 1fr .9fr .9fr', '6px'] : ['1.55fr 1fr 1fr 0.75fr', 'var(--sp2)'], `${w}`);
+    assert.equal(css('.rev-head', w)['font-size'], 'var(--type-overline)', 'the headings keep their size');
+  });
+});

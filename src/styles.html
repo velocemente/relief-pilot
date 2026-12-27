@@ -1704,6 +1704,13 @@ body {
 .rev-new  { color: var(--label); font-weight: 700; }
 .rev-new.rev-wide { grid-column: 3 / -1; }
 .rev-text { grid-column: 2 / -1; color: var(--label); }
+/* D-TBD-2b-11: no number and no word breaks inside itself on a narrow screen */
+@media (max-width: 470px) {
+  .rev-grid { font-size: 13px; }
+}
+@media (max-width: 374px) {
+  .rev-grid { grid-template-columns: 1.4fr 1fr .9fr .9fr; column-gap: 6px; }
+}
 
 /* OEI display row in briefing note */
 .oei-display-row {
