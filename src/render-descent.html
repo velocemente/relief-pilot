@@ -327,21 +327,31 @@ function renderNotesSection() {
   // O-153: the OFP Remarks group (with the Dispatch contact and Security rows, O-152) directly below DDG.
   h += renderOfpRemarksGroup();
 
-  // O-110 (FlightKeys): the permits one per line as printed, each with its ADC number (§5.10), under their
-  // printed group heading (QA F-4: as the OFP and NavBlue's text print it, so a landing or take-off permit
-  // is never read as an overflight); NavBlue and flights saved before: the OFP's permits text as before.
-  const _PERMIT_HEAD = { OVERFLIGHT: '--- OVERFLIGHT PERMITS', LANDING: '--- LANDING PERMIT', TAKEOFF: '--- TAKEOFF PERMIT' };
-  let _permType = '';
-  const _permLines = Array.isArray(S.permits) ? S.permits.map(p => {
-    const head = _PERMIT_HEAD[p.type] && p.type !== _permType ? _PERMIT_HEAD[p.type] : '';
-    _permType = p.type;
-    const entry = p.type === 'ADC' ? [p.country, p.adc].filter(Boolean).join(' ') : [p.country, p.reference].filter(Boolean).join(' ');
-    return [head, entry, p.route, p.restriction, p.type === 'ADC' ? '' : p.adc].filter(Boolean).join('\n');
-  }).filter(Boolean) : null;
-  if (_permLines && _permLines.length) {
-    h += `<span class="notes-sub-header">OVERFLIGHTS</span>`;
-    h += `<span class="notes-sub-body">${_permLines.join('\n').split('\n').map(esc).join('<br>')}</span>`;
-  } else if (!_permLines && S.overflightPerms && S.overflightPerms.trim()) {
+  // O-110 (FlightKeys): the permits one per line as printed, each with its ADC number (§5.10). DEF-015: one Permits
+  // heading, the permits under it by type, each sub-heading only when it has entries, the OFP's order kept within a
+  // type. A permit of none of these types stands first, without a sub-heading: never hidden, never read as another
+  // type. NavBlue and flights saved before: the OFP's permits text as before.
+  const _PERMIT_TYPES = [['OVERFLIGHT', 'OVERFLIGHT'], ['LANDING', 'LANDING'], ['TAKEOFF', 'TAKE-OFF'], ['ADC', 'ADC']];
+  const _permBody = list => {
+    const text = list.map(p => {
+      const entry = p.type === 'ADC' ? [p.country, p.adc].filter(Boolean).join(' ') : [p.country, p.reference].filter(Boolean).join(' ');
+      return [entry, p.route, p.restriction, p.type === 'ADC' ? '' : p.adc].filter(Boolean).join('\n');
+    }).filter(Boolean).join('\n');
+    return text ? `<span class="notes-sub-body">${text.split('\n').map(esc).join('<br>')}</span>` : '';
+  };
+  const _permits = Array.isArray(S.permits) ? S.permits : null;
+  let _permHtml = '';
+  if (_permits) {
+    _permHtml = _permBody(_permits.filter(p => !_PERMIT_TYPES.some(([type]) => type === p.type)));
+    _PERMIT_TYPES.forEach(([type, label]) => {
+      const body = _permBody(_permits.filter(p => p.type === type));
+      if (body) _permHtml += `<span class="notes-permit-head">${label}</span>${body}`;
+    });
+  }
+  if (_permHtml) {
+    // A long reference or route without a space breaks inside the page instead of running off it.
+    h += `<div style="overflow-wrap:anywhere"><span class="notes-sub-header">Permits</span>${_permHtml}</div>`;
+  } else if (!_permits && S.overflightPerms && S.overflightPerms.trim()) {
     h += `<span class="notes-sub-header">OVERFLIGHTS</span>`;
     h += `<span class="notes-sub-body">${esc(S.overflightPerms)}</span>`;
   }
