@@ -260,3 +260,21 @@ test('S2b PR 2, D-TBD-2b-8 points 6 and 7: the lines of DEST ALT / EN ROUTE ALT 
   }
   assert.match(fs.readFileSync(path.join(SRC, 'render-descent.html'), 'utf8'), /class="desc-apt-role"[\s\S]{0,700}?<svg viewBox="0 0 24 24" width="14" height="14"/);
 });
+
+test('S2b PR 2, D-TBD-2b-10: crew rest rows of a 3-pilot flight: up to 374 px the label on its own line above, from 375 px a 52 px label column; no break in the label (S2-F18, S2-F19)', () => {
+  const row = '.rest-row', label = '.rest-row > :first-child';
+  each(320, 1180, w => {
+    const r = css(row, w), l = css(label, w), narrow = w <= 374;
+    assert.equal(r['grid-template-columns'], narrow ? '1fr auto' : '52px 1fr auto', `${w}`);
+    assert.deepEqual([r.gap, r['row-gap']], ['var(--sp3)', narrow ? '3px' : undefined], `${w}`);
+    assert.deepEqual([l['grid-column'], l['white-space']], [narrow ? '1 / -1' : undefined, 'nowrap'], `${w}`);
+  });
+  const app = loadApp();
+  const h = app.sandbox.renderBlockList([1, 2, 3].map(n => ({ label: `Rest ${n}`, startZ: '1840', endZ: '2216', durationMins: 216 })), z => z, m => `${m} min`);   // SYNTHETIC
+  const tags = h.match(/<div class="rest-row"[^>]*>/g) || [];
+  assert.equal(tags.length, 3);
+  for (const t of tags) assert.ok(!/grid-template-columns|gap:/.test(t), 'no style of its own that would win over the rules');
+  assert.deepEqual([...h.matchAll(/<div class="rest-row"[^>]*><span[^>]*>([^<]*)<\/span>/g)].map(m => m[1]), ['Rest 1', 'Rest 2', 'Rest 3'], 'the label is the first in its row');
+  const col = app.sandbox.renderBlockColumn('Halves', [{ label: 'Rest 1', startZ: '1840', endZ: '2216', durationMins: 216 }], z => z, m => `${m} min`);
+  assert.ok(col.includes('Rest 1') && !col.includes('rest-row'), 'negative: the 4-pilot view does not use these rules');
+});

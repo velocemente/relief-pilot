@@ -1,5 +1,5 @@
 {
- "_about": "TC-182-050: SHA-256 of each NavBlue / eOFP screen (raw markup, no mapping) as main 0b5ed1d (label 1.10.0, before DEF-017) renders it in the test harness after the real import path: Preflight, Enroute, Descent, NOTES, and per airport the card (issues, RAW groups; the Company Remarks subsection is left out since DEF-017 changes it, see TC-186) and the Descent summary. Hashes only; no fixture text. Re-recorded for the Sprint 2b colours: with the new colour settings mapped back and the three removed fades put back, every hash was the one before. Re-recorded for the Sprint 2b text sizes: with the sizes and the named spacing (airport header, Fuel & Weight, Descent and NOTES rows, both header wordings) taken out of the old and the new screens, every hash was the one before. Re-recorded for the second-row rule (D-TBD-2b-8): with the span round the Track Message heading and the class on the dot before EWINS AUTH taken out, every hash was the one before.",
+ "_about": "TC-182-050: SHA-256 of each NavBlue / eOFP screen (raw markup, no mapping) as main 0b5ed1d (label 1.10.0, before DEF-017) renders it in the test harness after the real import path: Preflight, Enroute, Descent, NOTES, and per airport the card (issues, RAW groups; the Company Remarks subsection is left out since DEF-017 changes it, see TC-186) and the Descent summary. Hashes only; no fixture text. Re-recorded for the Sprint 2b colours: with the new colour settings mapped back and the three removed fades put back, every hash was the one before. Re-recorded for the Sprint 2b text sizes: with the sizes and the named spacing (airport header, Fuel & Weight, Descent and NOTES rows, both header wordings) taken out of the old and the new screens, every hash was the one before. Re-recorded for the second-row rule (D-TBD-2b-8): with the span round the Track Message heading and the class on the dot before EWINS AUTH taken out, every hash was the one before. Re-recorded for the 3-pilot crew rest rows (D-TBD-2b-10): with the layout of those rows (class and column style) put back, every hash was the one before.",
  "screens": {
   "EOFP_UAAA-EHAM_27OCT26_matchedpair_rev11": {
    "pre": "878e9705e8f51f33bd711f76d8ec9d9f4202726e7e5660e97480b90bb38bd82f",
@@ -35,7 +35,7 @@
   },
   "NB_KCHS-LIBG_12MAR26_lcf_rev16": {
    "pre": "a4679aa9d720a829f06a73a5ad78df35d39d9b5569717ae738bfc9ebe2394f90",
-   "enr": "2ae0cd68cdc6f5dd0f453d04ac503627f9b55fa34904c9354746e7d83f82163c",
+   "enr": "bf2f5a77a16a50b0716f88b3fd169abdd60ad55b878bf937ad020cd9de20936c",
    "des": "d6acfcb457d3adc95411fc64b32a7396fc66b502f829193b79a15424221429b7",
    "notes": "5fde4375c43b75397d8eb58c4cf53bc8e7302f9e556e53859f9e276453a016e4",
    "card:KCHS": "e527dae8cfa6a23736b4be7d4e6701f13c4968dacab6c0df632bc7c25b9e3ddf",
@@ -55,7 +55,7 @@
   },
   "NB_KWRI-EPRZ_08APR26_cmb-nat_rev30": {
    "pre": "a9a713bc8e990c8f0755b440f42db4e581e5cf213b6874dfb9b90decad26d15e",
-   "enr": "e5e42973ced81f9792a7b626c3f3a5a16c11785a4901fdb81a86778717d09acc",
+   "enr": "6e1f3850c8541002f3ad3f5a8c650ea0cd7fbe8d15bbbe7111dea616ad2e27e7",
    "des": "3c36da3f1032a2e96ff8f5a4f833224ef3322bf2a6f2ae8addf812448bee614c",
    "notes": "04de8fb211b1ac38a305815fe8fb89a2a392dcbcbbc10c41e83d2a19e268785e",
    "card:KWRI": "8de1984b77b5db7fe4ef309f977e840bf991050935a4f08b18492928146abadd",
@@ -71,7 +71,7 @@
   },
   "NB_RODN-PANC_13MAR26_etops_rev16": {
    "pre": "adc524e560c6e97b8d64f2a5cbfc4009f7101a9cbe62568330ee65256a0064d6",
-   "enr": "05bbd87f28da495bb3eef0d516da3a6247cdbce070c14ded6c22d0170ccec86a",
+   "enr": "c642bd0a79bdc899f7a3d6fdb603c63d56eb772dbcd657bccab5b3955cc74d51",
    "des": "6d623ba349e28498a1785fccbb16b53ac60454747e0897f727632f255d5560a7",
    "notes": "330bd16a49ee83aec9ff47329405d99e817b0d1753ab1df46a7ae928f5203d9e",
    "card:RODN": "4544461ffd491c606df739df2d8e577fa3e0ba4120a926a94b7be7cd41729ff5",
@@ -91,7 +91,7 @@
   },
   "NB_YPDN-PHNL_11MAR26_etops_rev16": {
    "pre": "9e378d597e1a35ca3317990431a6e476e1dd719508b04e1edb4337ddaf241643",
-   "enr": "a9914e2b6296121762fbcc2151b88aae320d6a66f398a2d188fdfa9ceb338a34",
+   "enr": "666231601a145705384b6bab3db27a4c5cc2182f9bab8b26320532b9c57e74cd",
    "des": "c45304ceac538901ac69f8beeb607d0cddb1f2c2ef67b6cfac2a73773bcd01b0",
    "notes": "0b0a6ac1d3c4857bdda91a7cc931e22ef4879ad0e674d8ad0c7cb168401def98",
    "card:YPDN": "1185affed6a397273d1cf38ddd98631fd6bf6b0bda6d6adfed7ef71171b51517",
@@ -135,7 +135,7 @@
   },
   "NB_KGTB-EDDN_13MAR26_cmb_rev17": {
    "pre": "6a451f305450facb4b3c40a5887ed1c04174cc852f4a624e79ac4b96b2a72675",
-   "enr": "b79739b5068e59f0e32cdc224a2cf9a6ec49f70c574ee0bee2aa7ab9d62e7227",
+   "enr": "4481596f9a0c4ac345a91ca79f5ecd31ea956cf317120eb882db9ba3d92658f2",
    "des": "4d94c741397826ed349ff3cda2b4a1f8c01036653b738f745ba8f2a2e202a17e",
    "notes": "7941ab7f88c62896b00430930d679920abdaa60bbbf83e58cee77a4207a646ff",
    "card:KGTB": "522818e9031dadb3d5a7bd53fe3645128cf31bbec4e8ddea302c7abdd3b6d524",
@@ -159,7 +159,7 @@
   },
   "NB_VHHH-PANC_05APR26_vzfw_rev29": {
    "pre": "05ebaa71cf94bcbaac61369b762bc9364843c9ee299a0e8712af5c89bb310a2c",
-   "enr": "c55d5934bd3db36d69d8d4698dd736044358f1fb296a806438ae2cbba9e42bbf",
+   "enr": "58c8132d9fc6695e1a33f16b1936f8aef2f50d52b9b680fba4a97e51eb88e734",
    "des": "0d17a58c987b7db20543b2125769f0275263581f41d25cdc6a1cdee82e964dc0",
    "notes": "51c861a131c7880b646ece357bd3cf20b2d92e21193c29ba032eaeb3cd39f111",
    "card:VHHH": "8a80c52dd587325c5c72ab61b990c5bedba79dcb8c2a5917531586dc9c1ff796",
@@ -193,7 +193,7 @@
   },
   "NB_KORD-EDDF_06MAY26_notam_rev10": {
    "pre": "cf08c0da27764efbca18ef4cb2e3e9cfaff817527c6040be345fe0e0072e0299",
-   "enr": "7b59da3214aec402ecce18621b2f3f31c1833cd49d9c6636f3118fbd4c171c9f",
+   "enr": "a4e5ea1a782f552ee8045ae10232942bdfb4d1021ace6df7bc7caebd08a240a1",
    "des": "946afc598abbe3d4576a9a07ea1dff9045407a8bb50e1e603e2770a0b6b386e8",
    "notes": "1a0d98dcab5272eb7385c7b7def3e762373195d6bb83555bee08ebda1dcda08f",
    "card:KORD": "05c9071ad7a602c00ca41c01f197aaf68d1a4f762494fe81cec5a6c7ed7d936d",
@@ -209,7 +209,7 @@
   },
   "NB_ELLX-KHSV_08MAR26_baseline_rev16": {
    "pre": "b6f91b07dcc8425d04100210559259484b797497443c7713e171e6a02472bba5",
-   "enr": "f3c95b2e7442a3caa29119a4cf732e4d038c9d115a267ccce8570a4e43a6fd1a",
+   "enr": "51716cd86d7436b4072944083915218abf5c5c9d0c90670a83046e027aff28f3",
    "des": "fbd5558ebbe0b264166f29adf2e4956e2290f0663f0ab2194b47a6603257eb2f",
    "notes": "655ccee76707b734df27e6fc4b55cd9d44e8acbf2f566e6ea473176051a5367c",
    "card:ELLX": "7e51577185c1a5cf8bf7c4f7f5e62d45d0b22f2b1aaee0ad29d53c0c28c76397",
@@ -265,7 +265,7 @@
   },
   "NB_KMIA-EHAM_12MAR26_etp_rev8": {
    "pre": "78c9aedcfdd1b0f30ec55ac21de7c607486b8c9618544a9966aa667811fb81c2",
-   "enr": "b0addfd212e5409e46abe3981f84ec78315180a09bdceb7457a5ad81644e5324",
+   "enr": "c1d7bcb248ba51c7c7a728fe296dd3a9eadd3cd2694afdbc81b3b3f44fff2f43",
    "des": "7736c4d24d67b3e942292d42ef43235fa19aec5ae75600b44ad28912c24d2aa8",
    "notes": "57a59e2ebd23340e8123525ce077dc33f5ed8de72a5c05505d960d9cd4eb217d",
    "card:KMIA": "d95b6754606343ff7249ea9fb58b1c67f610bbea907dd664437154fbde1fb8f6",
@@ -293,7 +293,7 @@
   },
   "NB_ZSNB-PANC_12MAR26_baseline_rev6": {
    "pre": "9a288148da3512e273a6a0844e773f3128ff4c4ee5878610c2ce59a1d666cc23",
-   "enr": "2dd36a6b9b54d636d1af152ec4f8124e6929d865b5fc13f7c60c984991977e95",
+   "enr": "51b20517cac35ccdcbeddf664fc0f58adba294f4dab20893d29a0186566e6507",
    "des": "eba7f2fbbe2c85efa4aab614be3f73361717eeb9319e302e1d086e13259bf5f3",
    "notes": "d51b98655e26469584a748441f2fc185e29878b2632d1b4e33b6a6fc9ea59279",
    "card:ZSNB": "b8b12d9999f49b266b28e996607e240631ec492edd9c525a005c605e21087eb9",
@@ -353,7 +353,7 @@
   },
   "NB_KPSM-ETAR_19APR26_nat_rev12": {
    "pre": "88eea6487b670f900965dfbe64b8a3b945d548a8be53bc60f377491b6f196a91",
-   "enr": "4d632045da21a96ebb41b2cbd0ae89ba36fcb1c4ffd852b37729d445a4fcfd4c",
+   "enr": "3ee7ab1f28ed6c1000316be993a4e78b1ba71f01c12f1b065e9b8b16e1389c4f",
    "des": "e6784fd4c7e32170765b284abd9ebf5ffc55a2be054f05e996e9b6bf620d9d87",
    "notes": "678c59ba38dcf90356a4c6469dce21d4f3b75905f112ba1fb280841e0928aa65",
    "card:KPSM": "78fa456b51bf9052464c84e492dff5d5d13e7a84e63ef1393bbb0fe0dd39efd5",
@@ -371,7 +371,7 @@
   },
   "EOFP_KMIA-EHAM_06SEP26_pkgA_rev7": {
    "pre": "053a569ec86ebc893aeb0d4578ffe807ff363cf0db9b9e78b946470b10fd44ac",
-   "enr": "d8d504e4f0075e9c199288539ee41c25a76e88b52fa83e5082b076aa0758f575",
+   "enr": "b52c176891e68c386cbca20bb79f93a9037c7e5c723de02e5ca8231d6786b324",
    "des": "510a863cbc1ef45ebf7ee3bb040f09c317aa66d0cd7a2bea13245d9f6a9f450b",
    "notes": "f7a4cf59c322c98b0b4aa3db234d307d2e63d145616808a9c22651404c7e8065",
    "card:KMIA": "5a0de2cd3a3bbeb18ddb6f176231201afaebc2e7595138a5d8c30c3950d16e67",
@@ -457,7 +457,7 @@
   },
   "NB_PGUA-RKSO_05JUN26_dod_rev5": {
    "pre": "bc2d1dbd02edfeae57f622c13f499fb4feac56441eb0f843cd3742d030970b18",
-   "enr": "6ae8d72f7547053b3cde7b2e1bec5749a0ef33d4708d549804b41d1eebbb1e6b",
+   "enr": "9ebfc622d5f0930899d7e73c40be67de2ea3b14ab1bbe4297997224707b5b03b",
    "des": "75e153003a95245c72673f6f184c7d3bb999faa60a2743fba0d0583d8c337326",
    "notes": "0df8a288084b8155820cdaf51f7f2357221e321ebcfe39189976e6cb4437178e",
    "card:PGUA": "8646b204780974e4051e9cac23ad9af59aa15244f9d1eae97f72fcb51427adcb",

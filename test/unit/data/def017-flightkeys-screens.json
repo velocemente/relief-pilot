@@ -1,5 +1,5 @@
 {
- "_about": "TC-186-050: SHA-256 (first 16 hex) of each FlightKeys screen as main 0b5ed1d (before DEF-017) renders it in the test harness: Preflight, Enroute, Descent, NOTES, and per airport the card (issues + RAW groups; the Company Remarks subsection is left out, TC-186-010..040 cover it) and the Descent summary. Hashes only; no fixture text. Re-recorded for the Sprint 2b colours: with the new colour settings mapped back and the three removed fades put back, every hash was the one before. Re-recorded for the Sprint 2b text sizes: with the sizes and the named spacing (airport header, Fuel & Weight, Descent and NOTES rows, both header wordings) taken out of the old and the new screens, every hash was the one before. Re-recorded for the second-row rule (D-TBD-2b-8): with the span round the Track Message heading and the class on the dot before EWINS AUTH taken out, every hash was the one before.",
+ "_about": "TC-186-050: SHA-256 (first 16 hex) of each FlightKeys screen as main 0b5ed1d (before DEF-017) renders it in the test harness: Preflight, Enroute, Descent, NOTES, and per airport the card (issues + RAW groups; the Company Remarks subsection is left out, TC-186-010..040 cover it) and the Descent summary. Hashes only; no fixture text. Re-recorded for the Sprint 2b colours: with the new colour settings mapped back and the three removed fades put back, every hash was the one before. Re-recorded for the Sprint 2b text sizes: with the sizes and the named spacing (airport header, Fuel & Weight, Descent and NOTES rows, both header wordings) taken out of the old and the new screens, every hash was the one before. Re-recorded for the second-row rule (D-TBD-2b-8): with the span round the Track Message heading and the class on the dot before EWINS AUTH taken out, every hash was the one before. Re-recorded for the 3-pilot crew rest rows (D-TBD-2b-10): with the layout of those rows (class and column style) put back, every hash was the one before.",
  "screens": {
   "FK_UAAA-EHAM_27OCT26_prototype": {
    "pre": "2fd6bc15b5b7d0e8",
@@ -77,7 +77,7 @@
   },
   "FK_PANC-ZHEC_04NOV26_etops-ddg_live": {
    "pre": "dbac96bece49980a",
-   "enr": "bb61149eff0c188a",
+   "enr": "461d78c4bfbe6871",
    "des": "5465b35ec105934e",
    "notes": "a6ce9c3b4cbbbb37",
    "card:PANC": "eebf7b92a50e3094",
@@ -117,7 +117,7 @@
   },
   "FK_LEZG-LLBG_04NOV26_remarks-subcards_live": {
    "pre": "940c8102e9e3e43b",
-   "enr": "be63dc610e527a62",
+   "enr": "ecf7ce2f132da10b",
    "des": "4477a952e541aa22",
    "notes": "d8b43f9b76757c13",
    "card:LEZG": "382c708dd114527b",
@@ -129,7 +129,7 @@
   },
   "FK_LLBG-OMDW_04NOV26_poslaunch-permits_live": {
    "pre": "e9a44c042c16ad3c",
-   "enr": "7b6817aac5005767",
+   "enr": "035aef266b12a21b",
    "des": "3eb5a9027485157f",
    "notes": "2e6094c842f8be4e",
    "card:LLBG": "de53faa0af54f6e0",
@@ -141,7 +141,7 @@
   },
   "FK_KMIA-EHBK_03NOV26_polar-callsign_live": {
    "pre": "6e2fb4eb21cacd47",
-   "enr": "8ac36db9d982edeb",
+   "enr": "962819e21cd5d0e6",
    "des": "a767cb9d1ca6bc61",
    "notes": "2ab2c074420764d6",
    "card:KMIA": "17d86b29bdb3002c",
@@ -157,7 +157,7 @@
   },
   "FK_VHHH-PANC_02NOV26_mtow-equipcode_live": {
    "pre": "d201916cc6ab4fc5",
-   "enr": "46cc0604dda32210",
+   "enr": "e72e4c013a967b07",
    "des": "3367d3d0b4bd68c5",
    "notes": "223f79369d8d09c6",
    "card:VHHH": "764a478cc2742cc9",
@@ -171,7 +171,7 @@
   },
   "FK_KMIA-SBGL_03NOV26_perishables-ddg_live": {
    "pre": "7da1b573fdc7a4ee",
-   "enr": "2611c75e15079864",
+   "enr": "0aaacfdda1ade4d6",
    "des": "12b44a0254dc24c1",
    "notes": "0e7d207c1e91268e",
    "card:KMIA": "00f909aa6f21326b",
@@ -183,7 +183,7 @@
   },
   "FK_KGSP-EPWA_03NOV26_nat-track-ddg_live": {
    "pre": "18c4e4503dd19475",
-   "enr": "872b18befa528508",
+   "enr": "0a640baa0ff5b06a",
    "des": "8363fa06f0f0bca9",
    "notes": "0f936905ae42b877",
    "card:KGSP": "e29da70a82517a80",
@@ -273,7 +273,7 @@
   },
   "FK_ZHEC-PANC_02NOV26_wheelsup-penalty_live": {
    "pre": "6e4b6a1c04d9331d",
-   "enr": "6f47cc2c6b2dca20",
+   "enr": "b003a5c8536f94fd",
    "des": "b51cfe802d8fb59a",
    "notes": "6053d12e8a0526b1",
    "card:ZHEC": "4178069c1677bdec",
@@ -285,7 +285,7 @@
   },
   "FK_OMAA-VHHH_03NOV26_etihad-permits_live": {
    "pre": "0c0f6b4f94cce172",
-   "enr": "5b47b21ea4689980",
+   "enr": "9310130c325c45d9",
    "des": "7ef351d3d98b940b",
    "notes": "59513522610fbd9e",
    "card:OMAA": "de85797939d10087",
@@ -313,7 +313,7 @@
   },
   "FK_PANC-KMIA_03NOV26_dom-redispatch-mel_live": {
    "pre": "ba4c45bcf97e923b",
-   "enr": "4069dd60ddc7e960",
+   "enr": "976b79427e6794c8",
    "des": "889636f863c2a5b3",
    "notes": "1e4cbb9553f3a1da",
    "card:PANC": "3bbbfda925e176b5",
@@ -363,7 +363,7 @@
   },
   "FK_EPPW-KPSM_10NOV26_nat-random-callsign_live": {
    "pre": "55cdcbefd1ffb490",
-   "enr": "927629695fca77ee",
+   "enr": "87fe9fb907553c8b",
    "des": "b53448b17f7c2fb0",
    "notes": "3296ff4fcbfca3a0",
    "card:EPPW": "cd6061e1daac9270",
@@ -381,7 +381,7 @@
   },
   "FK_KDOV-ETAR_03NOV26_pax-nat-random_live": {
    "pre": "de6e76df17a16767",
-   "enr": "a21aaf73225d54f0",
+   "enr": "30a01af492c6da4e",
    "des": "9c39e9734a8da112",
    "notes": "c1c9163f68383424",
    "card:KDOV": "77affc9f8f7336d0",

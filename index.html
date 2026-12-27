@@ -1896,6 +1896,13 @@ body {
   .rest-module-narrow  { display: none; }
   .rest-module-regular { display: block; }
 }
+/* 3-pilot schedule rows (D-TBD-2b-10): label, times, length; up to 374 px the label is on its own line above, as in the 4-pilot view */
+.rest-row { grid-template-columns: 52px 1fr auto; gap: var(--sp3); }
+.rest-row > :first-child { white-space: nowrap; }
+@media (max-width: 374px) {
+  .rest-row { grid-template-columns: 1fr auto; row-gap: 3px; }
+  .rest-row > :first-child { grid-column: 1 / -1; }
+}
 /* 4-pilot schedule columns — side-by-side in regular, stacked in narrow */
 .rest-4pilot-grid {
   display: flex;
@@ -17163,8 +17170,8 @@ function calcInflightRest() {
 function renderBlockList(blocks, fmtZ, fmtDur) {
   let h = `<div style="display:flex;flex-direction:column;gap:var(--sp2)">`;
   blocks.forEach(b => {
-    h += `<div style="display:grid;grid-template-columns:48px 1fr auto;align-items:center;
-            gap:var(--sp3);background:var(--fill4);border-radius:var(--r-sm);
+    h += `<div class="rest-row" style="display:grid;align-items:center;
+            background:var(--fill4);border-radius:var(--r-sm);
             padding:var(--sp2) var(--sp3)">`;
     h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--label3);
             text-transform:uppercase;letter-spacing:0.04em">${esc(b.label)}</span>`;

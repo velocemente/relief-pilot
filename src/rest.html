@@ -61,8 +61,8 @@ function calcInflightRest() {
 function renderBlockList(blocks, fmtZ, fmtDur) {
   let h = `<div style="display:flex;flex-direction:column;gap:var(--sp2)">`;
   blocks.forEach(b => {
-    h += `<div style="display:grid;grid-template-columns:48px 1fr auto;align-items:center;
-            gap:var(--sp3);background:var(--fill4);border-radius:var(--r-sm);
+    h += `<div class="rest-row" style="display:grid;align-items:center;
+            background:var(--fill4);border-radius:var(--r-sm);
             padding:var(--sp2) var(--sp3)">`;
     h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--label3);
             text-transform:uppercase;letter-spacing:0.04em">${esc(b.label)}</span>`;
