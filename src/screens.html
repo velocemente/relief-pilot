@@ -395,6 +395,22 @@
   </div>
 </div>
 
+<!-- D-TBD-2b-14 (Sketch 18): a printed text as printed, every line whole (opened by a tap on the text: openRawText) -->
+<div class="oei-overlay" id="rawTextOverlay" onclick="closeRawText(event)">
+  <div class="oei-sheet" onclick="event.stopPropagation()" style="max-height:70vh;display:flex;flex-direction:column;padding-left:8px;padding-right:8px">
+    <div class="oei-sheet-title" id="rawTextTitle" style="flex-shrink:0;padding-left:6px;padding-right:6px;overflow-wrap:anywhere"></div>
+    <div id="rawTextBox"
+      style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+             background:var(--fill4);border-radius:var(--r-md);
+             padding:var(--sp2) 6px;min-height:80px">
+      <pre id="rawTextBody"
+        style="font-family:var(--font-mono);font-size:15px;line-height:1.5;
+               color:var(--label);white-space:pre-wrap;word-break:break-all"></pre>
+    </div>
+    <button class="oei-cancel-btn" onclick="closeRawText()" style="flex-shrink:0">Done</button>
+  </div>
+</div>
+
 <!-- D-TBD-6-15 / -16: the question before a revised OFP loads (_ofpReviseAsk); No or a tap outside: not loaded -->
 <div class="oei-overlay" id="reviseAskOverlay" onclick="answerReviseAsk(false, event)">
   <div class="oei-sheet" onclick="event.stopPropagation()">

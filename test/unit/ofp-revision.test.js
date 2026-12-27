@@ -787,10 +787,11 @@ test('TC-198-060 F-120: a crew block entry made through the edit box is reset by
 function screen(env) {
   const els = {};
   ['briefingStickyHeader', 'noteBody', 'revisionOverlay', 'revisionTitle', 'revisionBody', 'revisedPdfInput',
-   'reviseAskOverlay', 'reviseAskTitle', 'reviseAskBody', 'ofpAlertsOverlay', 'ofpAlertsBody'].forEach(id => {
+   'reviseAskOverlay', 'reviseAskTitle', 'reviseAskBody', 'ofpAlertsOverlay', 'ofpAlertsBody',
+   'rawTextOverlay', 'rawTextTitle', 'rawTextBox', 'rawTextBody'].forEach(id => {
     const cls = new Set();
     els[id] = { id, innerHTML: '', textContent: '', value: 'C:\\fakepath\\last.pdf', clicks: [], querySelector: () => null, querySelectorAll: () => [],
-      addEventListener() {}, click() { this.clicks.push(this.value); },
+      addEventListener() {}, click() { this.clicks.push(this.value); }, style: {}, replaceChildren(...n) { this.shown = n; },
       classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c) } };
   });
   const d0 = env.app.sandbox.document;
@@ -1426,6 +1427,22 @@ test('TC-198-083 the OFP Alerts sheet (L22, two alerts; L14, none): positive a r
   env.app.openOfpAlerts(); assert.equal(open(), true);
   await importDoc(env, doc('L14'), 'other');
   assert.equal(open(), false); assert.ok(!els.noteBody.innerHTML.includes('OFP Alerts'));
+});
+
+// ══ Sprint 2b PR 4: the pop-out for printed text and the open flight's own redraws ══
+test('S2b PR 4 point 8 (L22): positive a revised OFP loaded while a printed text is popped out closes it; negative the re-read of the stored PDF and a refused revision leave it open', async () => {
+  const env = await opened(doc('L22'), 'old'), els = screen(env);
+  env.app.loadFlight(clone(env.app.getFlights()[0]));
+  const el = { childNodes: [{ cloneNode: () => 'SYNTHETIC TEXT' }] };
+  const popOut = () => { env.app.sandbox.__el = el; vm.runInContext("openRawText('XBBB', __el)", env.app.sandbox); };
+  const open = () => els.rawTextOverlay.classList.contains('open');
+  popOut(); assert.equal(open(), true); assert.deepStrictEqual(els.rawTextBody.shown, ['SYNTHETIC TEXT']);
+  els.noteBody.innerHTML = ''; await settle();
+  assert.ok(els.noteBody.innerHTML.length > 100, 're-read and redrawn'); assert.equal(open(), true);
+  await pill(env, setFlightId(bump(doc('L22'), 7), 'TST9999/09'), 'refused');
+  env.app.renderNote(); assert.equal(open(), true);
+  await pill(env, bump(doc('L22'), 7), 'new');
+  assert.equal(env.app.S.ofpRevision, '7.0'); assert.equal(open(), false); assert.deepStrictEqual(els.rawTextBody.shown, []);
 });
 
 // ══ TC-199-124 / -125: item 5 PR 3, the OFP Alerts list and a revised OFP ══
