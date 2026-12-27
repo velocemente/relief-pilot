@@ -24,13 +24,13 @@ function buildAirportCards() {
     let wxWindowStr = '';
     if (apt.wxWindow) {
       // CFS airport — show OFP window verbatim (already "HHMMz-HHMMZ")
-      wxWindowStr = `EVAL ${apt.wxWindow.replace('Z-','Z–')}`;
+      wxWindowStr = `${apt.wxWindow.replace('Z-','Z–')}`;
     } else if (apt.eta && apt.eta.length === 4) {
       const em = parseInt(apt.eta.slice(0,2))*60 + parseInt(apt.eta.slice(2,4));
       const wStart = (em - 60 + 1440) % 1440;
       const wEnd   = (em + 60) % 1440;
       const fmt4 = n => String(Math.floor(n/60)).padStart(2,'0') + String(n%60).padStart(2,'0');
-      wxWindowStr = `EVAL ${fmt4(wStart)}–${fmt4(wEnd)}Z`;
+      wxWindowStr = `${fmt4(wStart)}–${fmt4(wEnd)}Z`;
     }
 
     // ── Curfew evaluation for this airport ──
@@ -58,15 +58,15 @@ function buildAirportCards() {
       <div class="apt-card-header" onclick="toggleAptInputs('${apt.icao}')" aria-expanded="false" role="button">
         <div class="apt-status-indicator" style="background:${dotColor}"></div>
         <div class="apt-card-titles">
-          ${causeLbl ? '<div style="display:flex;align-items:baseline">' : ''}<div class="${['apt-card-icao', _aptAlertMark(apt.icao, status.color, cf.color)].filter(Boolean).join(' ')}">${apt.icao}</div>${causeLbl ? `<span>${causeLbl}</span></div>` : ''}
+          ${causeLbl ? '<div class="apt-cause-row">' : ''}<div class="${['apt-card-icao', _aptAlertMark(apt.icao, status.color, cf.color)].filter(Boolean).join(' ')}">${apt.icao}</div>${causeLbl ? `<span>${causeLbl}</span></div>` : ''}
           <div class="apt-card-role">${apt.role}</div>
         </div>
         <div class="apt-eta-block">
           ${etaDisplay ? `<div class="apt-eta-tag">${etaDisplay}</div>` : ''}
-          ${wxWindowStr ? `<div class="apt-wx-window">${esc(wxWindowStr)}</div>` : ''}
+          ${wxWindowStr ? `<div class="apt-wx-window">EVAL <span>${esc(wxWindowStr)}</span></div>` : ''}
         </div>
-        ${status.isEwins ? `<div class="apt-badge" style="background:rgba(0,122,255,0.12);color:var(--tint);margin-right:4px">EWINS</div>` : ''}
-        <div class="apt-badge ${sc}">${sl}</div>
+        <div class="apt-stack">${status.isEwins ? `<div class="apt-badge" style="background:rgba(0,122,255,0.12);color:var(--tint)">EWINS</div>` : ''}
+        <div class="apt-badge ${sc}">${sl}</div></div>
         <svg class="cell-chevron" viewBox="0 0 9 14" aria-hidden="true" style="transform:rotate(90deg)"><path d="M1 1l6.5 6L1 13"/></svg>
       </div>
       <div class="apt-issues-list" id="api-${apt.icao}">
@@ -1041,7 +1041,7 @@ function _aptAlertView(apt, data, status) {
 // the marker). '' when there is none. Never an apt-badge: refreshAptCard writes the first .apt-badge.
 function _aptAlertLabel(cause, status, curfewColor) {
   if (!cause) return '';
-  const word = (w, lvl) => `<span style="color:${lvl === 'red' ? 'var(--sys-red)' : 'var(--sys-yellow)'};font-weight:600;font-size:13px">${esc(w)}</span>`;
+  const word = (w, lvl) => `<span style="color:${lvl === 'red' ? 'var(--sys-red)' : 'var(--sys-yellow)'};font-weight:600;font-size:var(--type-status)">${esc(w)}</span>`;
   const words = [];
   if (cause.wx) words.push(word('WX', (status.wxIssues || []).reduce((w, i) => _aptAlertWorst(w, i.level), 'none')));
   if (cause.curfew) words.push(word('CURFEW', curfewColor));

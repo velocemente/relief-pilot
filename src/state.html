@@ -284,7 +284,7 @@ function loadOFPPanel() {
 
   if (pdfBuf) {
     _pdfDocProxy = null;
-    container.innerHTML = '<div style="color:var(--label2);text-align:center;padding:32px;font-size:15px">Loading PDF…</div>';
+    container.innerHTML = '<div style="color:var(--label2);text-align:center;padding:32px;font-size:17px">Loading PDF…</div>';
     loadPdfJs().then(() => {
       if (!owns()) return;
       _ofpViewTask = pdfjsLib.getDocument({data: new Uint8Array(pdfBuf.slice(0))});
@@ -324,7 +324,7 @@ function loadOFPPanel() {
             pills.forEach(function(pill) {
               var btn = document.createElement('button');
               btn.textContent = pill.label;
-              btn.style.cssText = 'flex-shrink:0;padding:5px 12px;border-radius:14px;border:1.5px solid var(--tint);background:transparent;color:var(--tint);font-size:12px;font-weight:600;letter-spacing:0.03em;cursor:pointer;white-space:nowrap;font-family:inherit';
+              btn.style.cssText = 'flex-shrink:0;padding:5px 12px;border-radius:14px;border:1.5px solid var(--tint);background:transparent;color:var(--tint);font-size:13px;font-weight:600;letter-spacing:0.03em;cursor:pointer;white-space:nowrap;font-family:inherit';
               btn.addEventListener('click', function() {
                 if (!owns()) return;
                 // The page may not be drawn yet: the scroll then runs when renderPage adds it.
@@ -453,7 +453,7 @@ function loadOFPPanel() {
             wrap.appendChild(canvas);
             const lbl = document.createElement('div');
             lbl.textContent = `${n} / ${total}`;
-            lbl.style.cssText = 'position:absolute;bottom:8px;right:10px;font-size:11px;font-family:var(--font-mono);color:var(--label3);pointer-events:none;background:var(--sys-bg2);padding:2px 6px;border-radius:4px;';
+            lbl.style.cssText = 'position:absolute;bottom:8px;right:10px;font-size:13px;font-family:var(--font-mono);color:var(--label3);pointer-events:none;background:var(--sys-bg2);padding:2px 6px;border-radius:4px;';
             wrap.appendChild(lbl);
             container.appendChild(wrap);
             added = wrap;
