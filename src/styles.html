@@ -119,14 +119,25 @@
   --shadow-md: 0 4px 8px rgba(0,0,0,0.30);   /* AppShadow.md */
   --shadow-lg: 0 12px 20px rgba(0,0,0,0.35);  /* AppShadow.lg */
   /* ── Typography Tokens (AppType alignment) ── */
-  --type-h1: 34px;       /* Page titles */
+  --type-h1: 28px;       /* Page titles */
   --type-h2: 28px;       /* Section headings */
-  --type-h3: 22px;       /* Sub-section headings */
+  --type-h3: 20px;       /* Sub-section headings */
   --type-body-lg: 20px;  /* Prominent body */
   --type-body: 17px;     /* Standard body */
-  --type-body-sm: 15px;  /* Supporting body */
-  --type-caption: 13px;  /* Metadata, labels */
-  --type-overline: 11px; /* Minimum size — badges, micro text */
+  --type-body-sm: 17px;  /* Supporting body */
+  --type-caption: 15px;  /* Metadata, labels */
+  --type-overline: 13px; /* Minimum size — badges, micro text */
+  /* Sizes that step down on a narrow screen (the two blocks below) */
+  --type-callsign: 28px; /* Callsign in the flight header */
+  --type-status: 15px;   /* NOTAM, WX, CURFEW, EWINS AUTH, "4-pilot confirmed", CAT II/III runways */
+  --type-gate: 17px;     /* Gate / stand box */
+  --type-apt: 17px;      /* Airport code in the Descent airport row */
+}
+@media (max-width: 440px) {
+  :root { --type-status: 13px; --type-gate: 15px; }
+}
+@media (max-width: 350px) {
+  :root { --type-callsign: 20px; --type-apt: 15px; }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -337,7 +348,7 @@ body {
 .help-btn svg { width: 22px; height: 22px; }
 .nav-large-title {
   font-family: var(--font-display);
-  font-size: 34px;
+  font-size: 28px;
   font-weight: 700;
   color: var(--label);
   flex: 1; width: 100%;
@@ -397,7 +408,7 @@ body {
   padding: 0 var(--sp4) var(--sp1);
 }
 .section-footer {
-  font-size: 13px; color: var(--label2);
+  font-size: 15px; color: var(--label2);
   padding: var(--sp2) var(--sp4) 0;
   line-height: 1.5;
 }
@@ -442,7 +453,7 @@ body {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cell-subtitle {
-  font-size: 13px; color: var(--label2);
+  font-size: 15px; color: var(--label2);
   margin-top: 1px; line-height: 1.4;
 }
 .cell-value {
@@ -493,11 +504,11 @@ body {
 .home-icon svg { width: 36px; height: 36px; }
 .home-app-name {
   font-family: var(--font-display);
-  font-size: 34px; font-weight: 700; letter-spacing: -0.03em;
+  font-size: 28px; font-weight: 700; letter-spacing: -0.03em;
   color: var(--brand-navy-adaptive);
 }
 .home-tagline {
-  font-size: 15px; color: var(--label2); line-height: 1.5;
+  font-size: 17px; color: var(--label2); line-height: 1.5;
   max-width: 300px;
 }
 
@@ -561,12 +572,12 @@ body {
 #dragOverlay.visible { display: flex; }
 #dragOverlay .drag-label {
   font-family: var(--font-display);
-  font-size: 22px; font-weight: 700;
+  font-size: 20px; font-weight: 700;
   color: var(--tint); text-align: center;
   line-height: 1.3;
 }
 #dragOverlay .drag-sub {
-  font-size: 14px; color: var(--label); text-align: center;
+  font-size: 15px; color: var(--label); text-align: center;
 }
 .dz-icon-wrap {
   width: 56px; height: 56px; border-radius: var(--r-md);
@@ -574,8 +585,8 @@ body {
   display: flex; align-items: center; justify-content: center;
 }
 .dz-icon-wrap svg { width: 28px; height: 28px; color: var(--tint); }
-.dz-title { font-size: 15px; font-weight: 600; color: var(--label); }
-.dz-sub { font-size: 13px; color: var(--label2); text-align: center; line-height: 1.4; }
+.dz-title { font-size: 17px; font-weight: 600; color: var(--label); }
+.dz-sub { font-size: 15px; color: var(--label2); text-align: center; line-height: 1.4; }
 
 .callout {
   background: var(--tint-bg);
@@ -584,13 +595,13 @@ body {
   display: flex; gap: var(--sp3); align-items: flex-start;
 }
 .callout svg { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; color: var(--tint); }
-.callout-text { font-size: 13px; color: var(--label); line-height: 1.5; }
+.callout-text { font-size: 15px; color: var(--label); line-height: 1.5; }
 .callout-title { font-weight: 600; display: block; margin-bottom: 2px; }
 
 /* Divider with label */
 .or-divider {
   display: flex; align-items: center; gap: var(--sp3);
-  color: var(--label3); font-size: 13px;
+  color: var(--label3); font-size: 15px;
 }
 .or-divider::before, .or-divider::after {
   content: ''; flex: 1; height: 0.5px; background: var(--sep);
@@ -601,7 +612,7 @@ body {
   background: var(--sys-grouped2); color: var(--label);
   border: 1px solid var(--border-interactive); border-radius: var(--r-md);
   padding: var(--sp3) var(--sp4);
-  font-family: var(--font-mono); font-size: 13px;
+  font-family: var(--font-mono); font-size: 15px;
   outline: none; -webkit-appearance: none; line-height: 1.5;
 }
 .textarea-field:focus { border-color: var(--tint); }
@@ -610,7 +621,7 @@ body {
 /* Status toast */
 .import-toast {
   border-radius: var(--r-md); padding: var(--sp3) var(--sp4);
-  font-size: 13px; display: none; line-height: 1.5;
+  font-size: 15px; display: none; line-height: 1.5;
 }
 .import-toast.info { background: var(--tint-bg); color: var(--tint); }
 .import-toast.ok   { background: var(--sys-green-bg); color: var(--sys-green); }
@@ -627,7 +638,7 @@ body {
   z-index: 10000;
   background: var(--tint-fill);
   color: #fff;
-  font: 600 13px/1 -apple-system, BlinkMacSystemFont, sans-serif;
+  font: 600 15px/1 -apple-system, BlinkMacSystemFont, sans-serif;
   padding: calc(var(--sat) + 10px) 16px 10px;
   align-items: center;
   justify-content: center;
@@ -640,7 +651,7 @@ body {
   background: rgba(255,255,255,0.10);
   border: none;
   color: #fff;
-  font: 600 13px -apple-system, BlinkMacSystemFont, sans-serif;
+  font: 600 15px -apple-system, BlinkMacSystemFont, sans-serif;
   padding: 5px 14px;
   border-radius: 14px;
   cursor: pointer;
@@ -650,7 +661,7 @@ body {
   background: none;
   border: none;
   color: #fff;
-  font: 600 16px -apple-system, BlinkMacSystemFont, sans-serif;
+  font: 600 17px -apple-system, BlinkMacSystemFont, sans-serif;
   padding: 4px 6px;
   cursor: pointer;
   flex-shrink: 0;
@@ -661,7 +672,7 @@ body {
    FLIGHT LIST
    ═══════════════════════════════════════════════════════ */
 .flight-row-date {
-  font-size: 13px; color: var(--label2);
+  font-size: 15px; color: var(--label2);
   padding: var(--sp5) var(--sp4) var(--sp2) var(--sp4);
   font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
 }
@@ -685,7 +696,7 @@ body {
   color: var(--label3);
 }
 .empty-state-title { font-size: 17px; font-weight: 600; color: var(--label2); }
-.empty-state-sub   { font-size: 15px; color: var(--label3); line-height: 1.5; }
+.empty-state-sub   { font-size: 17px; color: var(--label3); line-height: 1.5; }
 
 /* ═══════════════════════════════════════════════════════
 /* ── Flight screen: unified tab container ── */
@@ -801,13 +812,17 @@ body {
   min-height: max(calc(var(--sat) + 28px), 36px);
   align-items: center;
 }
+#flightNavRight { display: flex; align-items: center; gap: 0; margin-left: auto; }
+/* Second rows (D-TBD-2b-8): one element alone on a second row is centred, more than one are spaced as normal */
 /* Slide Over / narrow window: two-row flight nav bar
    Row 1 — brand icon centred (full width)
-   Row 2 — ‹ Flights left, FCIR/ASAP right                     */
-@media (max-width: 400px) {
+   Row 2 — ‹ Flights left, gear centred, FCIR/ASAP right (at 320 px the gear gives way to FCIR/ASAP by a few px)
+   Up to 520 px: on one row the app name runs into the gear     */
+@media (max-width: 520px) {
   #flightNavBar {
-    flex-wrap: wrap;
-    align-content: flex-start;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-content: start;
     min-height: max(calc(var(--sat) + 54px), 64px);
     padding-left:  max(calc(var(--sal) + var(--sp3)), 12px);
     padding-right: max(calc(var(--sar) + var(--sp3)), 12px);
@@ -818,8 +833,7 @@ body {
   /* Brand: escape absolute positioning, become full-width first row */
   #flightNavBar .nav-brand-title {
     position: static;
-    width: 100%;
-    order: -1;
+    grid-area: 1 / 1 / auto / -1;
     justify-content: center;
     align-items: center;
     min-height: 30px;
@@ -829,29 +843,28 @@ body {
 
   /* Back button: left of second row */
   #flightNavBar .nav-back {
-    order: 1;
+    grid-area: 2 / 1;
+    justify-self: start;
     align-self: center;
     padding-bottom: 0;
     min-height: 30px;
-    font-size: 15px;
+    font-size: 17px;
   }
 
-  /* Right cluster: right of second row */
-  #flightNavRight {
-    order: 1;
-    margin-left: auto;
-    min-height: 30px;
-    align-items: center;
-  }
+  /* Gear: centred under the app name; FCIR/ASAP: right of second row */
+  #flightNavRight { display: contents; }
+  #flightNavRight .icon-btn { grid-area: 2 / 2; }
+  #flightNavRight .fcir-toggle-row { grid-area: 2 / 3; justify-self: end; }
 
   /* Tighten FCIR label text in narrow mode */
   #flightNavBar .fcir-label {
-    font-size: 11px;
+    font-size: 13px;
     letter-spacing: 0.01em;
   }
-
+}
+@media (max-width: 400px) {
   /* ── Secondary screens: same two-row treatment ────────────────
-     Import OFP / Settings / Help / Flights root                  */
+     Import OFP / Settings / Help: the back button alone, centred */
   .nav-secondary {
     flex-wrap: wrap;
     align-content: flex-start;
@@ -873,16 +886,11 @@ body {
   }
   .nav-secondary .nav-back {
     order: 1;
+    margin: 0 auto;
     align-self: center;
     padding-bottom: 0;
     min-height: 44px;
-    font-size: 15px;
-  }
-  /* Flights root: add-button left, settings icon right on second row */
-  .nav-secondary .flights-add-btn {
-    order: 1;
-    align-self: center;
-    min-height: 44px;
+    font-size: 17px;
   }
   .nav-secondary .icon-btn {
     order: 1;
@@ -891,6 +899,35 @@ body {
     margin-left: auto;
   }
 }
+/* Flights root: the same two rows up to 560 px ("Add New Flight" runs into the app name on one row);
+   add-button centred, settings icon right on second row */
+@media (max-width: 560px) {
+  #screen-flights .nav-secondary {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-content: start;
+    padding-left:  max(calc(var(--sal) + var(--sp3)), 12px);
+    padding-right: max(calc(var(--sar) + var(--sp3)), 12px);
+    padding-bottom: 0;
+    row-gap: 0;
+  }
+  #screen-flights .nav-brand-title {
+    position: static;
+    grid-area: 1 / 1 / auto / -1;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    padding-bottom: 0;
+    padding-top: max(calc(var(--sat) + 2px), 6px);
+  }
+  #screen-flights .flights-add-btn,
+  #screen-flights .nav-secondary .icon-btn {
+    align-self: center;
+    min-height: 44px;
+  }
+  #screen-flights .flights-add-btn { grid-area: 2 / 2; margin-right: 0; }
+  #screen-flights .nav-secondary .icon-btn { grid-area: 2 / 3; }
+}
 /* Briefing panel: sticky header + scrolling body */
 .briefing-outer {
   flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
@@ -898,7 +935,7 @@ body {
 .briefing-sticky-header {
   flex-shrink: 0;
   background: var(--sys-grouped);
-  padding: var(--sp1) calc(var(--sar)+var(--sp5)) 0 calc(var(--sal)+var(--sp5));
+  padding: var(--sp1) calc(var(--sar) + var(--sp5)) 0 calc(var(--sal) + var(--sp5));
   border-bottom: 0.5px solid var(--sep);
 }
 .briefing-scroll {
@@ -918,7 +955,7 @@ body {
   flex: 1; height: 32px;
   border-radius: 10px;
   border: none; cursor: pointer;
-  font-family: var(--font); font-size: 13px; font-weight: 600;
+  font-family: var(--font); font-size: 15px; font-weight: 600;
   background: var(--fill4); color: var(--label2);
   transition: background 0.15s, color 0.15s;
   -webkit-tap-highlight-color: transparent;
@@ -951,7 +988,7 @@ body {
   width: 42px; height: 42px; border-radius: var(--r-md);
   border: 1.5px solid var(--sep-opaque);
   display: flex; align-items: center; justify-content: center;
-  font-family: var(--font-mono); font-size: 22px; font-weight: 700;
+  font-family: var(--font-mono); font-size: 20px; font-weight: 700;
   color: var(--tint); cursor: pointer; flex-shrink: 0;
   transition: background 0.12s, border-color 0.12s;
   -webkit-tap-highlight-color: transparent;
@@ -976,7 +1013,7 @@ body {
   border-top: 0.5px solid var(--sep);
 }
 .parking-label {
-  font-size: 15px; color: var(--label); min-width: 60px; font-weight: 400;
+  font-size: 17px; color: var(--label); min-width: 60px; font-weight: 400;
   padding-top: 9px; flex-shrink: 0;
 }
 .parking-pad {
@@ -984,7 +1021,7 @@ body {
   background: transparent; color: var(--label);
   border: none; border-bottom: 1.5px solid var(--sep-opaque);
   padding: var(--sp1) var(--sp2);
-  font-family: var(--font); font-size: 15px; line-height: 1.5;
+  font-family: var(--font); font-size: 17px; line-height: 1.5;
   outline: none; -webkit-appearance: none;
   -apple-pencil-interaction: auto; touch-action: none;
 }
@@ -1001,7 +1038,7 @@ body {
   font-size: var(--type-body-sm); color: var(--label2); min-width: 96px; flex-shrink: 0;
 }
 .enroute-value {
-  font-family: var(--font-mono); font-size: 15px; color: var(--label); font-weight: 600;
+  font-family: var(--font-mono); font-size: 17px; color: var(--label); font-weight: 600;
 }
 .enroute-value.dim { color: var(--label3); font-weight: 400; }
 .enroute-sub {
@@ -1011,12 +1048,12 @@ body {
 /* ── Flight header block ── */
 .flt-id {
   font-family: var(--font-display);
-  font-size: calc(15px * 1.05); font-weight: 700; letter-spacing: -0.02em;
+  font-size: 17px; font-weight: 700; letter-spacing: -0.02em;
   color: var(--label); line-height: 1.15; display: block;
 }
 .flt-date {
   font-family: var(--font);
-  font-size: 15px; font-weight: 400;
+  font-size: 17px; font-weight: 400;
   color: var(--label2); display: block;
 }
 /* ── Date row wrapper: date left + ETOPS stack right ── */
@@ -1066,7 +1103,7 @@ body {
 /* ── Callsign hero — large centered display above flight ID row ── */
 .flt-callsign-hero {
   font-family: var(--font-display);
-  font-size: calc(var(--type-h1) * 0.9);
+  font-size: var(--type-callsign);
   font-weight: 700;
   color: var(--label);
   text-align: center;
@@ -1091,8 +1128,35 @@ body {
 .flt-rev-pill {
   padding: 5px 12px; border-radius: 14px; border: 1.5px solid var(--tint);
   background: transparent; color: var(--tint);
-  font-size: 12px; font-weight: 600; letter-spacing: 0.03em; font-family: inherit;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.03em; font-family: inherit;
   white-space: nowrap; cursor: pointer;
+}
+/* Both wordings are in the markup; the width picks one, so a resized window needs no redraw */
+.hdr-narrow { display: none; }
+/* ── Narrow flight header: callsign alone, revision + pill centred under it, Flight ID level with ETOPS, date with ENTRY ── */
+@media (max-width: 600px) {
+  .hdr-wide { display: none; }
+  .hdr-narrow { display: inline; }
+  .flt-hero-row { display: block; }
+  .flt-rev-stack {
+    justify-self: stretch;
+    flex-direction: row; justify-content: center; align-items: center; gap: var(--sp2);
+  }
+  .flt-rev-stack .etops-hdr-inline { margin-left: 0; }
+  .flt-rev-pill { position: relative; padding: 1px 9px; line-height: 18px; }
+  .flt-rev-pill::after { content: ''; position: absolute; inset: -5px -4px -4px; }   /* the tap area keeps the wide pill's height */
+  /* Two grid rows, so Flight ID / ETOPS and date / ENTRY stand on the same line whatever their fonts */
+  .flt-header-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline;
+    column-gap: var(--sp2); margin-bottom: 6px;
+  }
+  .flt-header-left, .etops-date-stack { display: contents; }
+  .flt-id-row { grid-area: 1 / 1; }
+  .flt-date-row { grid-area: 2 / 1; margin-top: 0; }
+  .etops-date-stack .etops-hdr-inline { grid-area: 1 / 2; justify-self: end; }
+  .etops-date-stack .etops-hdr-inline + .etops-hdr-inline { grid-area: 2 / 2; }
+  .flt-id { font-size: var(--type-caption); letter-spacing: 0; }
+  .flt-id, .flt-date, .etops-date-stack .etops-hdr-inline { line-height: 22px; }
 }
 /* ── Callsign note (ACMI / native Atlas ops) — legacy/compact fallback ── */
 .flt-callsign-note {
@@ -1110,7 +1174,7 @@ body {
 /* ── Time row ── */
 .time-row {
   display: flex; align-items: center; gap: 8px; justify-content: flex-start;
-  font-family: var(--font); font-size: 15px; font-weight: 700;
+  font-family: var(--font); font-size: 17px; font-weight: 700;
   line-height: 1.2; color: var(--label);
   margin-bottom: 2px;
 }
@@ -1137,9 +1201,25 @@ body {
   min-height: 32px; align-items: center;
 }
 .data-label {
-  font-size: 15px; color: var(--label); min-width: 60px; font-weight: 400;
+  font-size: 17px; color: var(--label); min-width: 60px; font-weight: 400;
 }
-.data-value { font-size: 15px; font-family: var(--font-mono); }
+.data-value { font-size: 17px; font-family: var(--font-mono); }
+/* ── Fuel & Weight: two columns; up to 440 px as wide as their content, so no weight is cut at the card edge ── */
+.fw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp4); align-items: start; }
+.fw-ballast { padding: var(--sp2) var(--sp3); }
+@media (max-width: 440px) {
+  .fw-grid { grid-template-columns: auto auto; gap: var(--sp2); }
+  .fw-grid .data-row { gap: 6px; }
+  .fw-grid .data-label { min-width: 48px; white-space: nowrap; }
+}
+@media (max-width: 350px) {
+  .fw-grid .data-label { font-size: var(--type-caption); min-width: 44px; }
+}
+@media (max-width: 374px) {   /* with ballast, 17 px values need a 375 px screen */
+  .fw-grid.has-ballast .data-label { font-size: var(--type-overline); min-width: 40px; }
+  .fw-grid.has-ballast .data-value { font-size: var(--type-caption); }
+  .fw-ballast { padding: var(--sp2) 6px; }
+}
 .data-value.c-green  { color: var(--sys-green); font-weight: 600; }
 .data-value.c-yellow { color: var(--sys-yellow); font-weight: 600; }
 .data-value.c-red    { color: var(--sys-red);    font-weight: 600; }
@@ -1160,7 +1240,7 @@ body {
   color: var(--label); margin-bottom: var(--sp4); display: block;
 }
 .notes-sub-header {
-  font-size: 13px; font-weight: 600; color: var(--label2);
+  font-size: 15px; font-weight: 600; color: var(--label2);
   text-transform: uppercase; letter-spacing: 0.05em;
   margin-bottom: var(--sp1); display: block;
   margin-top: var(--sp4);
@@ -1171,14 +1251,15 @@ body {
   margin-top: var(--sp4); margin-bottom: var(--sp1);
 }
 .notes-sub-body {
-  font-size: 15px; color: var(--label); line-height: 1.6;
+  font-size: 17px; color: var(--label); line-height: 1.6;
 }
-.notes-sub-empty { color: var(--label3); font-size: 15px; }
+#ofpAlertsBody .notes-sub-body { font-size: var(--type-caption); }   /* the lines of the OFP Alerts sheet */
+.notes-sub-empty { color: var(--label3); font-size: 17px; }
 
 /* Airport status pill */
 .apt-status-row {
   display: flex; align-items: baseline; gap: var(--sp2);
-  padding: 2px 0; font-size: 15px; flex-wrap: nowrap;
+  padding: 2px 0; font-size: 17px; flex-wrap: nowrap;
   width: 100%;
 }
 .apt-status-row + .apt-status-row {
@@ -1192,12 +1273,44 @@ body {
 .apt-dot.red    { background: var(--sys-red); }
 
 /* Curfew row */
+/* Descent airport card: a long CAT II/III restriction wraps beside its label on a narrow screen */
+.cat-restr-row { display: flex; align-items: baseline; gap: var(--sp2); flex-wrap: wrap; }
+@media (max-width: 440px) {
+  .cat-restr-row { flex-wrap: nowrap; }
+  .desc-apt-row { gap: 4px; }
+}
+.desc-apt-role { flex-shrink: 0; text-align: center; }
+.desc-apt-role svg { flex-shrink: 0; }
+@media (max-width: 560px) {
+  .desc-apt-role { flex-shrink: 1; }   /* DEST ALT, EN ROUTE ALT: a second line instead of a cut label */
+}
+/* Under 375 px a NOTES status row with NOTAM, WX, CURFEW and EWINS AUTH takes a second line instead of being cut.
+   What stands alone on a second line is centred; on one line nothing moves: the row is then as wide as its content,
+   so the auto margins are 0 */
+@media (max-width: 374px) {
+  .notes-apt-row { flex-wrap: wrap; width: fit-content; }
+  .notes-apt-row > :last-child { margin-left: auto; margin-right: auto; }
+}
+@media (max-width: 350px) {   /* the dot before EWINS AUTH stays at the end of the first line */
+  .notes-apt-row > .ewins-sep { margin-right: -15px !important; }
+  .notes-apt-row > .ewins-sep + span { padding: 0 18px; }
+}
+/* Track Message heading: the filed track and TMI take a second line, centred, when they do not fit beside the title;
+   the arrow stays on the first. The heading reaches under the arrow (13 px: its 9 and the gap) so that the second line
+   has the full width; the 13 px on each side of the track keep it clear of the arrow on the first line */
+.nat-tm-head { display: contents; }
+@media (max-width: 560px) {
+  .nat-tm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-right: -13px; }
+  .nat-tm-head > span + span { margin: 0 auto !important; padding: 0 13px; }
+  .nat-tm-head > span:first-child:not(:last-child) { margin-right: -7px; }
+  .nat-tm-header .nat-tm-chev { align-self: flex-start; margin-top: 1px; }
+}
 .curfew-row {
   display: flex; align-items: baseline; gap: var(--sp3);
-  font-size: 15px; padding: var(--sp1) 0;
+  font-size: 17px; padding: var(--sp1) 0;
 }
 .curfew-icao { font-weight: 600; min-width: 50px; }
-.curfew-hours { color: var(--label2); font-family: var(--font-mono); font-size: 13px; }
+.curfew-hours { color: var(--label2); font-family: var(--font-mono); font-size: 15px; }
 
 /* Notes notepad — keyboard AND Apple Pencil Scribble */
 .notes-pad {
@@ -1205,7 +1318,7 @@ body {
   background: var(--fill4); color: var(--label);
   border: 0.5px solid var(--sep); border-radius: var(--r-md);
   padding: var(--sp3) var(--sp4); margin-top: var(--sp2);
-  font-family: var(--font); font-size: 15px; line-height: 1.7;
+  font-family: var(--font); font-size: 17px; line-height: 1.7;
   outline: none; -webkit-appearance: none;
   /* Apple Pencil Scribble */
   -apple-pencil-interaction: auto;
@@ -1265,12 +1378,18 @@ body {
   padding-top: var(--sp3);
 }
 .apt-issue {
-  font-size: 13px; padding: var(--sp2) var(--sp3);
+  font-size: 15px; padding: var(--sp2) var(--sp3);
   border-radius: var(--r-sm); line-height: 1.5;
 }
 .apt-issue.r { background: var(--sys-red-bg);    color: var(--sys-red); }
 .apt-issue.y { background: var(--sys-yellow-bg); color: var(--sys-yellow); }
 .apt-issue.g { background: var(--sys-green-bg);  color: var(--sys-green); }
+/* Company Remarks: the same side padding as the card's other sections */
+.apt-ops-note { padding: 0 var(--sp4); }
+/* Header: the WX / CURFEW words beside the code, the E-WINS badge beside the status badge */
+.apt-cause-row { display: flex; align-items: baseline; }
+.apt-stack { display: contents; }
+.apt-stack > .apt-badge:not(:last-child) { margin-right: 4px; }
 /* Colored trigger value within an issue row */
 .wx-val { font-family: var(--font-mono); font-weight: 700; }
 .wx-val.r { color: var(--sys-red); }
@@ -1280,7 +1399,7 @@ body {
 .nt-red { color: var(--sys-red);    font-weight: 600; }
 .nt-yel { color: var(--sys-yellow); font-weight: 600; }
 /* GNSS enrichment — spatial detail appended to GPS/GNSS issue rows */
-.gnss-spatial { font-family: var(--font-mono); font-size: 12px; color: var(--label3); font-weight: 400; }
+.gnss-spatial { font-family: var(--font-mono); font-size: 13px; color: var(--label3); font-weight: 400; }
 
 /* ── NOTAM group display in airport card ─────────────────────────── */
 .notam-groups { margin: 0; }
@@ -1292,9 +1411,9 @@ body {
   cursor: pointer; user-select: none; -webkit-user-select: none;
 }
 .notam-group-label {
-  flex: 1; font-size: 13px; font-weight: 600; color: var(--label);
+  flex: 1; font-size: 15px; font-weight: 600; color: var(--label);
 }
-.notam-group-body { padding: 0 0 var(--sp2) 18px; font-size: 13px; }
+.notam-group-body { padding: 0 0 var(--sp2) 18px; font-size: 15px; }
 .notam-item { margin: 1px 0; }
 .notam-item-hdr {
   display: flex; align-items: center; gap: var(--sp2);
@@ -1302,10 +1421,10 @@ body {
   cursor: pointer; user-select: none; -webkit-user-select: none;
 }
 .notam-item-label {
-  flex: 1; font-size: 13px; color: var(--label); line-height: 1.4;
+  flex: 1; font-size: 15px; color: var(--label); line-height: 1.4;
 }
 .notam-raw-text {
-  font-family: var(--font-mono); font-size: 11px; line-height: 1.5;
+  font-family: var(--font-mono); font-size: var(--type-caption); line-height: 1.5;
   color: var(--label2); white-space: pre-wrap; word-break: break-all;
   background: var(--fill4); border-radius: var(--r-sm);
   padding: var(--sp2) var(--sp3); margin: 2px 0 var(--sp2);
@@ -1331,7 +1450,7 @@ body {
 .apt-input-row {
   display: grid; grid-template-columns: 60px 1fr; gap: var(--sp3); align-items: start;
 }
-.apt-input-label { font-size: 13px; color: var(--label2); text-transform: uppercase; letter-spacing: 0.06em; padding-top: var(--sp3); }
+.apt-input-label { font-size: 15px; color: var(--label2); text-transform: uppercase; letter-spacing: 0.06em; padding-top: var(--sp3); }
 .apt-input-ta {
   width: 100%; min-height: 80px; resize: vertical;
   background: var(--fill4); color: var(--label);
@@ -1376,7 +1495,7 @@ body {
   margin-bottom: var(--sp3);
 }
 .altroute-title {
-  font-size: 13px; font-weight: 700; color: var(--label2);
+  font-size: 15px; font-weight: 700; color: var(--label2);
   text-transform: uppercase; letter-spacing: 0.04em;
   line-height: 1.3; flex: 1; padding-right: var(--sp3);
 }
@@ -1430,7 +1549,7 @@ body {
 .etp-copy-btn:active { background: var(--fill3); color: var(--label); }
 .pb-copy-active { opacity:0.45; transition:opacity 0.15s; }
 .pb-copy-feedback {
-  font-size:10px; font-weight:600;
+  font-size:13px; font-weight:600;
   color:var(--sys-green); letter-spacing:0.06em;
   animation:_pbFadeOut 1s forwards; pointer-events:none;
 }
@@ -1448,6 +1567,26 @@ body {
 .apt-wx-window {
   font-family: var(--font-mono); font-size: var(--type-overline);
   color: var(--label3); white-space: nowrap;
+}
+.apt-wx-window span { white-space: nowrap; }   /* the times stay together */
+/* A card with the words or with an E-WINS badge: the words under the code, the badges stacked. Up to 560 px, not 440:
+   on one line the status badge would be pushed off the card at 441 to 545 px (half-screen Split View) */
+@media (max-width: 560px) {
+  .apt-cause-row { flex-direction: column; }
+  .apt-cause-row > span { white-space: nowrap; }
+  .apt-cause-row > span > span:first-child { display: none; }
+  .apt-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+  .apt-stack > .apt-badge:not(:last-child) { margin-right: 0; }
+}
+/* Narrow: tighter card and badge sides, the time window may break after EVAL */
+@media (max-width: 440px) {
+  .apt-card-header { padding: var(--sp3); gap: var(--sp2); }
+  .apt-card .apt-issues-list, .apt-curfew-row, .apt-ops-note { padding-left: var(--sp3); padding-right: var(--sp3); }
+  .apt-badge { padding: 3px 7px; }
+  .apt-wx-window { white-space: normal; text-align: right; }
+}
+@media (max-width: 350px) {
+  .apt-card-header { gap: 5px; }   /* the arrow keeps its place beside a REVIEW badge and WX / CURFEW */
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -1468,7 +1607,7 @@ body {
   box-shadow: var(--shadow-lg);
 }
 .edit-label {
-  font-size: 13px; font-weight: 600; color: var(--label2);
+  font-size: 15px; font-weight: 600; color: var(--label2);
   text-transform: uppercase; letter-spacing: 0.06em;
 }
 .edit-input {
@@ -1517,7 +1656,7 @@ body {
   box-shadow: var(--shadow-lg);
 }
 .oei-sheet-title {
-  font-size: 13px; font-weight: 600; color: var(--label2);
+  font-size: 15px; font-weight: 600; color: var(--label2);
   text-transform: uppercase; letter-spacing: 0.06em;
   padding: var(--sp2) 0 var(--sp3);
 }
@@ -1535,12 +1674,12 @@ body {
   color: var(--label); min-width: 52px;
 }
 .oei-rwy-proc {
-  font-family: var(--font-mono); font-size: var(--type-body-sm); color: var(--label2);
+  font-family: var(--font-mono); font-size: var(--type-caption); color: var(--label2);
   flex: 1; text-align: right; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis;
 }
 .oei-rwy-proc.co-chart {
-  color: var(--sys-red); font-weight: 700; font-size: 13px;
+  color: var(--sys-red); font-weight: 700; font-size: 15px;
 }
 .oei-rwy-check {
   color: var(--tint); font-size: 20px; min-width: 22px; text-align: right;
@@ -1558,13 +1697,20 @@ body {
 .rev-grid {
   display: grid; grid-template-columns: 1.55fr 1fr 1fr 0.75fr;
   column-gap: var(--sp2); row-gap: 2px;
-  font-family: var(--font-mono); font-size: 13px; line-height: 1.4;
+  font-family: var(--font-mono); font-size: 15px; line-height: 1.4;
   color: var(--label2); overflow-wrap: anywhere;
 }
 .rev-head { font-size: var(--type-overline); color: var(--label3); text-transform: uppercase; }
 .rev-new  { color: var(--label); font-weight: 700; }
 .rev-new.rev-wide { grid-column: 3 / -1; }
 .rev-text { grid-column: 2 / -1; color: var(--label); }
+/* D-TBD-2b-11: no number and no word breaks inside itself on a narrow screen */
+@media (max-width: 470px) {
+  .rev-grid { font-size: 13px; }
+}
+@media (max-width: 374px) {
+  .rev-grid { grid-template-columns: 1.4fr 1fr .9fr .9fr; column-gap: 6px; }
+}
 
 /* OEI display row in briefing note */
 .oei-display-row {
@@ -1575,7 +1721,7 @@ body {
   line-height: 1.5; white-space: pre-wrap; word-break: break-word;
 }
 .oei-proc-line.co-chart-label {
-  color: var(--sys-red); font-weight: 700; font-size: 15px;
+  color: var(--sys-red); font-weight: 700; font-size: 17px;
   letter-spacing: 0.04em;
 }
 
@@ -1632,19 +1778,19 @@ body {
   display: flex; align-items: flex-start; gap: var(--sp2);
   padding: var(--sp2) 0;
   border-bottom: 0.5px solid var(--sep);
-  font-size: var(--type-body-sm); color: var(--label); line-height: 1.5;
+  font-size: var(--type-caption); color: var(--label); line-height: 1.5;
 }
 .ddg-item-row:last-child { border-bottom: none; }
 .ddg-item-code {
   font-family: var(--font-mono); font-weight: 600;
   color: var(--tint); white-space: nowrap; flex-shrink: 0;
-  min-width: 70px; font-size: var(--type-body-sm);
+  min-width: 70px; font-size: var(--type-caption);
 }
 .ddg-item-body {
   flex: 1; display: flex; flex-direction: column; gap: 3px;
 }
 .ddg-item-desc {
-  flex: 1; color: var(--label2); font-size: var(--type-body-sm);
+  flex: 1; color: var(--label2); font-size: var(--type-caption);
 }
 /* TLR badge — shown beneath the description */
 .ddg-tlr-badge {
@@ -1706,7 +1852,7 @@ body {
   background: var(--fill4); color: var(--label);
   border: 0.5px solid var(--sep); border-radius: var(--r-sm);
   padding: var(--sp2) var(--sp3);
-  font-family: var(--font-mono); font-size: var(--type-body-sm); line-height: 1.5;
+  font-family: var(--font-mono); font-size: var(--type-gate); line-height: 1.5;
   outline: none; -webkit-appearance: none;
   -apple-pencil-interaction: auto; touch-action: none;
 }
@@ -1738,16 +1884,6 @@ body {
   /* 4-pilot schedule: stack halves above quarters in narrow mode */
   .rest-4pilot-grid { flex-direction: column; }
 
-  /* Compact header: callsign top, Flight ID + date + ETOPS two-column, OUT/IN below */
-  .flt-header-row {
-    flex-direction: column;
-    gap: 2px;
-    margin-bottom: 6px;
-  }
-  .flt-header-left {
-    width: 100%;
-    order: 2;
-  }
   .flt-header-right {
     width: 100%;
     order: 1;
@@ -1755,21 +1891,24 @@ body {
     margin-left: 0;
   }
   .flt-callsign-note {
-    font-size: calc(var(--type-h2) * 0.5);
+    font-size: var(--type-caption);
     font-weight: 700;
     text-align: left;
     width: 100%;
     display: block;
-  }
-  .flt-id {
-    font-size: calc(var(--type-h2) * 0.5);
-    letter-spacing: 0;
   }
 }
 /* Regular: show rest as its own subcard, hide inner copy */
 @media (min-width: 401px) {
   .rest-module-narrow  { display: none; }
   .rest-module-regular { display: block; }
+}
+/* 3-pilot schedule rows (D-TBD-2b-10): label, times, length; up to 374 px the label is on its own line above, as in the 4-pilot view */
+.rest-row { grid-template-columns: 52px 1fr auto; gap: var(--sp3); }
+.rest-row > :first-child { white-space: nowrap; }
+@media (max-width: 374px) {
+  .rest-row { grid-template-columns: 1fr auto; row-gap: 3px; }
+  .rest-row > :first-child { grid-column: 1 / -1; }
 }
 /* 4-pilot schedule columns — side-by-side in regular, stacked in narrow */
 .rest-4pilot-grid {
@@ -1848,7 +1987,7 @@ body {
 }
 .fcir-label {
   font-family: var(--font);
-  font-size: 11px; font-weight: 600; color: var(--label3);
+  font-size: 13px; font-weight: 600; color: var(--label3);
   letter-spacing: 0.04em; user-select: none; cursor: pointer;
   white-space: nowrap; transition: color 0.2s;
 }

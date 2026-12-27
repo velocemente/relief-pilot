@@ -186,7 +186,7 @@
       <span class="nb-label">PilotBrief</span>
     </span>
     <!-- Right cluster: Settings → FCIR -->
-    <div id="flightNavRight" style="display:flex;align-items:center;gap:0;margin-left:auto">
+    <div id="flightNavRight">
       <button class="icon-btn" onclick="push('screen-settings')" aria-label="Settings">
         <svg viewBox="0 0 24 24"
           fill="none" stroke="currentColor" stroke-width="1.8"
@@ -292,7 +292,7 @@
     <div class="scroll-view no-padding" id="ofpViewerContainer">
       <!-- Populated by switchFlightTab('ofp') -->
     </div>
-    <div style="position:absolute;top:8px;right:var(--sp4);font-size:13px;color:var(--label3);font-family:var(--font-mono);pointer-events:none" id="ofpPageCounter"></div>
+    <div style="position:absolute;top:8px;right:var(--sp4);font-size:15px;color:var(--label3);font-family:var(--font-mono);pointer-events:none" id="ofpPageCounter"></div>
   </div>
 
   <!-- ALTERNATES -->
@@ -320,7 +320,7 @@
   <div class="edit-panel" id="editPanel" onclick="event.stopPropagation()">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp3)">
       <div class="edit-label" id="editLabel">Edit</div>
-      <div style="font-size:11px;color:var(--label3);display:flex;align-items:center;gap:4px">
+      <div style="font-size:13px;color:var(--label3);display:flex;align-items:center;gap:4px">
         <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 1.5L11 3 4 10l-2 .5.5-2L9.5 1.5z"/></svg>
         Pencil or keyboard
       </div>
@@ -363,11 +363,11 @@
   <div class="oei-sheet" onclick="event.stopPropagation()" style="max-height:70vh;display:flex;flex-direction:column">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp3);flex-shrink:0">
       <div class="oei-sheet-title" id="curfewDetailTitle" style="margin-bottom:0">Curfew</div>
-      <span id="curfewDetailDelta" style="font-size:13px;color:var(--label3)"></span>
+      <span id="curfewDetailDelta" style="font-size:15px;color:var(--label3)"></span>
     </div>
     <pre id="curfewDetailText"
       style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
-             font-family:var(--font-mono);font-size:13px;line-height:1.55;
+             font-family:var(--font-mono);font-size:15px;line-height:1.55;
              color:var(--label);white-space:pre-wrap;word-break:break-word;
              background:var(--fill4);border-radius:var(--r-md);
              padding:var(--sp3);margin:0;min-height:80px">

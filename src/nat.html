@@ -57,13 +57,13 @@
       h += esc(trackType) + '\u00a0' + esc(tr.id);
       if (isAssigned) h += ' \u2014 FILED';
       h += '</span>';
-      if (tr.valid) h += '<span style="font-family:var(--font-mono);font-size:12px;color:var(--label3);margin-left:8px">' + esc(tr.valid) + '</span>';
+      if (tr.valid) h += '<span style="font-family:var(--font-mono);font-size:13px;color:var(--label3);margin-left:8px">' + esc(tr.valid) + '</span>';
       h += CHEV;
       h += '</div>';
       h += '<div id="' + domId + '" class="notam-group-body" ' + (isAssigned ? '' : 'hidden') + '>';
 
       if (tr.waypoints.length) {
-        h += '<div style="font-family:var(--font-mono);font-size:13px;color:var(--label);line-height:1.8;word-break:break-all">';
+        h += '<div style="font-family:var(--font-mono);font-size:15px;color:var(--label);line-height:1.8;word-break:break-all">';
         var wpts = tr.waypoints;
         for (var wi = 0; wi < wpts.length; wi++) {
           var w = wpts[wi];
@@ -77,7 +77,7 @@
       var meta = [tr.fl, tr.mach].filter(Boolean);
       if (meta.length) {
         h += '<div style="display:flex;gap:16px;margin-top:6px">';
-        meta.forEach(function (m) { h += '<span style="font-family:var(--font-mono);font-size:12px;color:var(--label2)">' + esc(m) + '</span>'; });
+        meta.forEach(function (m) { h += '<span style="font-family:var(--font-mono);font-size:13px;color:var(--label2)">' + esc(m) + '</span>'; });
         h += '</div>';
       }
 
@@ -94,7 +94,7 @@
       h += 'if(b.hidden){b.hidden=false;ch.style.transform=\'rotate(90deg)\';}';
       h += 'else{b.hidden=true;ch.style.transform=\'\';}';
       h += '})(this)">';
-      h += '<span class="notam-group-label" style="color:var(--label2);font-size:13px">' + label + '</span>';
+      h += '<span class="notam-group-label" style="color:var(--label2);font-size:15px">' + label + '</span>';
       h += '<svg style="width:9px;height:14px;flex-shrink:0;margin-left:auto;transition:transform .2s;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round' + (startOpen ? ';transform:rotate(90deg)' : '') + '" viewBox="0 0 9 14"><path d="M1 1l6.5 6L1 13"/></svg>';
       h += '</div>';
       h += '<div id="' + id + '" class="notam-group-body" ' + (startOpen ? '' : 'hidden') + '>';
@@ -111,22 +111,22 @@
     var eastTracksContent = (eastBlk && eastBlk.tracks.length)
       ? '<div style="padding:0">' + eastBlk.tracks.map(function (tr, i) { return renderTrackRow(tr, 'EAST', i); }).join('') + '</div>'
       : (nt.unreadableDirs && nt.unreadableDirs.indexOf('EAST') >= 0)   // D85: a published direction is never "no tracks"; F-3: only with its OFP Alerts line
-        ? '<div style="padding:var(--sp3);font-size:14px;color:var(--label3)">Tracks not readable \u2013 see OFP Alerts</div>'   // O-122
-      : '<div style="padding:var(--sp3);font-size:14px;color:var(--label3)">No eastbound tracks found.</div>';
+        ? '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">Tracks not readable \u2013 see OFP Alerts</div>'   // O-122
+      : '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">No eastbound tracks found.</div>';
 
     var westTracksContent = (westBlk && westBlk.tracks.length)
       ? '<div style="padding:0">' + westBlk.tracks.map(function (tr, i) { return renderTrackRow(tr, 'WEST', i); }).join('') + '</div>'
       : (nt.unreadableDirs && nt.unreadableDirs.indexOf('WEST') >= 0)   // D85; F-3: only with its OFP Alerts line
-        ? '<div style="padding:var(--sp3);font-size:14px;color:var(--label3)">Tracks not readable \u2013 see OFP Alerts</div>'   // O-122
-      : '<div style="padding:var(--sp3);font-size:14px;color:var(--label3)">No westbound tracks found.</div>';
+        ? '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">Tracks not readable \u2013 see OFP Alerts</div>'   // O-122
+      : '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">No westbound tracks found.</div>';
 
     var eastCmtContent = nt.eastComments
-      ? '<div style="padding:var(--sp3) var(--sp4)"><pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:12px;line-height:1.65;color:var(--label)">' + esc(nt.eastComments) + '</pre></div>'
-      : '<div style="padding:var(--sp3);font-size:14px;color:var(--label3)">No eastbound comments.</div>';
+      ? '<div style="padding:var(--sp3) var(--sp4)"><pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.65;color:var(--label)">' + esc(nt.eastComments) + '</pre></div>'
+      : '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">No eastbound comments.</div>';
 
     var westCmtContent = nt.westComments
-      ? '<div style="padding:var(--sp3) var(--sp4)"><pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:12px;line-height:1.65;color:var(--label)">' + esc(nt.westComments) + '</pre></div>'
-      : '<div style="padding:var(--sp3);font-size:14px;color:var(--label3)">No westbound comments.</div>';
+      ? '<div style="padding:var(--sp3) var(--sp4)"><pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.65;color:var(--label)">' + esc(nt.westComments) + '</pre></div>'
+      : '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">No westbound comments.</div>';
 
     // Flight direction section starts open; opposite section starts open only
     // when the flight direction section is empty. Comments start collapsed.
@@ -160,15 +160,15 @@
       : '';
 
     var h = '<div class="subcard">';
-    h += '<div class="subcard-header" onclick="(function(el){';
+    h += '<div class="subcard-header nat-tm-header" onclick="(function(el){';
     h += 'var b=document.getElementById(\'nat-tm-body\');';
     h += 'var ch=el.querySelector(\'.nat-tm-chev\');';
     h += 'if(b.hidden){b.hidden=false;ch.style.transform=\'rotate(90deg)\';}';
     h += 'else{b.hidden=true;ch.style.transform=\'\';}';
     h += '})(this)" style="display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none">';
-    h += '<span style="flex:0 0 auto">Track Message</span>';
+    h += '<span class="nat-tm-head"><span style="flex:0 0 auto">Track Message</span>';
     h += outerBadge;
-    h += '<svg class="nat-tm-chev" style="width:9px;height:14px;flex-shrink:0;margin-left:auto;transition:transform .2s;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform:rotate(90deg)" viewBox="0 0 9 14"><path d="M1 1l6.5 6L1 13"/></svg>';
+    h += '</span><svg class="nat-tm-chev" style="width:9px;height:14px;flex-shrink:0;margin-left:auto;transition:transform .2s;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform:rotate(90deg)" viewBox="0 0 9 14"><path d="M1 1l6.5 6L1 13"/></svg>';
     h += '</div>';
     h += '<div id="nat-tm-body" class="subcard-body" style="padding:0">';
     h += innerContent;

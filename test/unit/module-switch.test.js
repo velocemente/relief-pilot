@@ -218,7 +218,21 @@ test('TC-174-003 NAT v1.2.0 built in (D77): window.parseNatTrack = NatRules.pars
   for (const [a] of D85) assert.equal(r11.split(a).length, 2, `v1.1.0 has the line once: ${a.trim().slice(0, 50)}`);
   const afterD85 = D85.reduce((t, [a, b]) => t.replace(a, () => b), r11);
   for (const [a] of O159) assert.equal(afterD85.split(a).length, 2, `after D85 the line is there once: ${a.trim().slice(0, 50)}`);
-  assert.ok(r11.length > 4000 && O159.reduce((t, [a, b]) => t.replace(a, () => b), afterD85) === r12, 'renderNatTrack: v1.1.0 + the five declared D85 edits + the O-159 edit, nothing else');
+  // Sprint 2b PR 2 (text sizes): the last declared edits, sizes, and one class and one span for the heading's second line.
+  // Each [old, new, how many times]; the printed track comments go from 12 to 15, the other 12s to 13.
+  const S2B = [
+    ['white-space:pre-wrap;font-family:var(--font-mono);font-size:12px;', 'white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;', 2],
+    ['font-family:var(--font-mono);font-size:12px;color:var(--label3)', 'font-family:var(--font-mono);font-size:13px;color:var(--label3)', 1],
+    ['font-family:var(--font-mono);font-size:12px;color:var(--label2)', 'font-family:var(--font-mono);font-size:13px;color:var(--label2)', 1],
+    ['font-family:var(--font-mono);font-size:13px;color:var(--label);line-height:1.8', 'font-family:var(--font-mono);font-size:15px;color:var(--label);line-height:1.8', 1],
+    ['color:var(--label2);font-size:13px">', 'color:var(--label2);font-size:15px">', 1],
+    ['padding:var(--sp3);font-size:14px;', 'padding:var(--sp3);font-size:15px;', 6],
+    ['<div class="subcard-header" onclick="(function(el){', '<div class="subcard-header nat-tm-header" onclick="(function(el){', 1],
+    ['<span style="flex:0 0 auto">Track Message</span>', '<span class="nat-tm-head"><span style="flex:0 0 auto">Track Message</span>', 1],   // D-TBD-2b-8
+    ['<svg class="nat-tm-chev"', '</span><svg class="nat-tm-chev"', 1],
+  ];
+  const s2b = (t, check) => S2B.reduce((x, [a, b, n]) => { if (check) assert.equal(x.split(a).length - 1, n, `${n} times: ${a}`); return x.split(a).join(b); }, t);
+  assert.ok(r11.length > 4000 && s2b(O159.reduce((t, [a, b]) => t.replace(a, () => b), afterD85), true) === r12, 'renderNatTrack: v1.1.0 + the five declared D85 edits + the O-159 edit + the declared sizes and second line, nothing else');
   assert.ok(!/function parseNatTrack\(/.test(now) && !HTML.includes("var VERSION = '1.1.0';"), 'no v1.1.0 parser left in the app');
   // the same card from the same track object (v1.1.0 renderer in its own context, esc() as the app's)
   const win = {};
@@ -227,7 +241,7 @@ test('TC-174-003 NAT v1.2.0 built in (D77): window.parseNatTrack = NatRules.pars
     blocks: [{ dir: 'WEST', tracks: [{ id: 'A', waypoints: ['AAAAA', '51N020W'], fl: 'FL340 360', mach: '', valid: '11/03-1130–11/03-1900', assigned: false },
       { id: 'B', waypoints: ['BBBBB', '52N030W'], fl: 'FL340–400', mach: '', valid: '', assigned: true }] }] };
   const navLog = [{ wpt: 'AAAAA', elapsedMins: 60 }];
-  assert.equal(app.sandbox.renderNatTrack(nt, navLog), win.renderNatTrack(nt, navLog));
+  assert.equal(app.sandbox.renderNatTrack(nt, navLog), s2b(win.renderNatTrack(nt, navLog)), 'the same card but for the declared sizes and second line');
   assert.equal(app.sandbox.renderNatTrack(null, navLog), '', 'no track: no card');
 });
 

@@ -119,14 +119,25 @@
   --shadow-md: 0 4px 8px rgba(0,0,0,0.30);   /* AppShadow.md */
   --shadow-lg: 0 12px 20px rgba(0,0,0,0.35);  /* AppShadow.lg */
   /* ── Typography Tokens (AppType alignment) ── */
-  --type-h1: 34px;       /* Page titles */
+  --type-h1: 28px;       /* Page titles */
   --type-h2: 28px;       /* Section headings */
-  --type-h3: 22px;       /* Sub-section headings */
+  --type-h3: 20px;       /* Sub-section headings */
   --type-body-lg: 20px;  /* Prominent body */
   --type-body: 17px;     /* Standard body */
-  --type-body-sm: 15px;  /* Supporting body */
-  --type-caption: 13px;  /* Metadata, labels */
-  --type-overline: 11px; /* Minimum size — badges, micro text */
+  --type-body-sm: 17px;  /* Supporting body */
+  --type-caption: 15px;  /* Metadata, labels */
+  --type-overline: 13px; /* Minimum size — badges, micro text */
+  /* Sizes that step down on a narrow screen (the two blocks below) */
+  --type-callsign: 28px; /* Callsign in the flight header */
+  --type-status: 15px;   /* NOTAM, WX, CURFEW, EWINS AUTH, "4-pilot confirmed", CAT II/III runways */
+  --type-gate: 17px;     /* Gate / stand box */
+  --type-apt: 17px;      /* Airport code in the Descent airport row */
+}
+@media (max-width: 440px) {
+  :root { --type-status: 13px; --type-gate: 15px; }
+}
+@media (max-width: 350px) {
+  :root { --type-callsign: 20px; --type-apt: 15px; }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -337,7 +348,7 @@ body {
 .help-btn svg { width: 22px; height: 22px; }
 .nav-large-title {
   font-family: var(--font-display);
-  font-size: 34px;
+  font-size: 28px;
   font-weight: 700;
   color: var(--label);
   flex: 1; width: 100%;
@@ -397,7 +408,7 @@ body {
   padding: 0 var(--sp4) var(--sp1);
 }
 .section-footer {
-  font-size: 13px; color: var(--label2);
+  font-size: 15px; color: var(--label2);
   padding: var(--sp2) var(--sp4) 0;
   line-height: 1.5;
 }
@@ -442,7 +453,7 @@ body {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cell-subtitle {
-  font-size: 13px; color: var(--label2);
+  font-size: 15px; color: var(--label2);
   margin-top: 1px; line-height: 1.4;
 }
 .cell-value {
@@ -493,11 +504,11 @@ body {
 .home-icon svg { width: 36px; height: 36px; }
 .home-app-name {
   font-family: var(--font-display);
-  font-size: 34px; font-weight: 700; letter-spacing: -0.03em;
+  font-size: 28px; font-weight: 700; letter-spacing: -0.03em;
   color: var(--brand-navy-adaptive);
 }
 .home-tagline {
-  font-size: 15px; color: var(--label2); line-height: 1.5;
+  font-size: 17px; color: var(--label2); line-height: 1.5;
   max-width: 300px;
 }
 
@@ -561,12 +572,12 @@ body {
 #dragOverlay.visible { display: flex; }
 #dragOverlay .drag-label {
   font-family: var(--font-display);
-  font-size: 22px; font-weight: 700;
+  font-size: 20px; font-weight: 700;
   color: var(--tint); text-align: center;
   line-height: 1.3;
 }
 #dragOverlay .drag-sub {
-  font-size: 14px; color: var(--label); text-align: center;
+  font-size: 15px; color: var(--label); text-align: center;
 }
 .dz-icon-wrap {
   width: 56px; height: 56px; border-radius: var(--r-md);
@@ -574,8 +585,8 @@ body {
   display: flex; align-items: center; justify-content: center;
 }
 .dz-icon-wrap svg { width: 28px; height: 28px; color: var(--tint); }
-.dz-title { font-size: 15px; font-weight: 600; color: var(--label); }
-.dz-sub { font-size: 13px; color: var(--label2); text-align: center; line-height: 1.4; }
+.dz-title { font-size: 17px; font-weight: 600; color: var(--label); }
+.dz-sub { font-size: 15px; color: var(--label2); text-align: center; line-height: 1.4; }
 
 .callout {
   background: var(--tint-bg);
@@ -584,13 +595,13 @@ body {
   display: flex; gap: var(--sp3); align-items: flex-start;
 }
 .callout svg { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; color: var(--tint); }
-.callout-text { font-size: 13px; color: var(--label); line-height: 1.5; }
+.callout-text { font-size: 15px; color: var(--label); line-height: 1.5; }
 .callout-title { font-weight: 600; display: block; margin-bottom: 2px; }
 
 /* Divider with label */
 .or-divider {
   display: flex; align-items: center; gap: var(--sp3);
-  color: var(--label3); font-size: 13px;
+  color: var(--label3); font-size: 15px;
 }
 .or-divider::before, .or-divider::after {
   content: ''; flex: 1; height: 0.5px; background: var(--sep);
@@ -601,7 +612,7 @@ body {
   background: var(--sys-grouped2); color: var(--label);
   border: 1px solid var(--border-interactive); border-radius: var(--r-md);
   padding: var(--sp3) var(--sp4);
-  font-family: var(--font-mono); font-size: 13px;
+  font-family: var(--font-mono); font-size: 15px;
   outline: none; -webkit-appearance: none; line-height: 1.5;
 }
 .textarea-field:focus { border-color: var(--tint); }
@@ -610,7 +621,7 @@ body {
 /* Status toast */
 .import-toast {
   border-radius: var(--r-md); padding: var(--sp3) var(--sp4);
-  font-size: 13px; display: none; line-height: 1.5;
+  font-size: 15px; display: none; line-height: 1.5;
 }
 .import-toast.info { background: var(--tint-bg); color: var(--tint); }
 .import-toast.ok   { background: var(--sys-green-bg); color: var(--sys-green); }
@@ -627,7 +638,7 @@ body {
   z-index: 10000;
   background: var(--tint-fill);
   color: #fff;
-  font: 600 13px/1 -apple-system, BlinkMacSystemFont, sans-serif;
+  font: 600 15px/1 -apple-system, BlinkMacSystemFont, sans-serif;
   padding: calc(var(--sat) + 10px) 16px 10px;
   align-items: center;
   justify-content: center;
@@ -640,7 +651,7 @@ body {
   background: rgba(255,255,255,0.10);
   border: none;
   color: #fff;
-  font: 600 13px -apple-system, BlinkMacSystemFont, sans-serif;
+  font: 600 15px -apple-system, BlinkMacSystemFont, sans-serif;
   padding: 5px 14px;
   border-radius: 14px;
   cursor: pointer;
@@ -650,7 +661,7 @@ body {
   background: none;
   border: none;
   color: #fff;
-  font: 600 16px -apple-system, BlinkMacSystemFont, sans-serif;
+  font: 600 17px -apple-system, BlinkMacSystemFont, sans-serif;
   padding: 4px 6px;
   cursor: pointer;
   flex-shrink: 0;
@@ -661,7 +672,7 @@ body {
    FLIGHT LIST
    ═══════════════════════════════════════════════════════ */
 .flight-row-date {
-  font-size: 13px; color: var(--label2);
+  font-size: 15px; color: var(--label2);
   padding: var(--sp5) var(--sp4) var(--sp2) var(--sp4);
   font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
 }
@@ -685,7 +696,7 @@ body {
   color: var(--label3);
 }
 .empty-state-title { font-size: 17px; font-weight: 600; color: var(--label2); }
-.empty-state-sub   { font-size: 15px; color: var(--label3); line-height: 1.5; }
+.empty-state-sub   { font-size: 17px; color: var(--label3); line-height: 1.5; }
 
 /* ═══════════════════════════════════════════════════════
 /* ── Flight screen: unified tab container ── */
@@ -801,13 +812,17 @@ body {
   min-height: max(calc(var(--sat) + 28px), 36px);
   align-items: center;
 }
+#flightNavRight { display: flex; align-items: center; gap: 0; margin-left: auto; }
+/* Second rows (D-TBD-2b-8): one element alone on a second row is centred, more than one are spaced as normal */
 /* Slide Over / narrow window: two-row flight nav bar
    Row 1 — brand icon centred (full width)
-   Row 2 — ‹ Flights left, FCIR/ASAP right                     */
-@media (max-width: 400px) {
+   Row 2 — ‹ Flights left, gear centred, FCIR/ASAP right (at 320 px the gear gives way to FCIR/ASAP by a few px)
+   Up to 520 px: on one row the app name runs into the gear     */
+@media (max-width: 520px) {
   #flightNavBar {
-    flex-wrap: wrap;
-    align-content: flex-start;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-content: start;
     min-height: max(calc(var(--sat) + 54px), 64px);
     padding-left:  max(calc(var(--sal) + var(--sp3)), 12px);
     padding-right: max(calc(var(--sar) + var(--sp3)), 12px);
@@ -818,8 +833,7 @@ body {
   /* Brand: escape absolute positioning, become full-width first row */
   #flightNavBar .nav-brand-title {
     position: static;
-    width: 100%;
-    order: -1;
+    grid-area: 1 / 1 / auto / -1;
     justify-content: center;
     align-items: center;
     min-height: 30px;
@@ -829,29 +843,28 @@ body {
 
   /* Back button: left of second row */
   #flightNavBar .nav-back {
-    order: 1;
+    grid-area: 2 / 1;
+    justify-self: start;
     align-self: center;
     padding-bottom: 0;
     min-height: 30px;
-    font-size: 15px;
+    font-size: 17px;
   }
 
-  /* Right cluster: right of second row */
-  #flightNavRight {
-    order: 1;
-    margin-left: auto;
-    min-height: 30px;
-    align-items: center;
-  }
+  /* Gear: centred under the app name; FCIR/ASAP: right of second row */
+  #flightNavRight { display: contents; }
+  #flightNavRight .icon-btn { grid-area: 2 / 2; }
+  #flightNavRight .fcir-toggle-row { grid-area: 2 / 3; justify-self: end; }
 
   /* Tighten FCIR label text in narrow mode */
   #flightNavBar .fcir-label {
-    font-size: 11px;
+    font-size: 13px;
     letter-spacing: 0.01em;
   }
-
+}
+@media (max-width: 400px) {
   /* ── Secondary screens: same two-row treatment ────────────────
-     Import OFP / Settings / Help / Flights root                  */
+     Import OFP / Settings / Help: the back button alone, centred */
   .nav-secondary {
     flex-wrap: wrap;
     align-content: flex-start;
@@ -873,16 +886,11 @@ body {
   }
   .nav-secondary .nav-back {
     order: 1;
+    margin: 0 auto;
     align-self: center;
     padding-bottom: 0;
     min-height: 44px;
-    font-size: 15px;
-  }
-  /* Flights root: add-button left, settings icon right on second row */
-  .nav-secondary .flights-add-btn {
-    order: 1;
-    align-self: center;
-    min-height: 44px;
+    font-size: 17px;
   }
   .nav-secondary .icon-btn {
     order: 1;
@@ -891,6 +899,35 @@ body {
     margin-left: auto;
   }
 }
+/* Flights root: the same two rows up to 560 px ("Add New Flight" runs into the app name on one row);
+   add-button centred, settings icon right on second row */
+@media (max-width: 560px) {
+  #screen-flights .nav-secondary {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-content: start;
+    padding-left:  max(calc(var(--sal) + var(--sp3)), 12px);
+    padding-right: max(calc(var(--sar) + var(--sp3)), 12px);
+    padding-bottom: 0;
+    row-gap: 0;
+  }
+  #screen-flights .nav-brand-title {
+    position: static;
+    grid-area: 1 / 1 / auto / -1;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    padding-bottom: 0;
+    padding-top: max(calc(var(--sat) + 2px), 6px);
+  }
+  #screen-flights .flights-add-btn,
+  #screen-flights .nav-secondary .icon-btn {
+    align-self: center;
+    min-height: 44px;
+  }
+  #screen-flights .flights-add-btn { grid-area: 2 / 2; margin-right: 0; }
+  #screen-flights .nav-secondary .icon-btn { grid-area: 2 / 3; }
+}
 /* Briefing panel: sticky header + scrolling body */
 .briefing-outer {
   flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
@@ -898,7 +935,7 @@ body {
 .briefing-sticky-header {
   flex-shrink: 0;
   background: var(--sys-grouped);
-  padding: var(--sp1) calc(var(--sar)+var(--sp5)) 0 calc(var(--sal)+var(--sp5));
+  padding: var(--sp1) calc(var(--sar) + var(--sp5)) 0 calc(var(--sal) + var(--sp5));
   border-bottom: 0.5px solid var(--sep);
 }
 .briefing-scroll {
@@ -918,7 +955,7 @@ body {
   flex: 1; height: 32px;
   border-radius: 10px;
   border: none; cursor: pointer;
-  font-family: var(--font); font-size: 13px; font-weight: 600;
+  font-family: var(--font); font-size: 15px; font-weight: 600;
   background: var(--fill4); color: var(--label2);
   transition: background 0.15s, color 0.15s;
   -webkit-tap-highlight-color: transparent;
@@ -951,7 +988,7 @@ body {
   width: 42px; height: 42px; border-radius: var(--r-md);
   border: 1.5px solid var(--sep-opaque);
   display: flex; align-items: center; justify-content: center;
-  font-family: var(--font-mono); font-size: 22px; font-weight: 700;
+  font-family: var(--font-mono); font-size: 20px; font-weight: 700;
   color: var(--tint); cursor: pointer; flex-shrink: 0;
   transition: background 0.12s, border-color 0.12s;
   -webkit-tap-highlight-color: transparent;
@@ -976,7 +1013,7 @@ body {
   border-top: 0.5px solid var(--sep);
 }
 .parking-label {
-  font-size: 15px; color: var(--label); min-width: 60px; font-weight: 400;
+  font-size: 17px; color: var(--label); min-width: 60px; font-weight: 400;
   padding-top: 9px; flex-shrink: 0;
 }
 .parking-pad {
@@ -984,7 +1021,7 @@ body {
   background: transparent; color: var(--label);
   border: none; border-bottom: 1.5px solid var(--sep-opaque);
   padding: var(--sp1) var(--sp2);
-  font-family: var(--font); font-size: 15px; line-height: 1.5;
+  font-family: var(--font); font-size: 17px; line-height: 1.5;
   outline: none; -webkit-appearance: none;
   -apple-pencil-interaction: auto; touch-action: none;
 }
@@ -1001,7 +1038,7 @@ body {
   font-size: var(--type-body-sm); color: var(--label2); min-width: 96px; flex-shrink: 0;
 }
 .enroute-value {
-  font-family: var(--font-mono); font-size: 15px; color: var(--label); font-weight: 600;
+  font-family: var(--font-mono); font-size: 17px; color: var(--label); font-weight: 600;
 }
 .enroute-value.dim { color: var(--label3); font-weight: 400; }
 .enroute-sub {
@@ -1011,12 +1048,12 @@ body {
 /* ── Flight header block ── */
 .flt-id {
   font-family: var(--font-display);
-  font-size: calc(15px * 1.05); font-weight: 700; letter-spacing: -0.02em;
+  font-size: 17px; font-weight: 700; letter-spacing: -0.02em;
   color: var(--label); line-height: 1.15; display: block;
 }
 .flt-date {
   font-family: var(--font);
-  font-size: 15px; font-weight: 400;
+  font-size: 17px; font-weight: 400;
   color: var(--label2); display: block;
 }
 /* ── Date row wrapper: date left + ETOPS stack right ── */
@@ -1066,7 +1103,7 @@ body {
 /* ── Callsign hero — large centered display above flight ID row ── */
 .flt-callsign-hero {
   font-family: var(--font-display);
-  font-size: calc(var(--type-h1) * 0.9);
+  font-size: var(--type-callsign);
   font-weight: 700;
   color: var(--label);
   text-align: center;
@@ -1091,8 +1128,35 @@ body {
 .flt-rev-pill {
   padding: 5px 12px; border-radius: 14px; border: 1.5px solid var(--tint);
   background: transparent; color: var(--tint);
-  font-size: 12px; font-weight: 600; letter-spacing: 0.03em; font-family: inherit;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.03em; font-family: inherit;
   white-space: nowrap; cursor: pointer;
+}
+/* Both wordings are in the markup; the width picks one, so a resized window needs no redraw */
+.hdr-narrow { display: none; }
+/* ── Narrow flight header: callsign alone, revision + pill centred under it, Flight ID level with ETOPS, date with ENTRY ── */
+@media (max-width: 600px) {
+  .hdr-wide { display: none; }
+  .hdr-narrow { display: inline; }
+  .flt-hero-row { display: block; }
+  .flt-rev-stack {
+    justify-self: stretch;
+    flex-direction: row; justify-content: center; align-items: center; gap: var(--sp2);
+  }
+  .flt-rev-stack .etops-hdr-inline { margin-left: 0; }
+  .flt-rev-pill { position: relative; padding: 1px 9px; line-height: 18px; }
+  .flt-rev-pill::after { content: ''; position: absolute; inset: -5px -4px -4px; }   /* the tap area keeps the wide pill's height */
+  /* Two grid rows, so Flight ID / ETOPS and date / ENTRY stand on the same line whatever their fonts */
+  .flt-header-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline;
+    column-gap: var(--sp2); margin-bottom: 6px;
+  }
+  .flt-header-left, .etops-date-stack { display: contents; }
+  .flt-id-row { grid-area: 1 / 1; }
+  .flt-date-row { grid-area: 2 / 1; margin-top: 0; }
+  .etops-date-stack .etops-hdr-inline { grid-area: 1 / 2; justify-self: end; }
+  .etops-date-stack .etops-hdr-inline + .etops-hdr-inline { grid-area: 2 / 2; }
+  .flt-id { font-size: var(--type-caption); letter-spacing: 0; }
+  .flt-id, .flt-date, .etops-date-stack .etops-hdr-inline { line-height: 22px; }
 }
 /* ── Callsign note (ACMI / native Atlas ops) — legacy/compact fallback ── */
 .flt-callsign-note {
@@ -1110,7 +1174,7 @@ body {
 /* ── Time row ── */
 .time-row {
   display: flex; align-items: center; gap: 8px; justify-content: flex-start;
-  font-family: var(--font); font-size: 15px; font-weight: 700;
+  font-family: var(--font); font-size: 17px; font-weight: 700;
   line-height: 1.2; color: var(--label);
   margin-bottom: 2px;
 }
@@ -1137,9 +1201,25 @@ body {
   min-height: 32px; align-items: center;
 }
 .data-label {
-  font-size: 15px; color: var(--label); min-width: 60px; font-weight: 400;
+  font-size: 17px; color: var(--label); min-width: 60px; font-weight: 400;
 }
-.data-value { font-size: 15px; font-family: var(--font-mono); }
+.data-value { font-size: 17px; font-family: var(--font-mono); }
+/* ── Fuel & Weight: two columns; up to 440 px as wide as their content, so no weight is cut at the card edge ── */
+.fw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp4); align-items: start; }
+.fw-ballast { padding: var(--sp2) var(--sp3); }
+@media (max-width: 440px) {
+  .fw-grid { grid-template-columns: auto auto; gap: var(--sp2); }
+  .fw-grid .data-row { gap: 6px; }
+  .fw-grid .data-label { min-width: 48px; white-space: nowrap; }
+}
+@media (max-width: 350px) {
+  .fw-grid .data-label { font-size: var(--type-caption); min-width: 44px; }
+}
+@media (max-width: 374px) {   /* with ballast, 17 px values need a 375 px screen */
+  .fw-grid.has-ballast .data-label { font-size: var(--type-overline); min-width: 40px; }
+  .fw-grid.has-ballast .data-value { font-size: var(--type-caption); }
+  .fw-ballast { padding: var(--sp2) 6px; }
+}
 .data-value.c-green  { color: var(--sys-green); font-weight: 600; }
 .data-value.c-yellow { color: var(--sys-yellow); font-weight: 600; }
 .data-value.c-red    { color: var(--sys-red);    font-weight: 600; }
@@ -1160,7 +1240,7 @@ body {
   color: var(--label); margin-bottom: var(--sp4); display: block;
 }
 .notes-sub-header {
-  font-size: 13px; font-weight: 600; color: var(--label2);
+  font-size: 15px; font-weight: 600; color: var(--label2);
   text-transform: uppercase; letter-spacing: 0.05em;
   margin-bottom: var(--sp1); display: block;
   margin-top: var(--sp4);
@@ -1171,14 +1251,15 @@ body {
   margin-top: var(--sp4); margin-bottom: var(--sp1);
 }
 .notes-sub-body {
-  font-size: 15px; color: var(--label); line-height: 1.6;
+  font-size: 17px; color: var(--label); line-height: 1.6;
 }
-.notes-sub-empty { color: var(--label3); font-size: 15px; }
+#ofpAlertsBody .notes-sub-body { font-size: var(--type-caption); }   /* the lines of the OFP Alerts sheet */
+.notes-sub-empty { color: var(--label3); font-size: 17px; }
 
 /* Airport status pill */
 .apt-status-row {
   display: flex; align-items: baseline; gap: var(--sp2);
-  padding: 2px 0; font-size: 15px; flex-wrap: nowrap;
+  padding: 2px 0; font-size: 17px; flex-wrap: nowrap;
   width: 100%;
 }
 .apt-status-row + .apt-status-row {
@@ -1192,12 +1273,44 @@ body {
 .apt-dot.red    { background: var(--sys-red); }
 
 /* Curfew row */
+/* Descent airport card: a long CAT II/III restriction wraps beside its label on a narrow screen */
+.cat-restr-row { display: flex; align-items: baseline; gap: var(--sp2); flex-wrap: wrap; }
+@media (max-width: 440px) {
+  .cat-restr-row { flex-wrap: nowrap; }
+  .desc-apt-row { gap: 4px; }
+}
+.desc-apt-role { flex-shrink: 0; text-align: center; }
+.desc-apt-role svg { flex-shrink: 0; }
+@media (max-width: 560px) {
+  .desc-apt-role { flex-shrink: 1; }   /* DEST ALT, EN ROUTE ALT: a second line instead of a cut label */
+}
+/* Under 375 px a NOTES status row with NOTAM, WX, CURFEW and EWINS AUTH takes a second line instead of being cut.
+   What stands alone on a second line is centred; on one line nothing moves: the row is then as wide as its content,
+   so the auto margins are 0 */
+@media (max-width: 374px) {
+  .notes-apt-row { flex-wrap: wrap; width: fit-content; }
+  .notes-apt-row > :last-child { margin-left: auto; margin-right: auto; }
+}
+@media (max-width: 350px) {   /* the dot before EWINS AUTH stays at the end of the first line */
+  .notes-apt-row > .ewins-sep { margin-right: -15px !important; }
+  .notes-apt-row > .ewins-sep + span { padding: 0 18px; }
+}
+/* Track Message heading: the filed track and TMI take a second line, centred, when they do not fit beside the title;
+   the arrow stays on the first. The heading reaches under the arrow (13 px: its 9 and the gap) so that the second line
+   has the full width; the 13 px on each side of the track keep it clear of the arrow on the first line */
+.nat-tm-head { display: contents; }
+@media (max-width: 560px) {
+  .nat-tm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-right: -13px; }
+  .nat-tm-head > span + span { margin: 0 auto !important; padding: 0 13px; }
+  .nat-tm-head > span:first-child:not(:last-child) { margin-right: -7px; }
+  .nat-tm-header .nat-tm-chev { align-self: flex-start; margin-top: 1px; }
+}
 .curfew-row {
   display: flex; align-items: baseline; gap: var(--sp3);
-  font-size: 15px; padding: var(--sp1) 0;
+  font-size: 17px; padding: var(--sp1) 0;
 }
 .curfew-icao { font-weight: 600; min-width: 50px; }
-.curfew-hours { color: var(--label2); font-family: var(--font-mono); font-size: 13px; }
+.curfew-hours { color: var(--label2); font-family: var(--font-mono); font-size: 15px; }
 
 /* Notes notepad — keyboard AND Apple Pencil Scribble */
 .notes-pad {
@@ -1205,7 +1318,7 @@ body {
   background: var(--fill4); color: var(--label);
   border: 0.5px solid var(--sep); border-radius: var(--r-md);
   padding: var(--sp3) var(--sp4); margin-top: var(--sp2);
-  font-family: var(--font); font-size: 15px; line-height: 1.7;
+  font-family: var(--font); font-size: 17px; line-height: 1.7;
   outline: none; -webkit-appearance: none;
   /* Apple Pencil Scribble */
   -apple-pencil-interaction: auto;
@@ -1265,12 +1378,18 @@ body {
   padding-top: var(--sp3);
 }
 .apt-issue {
-  font-size: 13px; padding: var(--sp2) var(--sp3);
+  font-size: 15px; padding: var(--sp2) var(--sp3);
   border-radius: var(--r-sm); line-height: 1.5;
 }
 .apt-issue.r { background: var(--sys-red-bg);    color: var(--sys-red); }
 .apt-issue.y { background: var(--sys-yellow-bg); color: var(--sys-yellow); }
 .apt-issue.g { background: var(--sys-green-bg);  color: var(--sys-green); }
+/* Company Remarks: the same side padding as the card's other sections */
+.apt-ops-note { padding: 0 var(--sp4); }
+/* Header: the WX / CURFEW words beside the code, the E-WINS badge beside the status badge */
+.apt-cause-row { display: flex; align-items: baseline; }
+.apt-stack { display: contents; }
+.apt-stack > .apt-badge:not(:last-child) { margin-right: 4px; }
 /* Colored trigger value within an issue row */
 .wx-val { font-family: var(--font-mono); font-weight: 700; }
 .wx-val.r { color: var(--sys-red); }
@@ -1280,7 +1399,7 @@ body {
 .nt-red { color: var(--sys-red);    font-weight: 600; }
 .nt-yel { color: var(--sys-yellow); font-weight: 600; }
 /* GNSS enrichment — spatial detail appended to GPS/GNSS issue rows */
-.gnss-spatial { font-family: var(--font-mono); font-size: 12px; color: var(--label3); font-weight: 400; }
+.gnss-spatial { font-family: var(--font-mono); font-size: 13px; color: var(--label3); font-weight: 400; }
 
 /* ── NOTAM group display in airport card ─────────────────────────── */
 .notam-groups { margin: 0; }
@@ -1292,9 +1411,9 @@ body {
   cursor: pointer; user-select: none; -webkit-user-select: none;
 }
 .notam-group-label {
-  flex: 1; font-size: 13px; font-weight: 600; color: var(--label);
+  flex: 1; font-size: 15px; font-weight: 600; color: var(--label);
 }
-.notam-group-body { padding: 0 0 var(--sp2) 18px; font-size: 13px; }
+.notam-group-body { padding: 0 0 var(--sp2) 18px; font-size: 15px; }
 .notam-item { margin: 1px 0; }
 .notam-item-hdr {
   display: flex; align-items: center; gap: var(--sp2);
@@ -1302,10 +1421,10 @@ body {
   cursor: pointer; user-select: none; -webkit-user-select: none;
 }
 .notam-item-label {
-  flex: 1; font-size: 13px; color: var(--label); line-height: 1.4;
+  flex: 1; font-size: 15px; color: var(--label); line-height: 1.4;
 }
 .notam-raw-text {
-  font-family: var(--font-mono); font-size: 11px; line-height: 1.5;
+  font-family: var(--font-mono); font-size: var(--type-caption); line-height: 1.5;
   color: var(--label2); white-space: pre-wrap; word-break: break-all;
   background: var(--fill4); border-radius: var(--r-sm);
   padding: var(--sp2) var(--sp3); margin: 2px 0 var(--sp2);
@@ -1331,7 +1450,7 @@ body {
 .apt-input-row {
   display: grid; grid-template-columns: 60px 1fr; gap: var(--sp3); align-items: start;
 }
-.apt-input-label { font-size: 13px; color: var(--label2); text-transform: uppercase; letter-spacing: 0.06em; padding-top: var(--sp3); }
+.apt-input-label { font-size: 15px; color: var(--label2); text-transform: uppercase; letter-spacing: 0.06em; padding-top: var(--sp3); }
 .apt-input-ta {
   width: 100%; min-height: 80px; resize: vertical;
   background: var(--fill4); color: var(--label);
@@ -1376,7 +1495,7 @@ body {
   margin-bottom: var(--sp3);
 }
 .altroute-title {
-  font-size: 13px; font-weight: 700; color: var(--label2);
+  font-size: 15px; font-weight: 700; color: var(--label2);
   text-transform: uppercase; letter-spacing: 0.04em;
   line-height: 1.3; flex: 1; padding-right: var(--sp3);
 }
@@ -1430,7 +1549,7 @@ body {
 .etp-copy-btn:active { background: var(--fill3); color: var(--label); }
 .pb-copy-active { opacity:0.45; transition:opacity 0.15s; }
 .pb-copy-feedback {
-  font-size:10px; font-weight:600;
+  font-size:13px; font-weight:600;
   color:var(--sys-green); letter-spacing:0.06em;
   animation:_pbFadeOut 1s forwards; pointer-events:none;
 }
@@ -1448,6 +1567,26 @@ body {
 .apt-wx-window {
   font-family: var(--font-mono); font-size: var(--type-overline);
   color: var(--label3); white-space: nowrap;
+}
+.apt-wx-window span { white-space: nowrap; }   /* the times stay together */
+/* A card with the words or with an E-WINS badge: the words under the code, the badges stacked. Up to 560 px, not 440:
+   on one line the status badge would be pushed off the card at 441 to 545 px (half-screen Split View) */
+@media (max-width: 560px) {
+  .apt-cause-row { flex-direction: column; }
+  .apt-cause-row > span { white-space: nowrap; }
+  .apt-cause-row > span > span:first-child { display: none; }
+  .apt-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+  .apt-stack > .apt-badge:not(:last-child) { margin-right: 0; }
+}
+/* Narrow: tighter card and badge sides, the time window may break after EVAL */
+@media (max-width: 440px) {
+  .apt-card-header { padding: var(--sp3); gap: var(--sp2); }
+  .apt-card .apt-issues-list, .apt-curfew-row, .apt-ops-note { padding-left: var(--sp3); padding-right: var(--sp3); }
+  .apt-badge { padding: 3px 7px; }
+  .apt-wx-window { white-space: normal; text-align: right; }
+}
+@media (max-width: 350px) {
+  .apt-card-header { gap: 5px; }   /* the arrow keeps its place beside a REVIEW badge and WX / CURFEW */
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -1468,7 +1607,7 @@ body {
   box-shadow: var(--shadow-lg);
 }
 .edit-label {
-  font-size: 13px; font-weight: 600; color: var(--label2);
+  font-size: 15px; font-weight: 600; color: var(--label2);
   text-transform: uppercase; letter-spacing: 0.06em;
 }
 .edit-input {
@@ -1517,7 +1656,7 @@ body {
   box-shadow: var(--shadow-lg);
 }
 .oei-sheet-title {
-  font-size: 13px; font-weight: 600; color: var(--label2);
+  font-size: 15px; font-weight: 600; color: var(--label2);
   text-transform: uppercase; letter-spacing: 0.06em;
   padding: var(--sp2) 0 var(--sp3);
 }
@@ -1535,12 +1674,12 @@ body {
   color: var(--label); min-width: 52px;
 }
 .oei-rwy-proc {
-  font-family: var(--font-mono); font-size: var(--type-body-sm); color: var(--label2);
+  font-family: var(--font-mono); font-size: var(--type-caption); color: var(--label2);
   flex: 1; text-align: right; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis;
 }
 .oei-rwy-proc.co-chart {
-  color: var(--sys-red); font-weight: 700; font-size: 13px;
+  color: var(--sys-red); font-weight: 700; font-size: 15px;
 }
 .oei-rwy-check {
   color: var(--tint); font-size: 20px; min-width: 22px; text-align: right;
@@ -1558,13 +1697,20 @@ body {
 .rev-grid {
   display: grid; grid-template-columns: 1.55fr 1fr 1fr 0.75fr;
   column-gap: var(--sp2); row-gap: 2px;
-  font-family: var(--font-mono); font-size: 13px; line-height: 1.4;
+  font-family: var(--font-mono); font-size: 15px; line-height: 1.4;
   color: var(--label2); overflow-wrap: anywhere;
 }
 .rev-head { font-size: var(--type-overline); color: var(--label3); text-transform: uppercase; }
 .rev-new  { color: var(--label); font-weight: 700; }
 .rev-new.rev-wide { grid-column: 3 / -1; }
 .rev-text { grid-column: 2 / -1; color: var(--label); }
+/* D-TBD-2b-11: no number and no word breaks inside itself on a narrow screen */
+@media (max-width: 470px) {
+  .rev-grid { font-size: 13px; }
+}
+@media (max-width: 374px) {
+  .rev-grid { grid-template-columns: 1.4fr 1fr .9fr .9fr; column-gap: 6px; }
+}
 
 /* OEI display row in briefing note */
 .oei-display-row {
@@ -1575,7 +1721,7 @@ body {
   line-height: 1.5; white-space: pre-wrap; word-break: break-word;
 }
 .oei-proc-line.co-chart-label {
-  color: var(--sys-red); font-weight: 700; font-size: 15px;
+  color: var(--sys-red); font-weight: 700; font-size: 17px;
   letter-spacing: 0.04em;
 }
 
@@ -1632,19 +1778,19 @@ body {
   display: flex; align-items: flex-start; gap: var(--sp2);
   padding: var(--sp2) 0;
   border-bottom: 0.5px solid var(--sep);
-  font-size: var(--type-body-sm); color: var(--label); line-height: 1.5;
+  font-size: var(--type-caption); color: var(--label); line-height: 1.5;
 }
 .ddg-item-row:last-child { border-bottom: none; }
 .ddg-item-code {
   font-family: var(--font-mono); font-weight: 600;
   color: var(--tint); white-space: nowrap; flex-shrink: 0;
-  min-width: 70px; font-size: var(--type-body-sm);
+  min-width: 70px; font-size: var(--type-caption);
 }
 .ddg-item-body {
   flex: 1; display: flex; flex-direction: column; gap: 3px;
 }
 .ddg-item-desc {
-  flex: 1; color: var(--label2); font-size: var(--type-body-sm);
+  flex: 1; color: var(--label2); font-size: var(--type-caption);
 }
 /* TLR badge — shown beneath the description */
 .ddg-tlr-badge {
@@ -1706,7 +1852,7 @@ body {
   background: var(--fill4); color: var(--label);
   border: 0.5px solid var(--sep); border-radius: var(--r-sm);
   padding: var(--sp2) var(--sp3);
-  font-family: var(--font-mono); font-size: var(--type-body-sm); line-height: 1.5;
+  font-family: var(--font-mono); font-size: var(--type-gate); line-height: 1.5;
   outline: none; -webkit-appearance: none;
   -apple-pencil-interaction: auto; touch-action: none;
 }
@@ -1738,16 +1884,6 @@ body {
   /* 4-pilot schedule: stack halves above quarters in narrow mode */
   .rest-4pilot-grid { flex-direction: column; }
 
-  /* Compact header: callsign top, Flight ID + date + ETOPS two-column, OUT/IN below */
-  .flt-header-row {
-    flex-direction: column;
-    gap: 2px;
-    margin-bottom: 6px;
-  }
-  .flt-header-left {
-    width: 100%;
-    order: 2;
-  }
   .flt-header-right {
     width: 100%;
     order: 1;
@@ -1755,21 +1891,24 @@ body {
     margin-left: 0;
   }
   .flt-callsign-note {
-    font-size: calc(var(--type-h2) * 0.5);
+    font-size: var(--type-caption);
     font-weight: 700;
     text-align: left;
     width: 100%;
     display: block;
-  }
-  .flt-id {
-    font-size: calc(var(--type-h2) * 0.5);
-    letter-spacing: 0;
   }
 }
 /* Regular: show rest as its own subcard, hide inner copy */
 @media (min-width: 401px) {
   .rest-module-narrow  { display: none; }
   .rest-module-regular { display: block; }
+}
+/* 3-pilot schedule rows (D-TBD-2b-10): label, times, length; up to 374 px the label is on its own line above, as in the 4-pilot view */
+.rest-row { grid-template-columns: 52px 1fr auto; gap: var(--sp3); }
+.rest-row > :first-child { white-space: nowrap; }
+@media (max-width: 374px) {
+  .rest-row { grid-template-columns: 1fr auto; row-gap: 3px; }
+  .rest-row > :first-child { grid-column: 1 / -1; }
 }
 /* 4-pilot schedule columns — side-by-side in regular, stacked in narrow */
 .rest-4pilot-grid {
@@ -1848,7 +1987,7 @@ body {
 }
 .fcir-label {
   font-family: var(--font);
-  font-size: 11px; font-weight: 600; color: var(--label3);
+  font-size: 13px; font-weight: 600; color: var(--label3);
   letter-spacing: 0.04em; user-select: none; cursor: pointer;
   white-space: nowrap; transition: color 0.2s;
 }
@@ -2071,7 +2210,7 @@ body {
       <span class="nb-label">PilotBrief</span>
     </span>
     <!-- Right cluster: Settings → FCIR -->
-    <div id="flightNavRight" style="display:flex;align-items:center;gap:0;margin-left:auto">
+    <div id="flightNavRight">
       <button class="icon-btn" onclick="push('screen-settings')" aria-label="Settings">
         <svg viewBox="0 0 24 24"
           fill="none" stroke="currentColor" stroke-width="1.8"
@@ -2177,7 +2316,7 @@ body {
     <div class="scroll-view no-padding" id="ofpViewerContainer">
       <!-- Populated by switchFlightTab('ofp') -->
     </div>
-    <div style="position:absolute;top:8px;right:var(--sp4);font-size:13px;color:var(--label3);font-family:var(--font-mono);pointer-events:none" id="ofpPageCounter"></div>
+    <div style="position:absolute;top:8px;right:var(--sp4);font-size:15px;color:var(--label3);font-family:var(--font-mono);pointer-events:none" id="ofpPageCounter"></div>
   </div>
 
   <!-- ALTERNATES -->
@@ -2205,7 +2344,7 @@ body {
   <div class="edit-panel" id="editPanel" onclick="event.stopPropagation()">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp3)">
       <div class="edit-label" id="editLabel">Edit</div>
-      <div style="font-size:11px;color:var(--label3);display:flex;align-items:center;gap:4px">
+      <div style="font-size:13px;color:var(--label3);display:flex;align-items:center;gap:4px">
         <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 1.5L11 3 4 10l-2 .5.5-2L9.5 1.5z"/></svg>
         Pencil or keyboard
       </div>
@@ -2248,11 +2387,11 @@ body {
   <div class="oei-sheet" onclick="event.stopPropagation()" style="max-height:70vh;display:flex;flex-direction:column">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp3);flex-shrink:0">
       <div class="oei-sheet-title" id="curfewDetailTitle" style="margin-bottom:0">Curfew</div>
-      <span id="curfewDetailDelta" style="font-size:13px;color:var(--label3)"></span>
+      <span id="curfewDetailDelta" style="font-size:15px;color:var(--label3)"></span>
     </div>
     <pre id="curfewDetailText"
       style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
-             font-family:var(--font-mono);font-size:13px;line-height:1.55;
+             font-family:var(--font-mono);font-size:15px;line-height:1.55;
              color:var(--label);white-space:pre-wrap;word-break:break-word;
              background:var(--fill4);border-radius:var(--r-md);
              padding:var(--sp3);margin:0;min-height:80px">
@@ -7011,13 +7150,13 @@ return API;
       h += esc(trackType) + '\u00a0' + esc(tr.id);
       if (isAssigned) h += ' \u2014 FILED';
       h += '</span>';
-      if (tr.valid) h += '<span style="font-family:var(--font-mono);font-size:12px;color:var(--label3);margin-left:8px">' + esc(tr.valid) + '</span>';
+      if (tr.valid) h += '<span style="font-family:var(--font-mono);font-size:13px;color:var(--label3);margin-left:8px">' + esc(tr.valid) + '</span>';
       h += CHEV;
       h += '</div>';
       h += '<div id="' + domId + '" class="notam-group-body" ' + (isAssigned ? '' : 'hidden') + '>';
 
       if (tr.waypoints.length) {
-        h += '<div style="font-family:var(--font-mono);font-size:13px;color:var(--label);line-height:1.8;word-break:break-all">';
+        h += '<div style="font-family:var(--font-mono);font-size:15px;color:var(--label);line-height:1.8;word-break:break-all">';
         var wpts = tr.waypoints;
         for (var wi = 0; wi < wpts.length; wi++) {
           var w = wpts[wi];
@@ -7031,7 +7170,7 @@ return API;
       var meta = [tr.fl, tr.mach].filter(Boolean);
       if (meta.length) {
         h += '<div style="display:flex;gap:16px;margin-top:6px">';
-        meta.forEach(function (m) { h += '<span style="font-family:var(--font-mono);font-size:12px;color:var(--label2)">' + esc(m) + '</span>'; });
+        meta.forEach(function (m) { h += '<span style="font-family:var(--font-mono);font-size:13px;color:var(--label2)">' + esc(m) + '</span>'; });
         h += '</div>';
       }
 
@@ -7048,7 +7187,7 @@ return API;
       h += 'if(b.hidden){b.hidden=false;ch.style.transform=\'rotate(90deg)\';}';
       h += 'else{b.hidden=true;ch.style.transform=\'\';}';
       h += '})(this)">';
-      h += '<span class="notam-group-label" style="color:var(--label2);font-size:13px">' + label + '</span>';
+      h += '<span class="notam-group-label" style="color:var(--label2);font-size:15px">' + label + '</span>';
       h += '<svg style="width:9px;height:14px;flex-shrink:0;margin-left:auto;transition:transform .2s;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round' + (startOpen ? ';transform:rotate(90deg)' : '') + '" viewBox="0 0 9 14"><path d="M1 1l6.5 6L1 13"/></svg>';
       h += '</div>';
       h += '<div id="' + id + '" class="notam-group-body" ' + (startOpen ? '' : 'hidden') + '>';
@@ -7065,22 +7204,22 @@ return API;
     var eastTracksContent = (eastBlk && eastBlk.tracks.length)
       ? '<div style="padding:0">' + eastBlk.tracks.map(function (tr, i) { return renderTrackRow(tr, 'EAST', i); }).join('') + '</div>'
       : (nt.unreadableDirs && nt.unreadableDirs.indexOf('EAST') >= 0)   // D85: a published direction is never "no tracks"; F-3: only with its OFP Alerts line
-        ? '<div style="padding:var(--sp3);font-size:14px;color:var(--label3)">Tracks not readable \u2013 see OFP Alerts</div>'   // O-122
-      : '<div style="padding:var(--sp3);font-size:14px;color:var(--label3)">No eastbound tracks found.</div>';
+        ? '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">Tracks not readable \u2013 see OFP Alerts</div>'   // O-122
+      : '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">No eastbound tracks found.</div>';
 
     var westTracksContent = (westBlk && westBlk.tracks.length)
       ? '<div style="padding:0">' + westBlk.tracks.map(function (tr, i) { return renderTrackRow(tr, 'WEST', i); }).join('') + '</div>'
       : (nt.unreadableDirs && nt.unreadableDirs.indexOf('WEST') >= 0)   // D85; F-3: only with its OFP Alerts line
-        ? '<div style="padding:var(--sp3);font-size:14px;color:var(--label3)">Tracks not readable \u2013 see OFP Alerts</div>'   // O-122
-      : '<div style="padding:var(--sp3);font-size:14px;color:var(--label3)">No westbound tracks found.</div>';
+        ? '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">Tracks not readable \u2013 see OFP Alerts</div>'   // O-122
+      : '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">No westbound tracks found.</div>';
 
     var eastCmtContent = nt.eastComments
-      ? '<div style="padding:var(--sp3) var(--sp4)"><pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:12px;line-height:1.65;color:var(--label)">' + esc(nt.eastComments) + '</pre></div>'
-      : '<div style="padding:var(--sp3);font-size:14px;color:var(--label3)">No eastbound comments.</div>';
+      ? '<div style="padding:var(--sp3) var(--sp4)"><pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.65;color:var(--label)">' + esc(nt.eastComments) + '</pre></div>'
+      : '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">No eastbound comments.</div>';
 
     var westCmtContent = nt.westComments
-      ? '<div style="padding:var(--sp3) var(--sp4)"><pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:12px;line-height:1.65;color:var(--label)">' + esc(nt.westComments) + '</pre></div>'
-      : '<div style="padding:var(--sp3);font-size:14px;color:var(--label3)">No westbound comments.</div>';
+      ? '<div style="padding:var(--sp3) var(--sp4)"><pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.65;color:var(--label)">' + esc(nt.westComments) + '</pre></div>'
+      : '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">No westbound comments.</div>';
 
     // Flight direction section starts open; opposite section starts open only
     // when the flight direction section is empty. Comments start collapsed.
@@ -7114,15 +7253,15 @@ return API;
       : '';
 
     var h = '<div class="subcard">';
-    h += '<div class="subcard-header" onclick="(function(el){';
+    h += '<div class="subcard-header nat-tm-header" onclick="(function(el){';
     h += 'var b=document.getElementById(\'nat-tm-body\');';
     h += 'var ch=el.querySelector(\'.nat-tm-chev\');';
     h += 'if(b.hidden){b.hidden=false;ch.style.transform=\'rotate(90deg)\';}';
     h += 'else{b.hidden=true;ch.style.transform=\'\';}';
     h += '})(this)" style="display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none">';
-    h += '<span style="flex:0 0 auto">Track Message</span>';
+    h += '<span class="nat-tm-head"><span style="flex:0 0 auto">Track Message</span>';
     h += outerBadge;
-    h += '<svg class="nat-tm-chev" style="width:9px;height:14px;flex-shrink:0;margin-left:auto;transition:transform .2s;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform:rotate(90deg)" viewBox="0 0 9 14"><path d="M1 1l6.5 6L1 13"/></svg>';
+    h += '</span><svg class="nat-tm-chev" style="width:9px;height:14px;flex-shrink:0;margin-left:auto;transition:transform .2s;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform:rotate(90deg)" viewBox="0 0 9 14"><path d="M1 1l6.5 6L1 13"/></svg>';
     h += '</div>';
     h += '<div id="nat-tm-body" class="subcard-body" style="padding:0">';
     h += innerContent;
@@ -7430,7 +7569,7 @@ function loadOFPPanel() {
 
   if (pdfBuf) {
     _pdfDocProxy = null;
-    container.innerHTML = '<div style="color:var(--label2);text-align:center;padding:32px;font-size:15px">Loading PDF…</div>';
+    container.innerHTML = '<div style="color:var(--label2);text-align:center;padding:32px;font-size:17px">Loading PDF…</div>';
     loadPdfJs().then(() => {
       if (!owns()) return;
       _ofpViewTask = pdfjsLib.getDocument({data: new Uint8Array(pdfBuf.slice(0))});
@@ -7470,7 +7609,7 @@ function loadOFPPanel() {
             pills.forEach(function(pill) {
               var btn = document.createElement('button');
               btn.textContent = pill.label;
-              btn.style.cssText = 'flex-shrink:0;padding:5px 12px;border-radius:14px;border:1.5px solid var(--tint);background:transparent;color:var(--tint);font-size:12px;font-weight:600;letter-spacing:0.03em;cursor:pointer;white-space:nowrap;font-family:inherit';
+              btn.style.cssText = 'flex-shrink:0;padding:5px 12px;border-radius:14px;border:1.5px solid var(--tint);background:transparent;color:var(--tint);font-size:13px;font-weight:600;letter-spacing:0.03em;cursor:pointer;white-space:nowrap;font-family:inherit';
               btn.addEventListener('click', function() {
                 if (!owns()) return;
                 // The page may not be drawn yet: the scroll then runs when renderPage adds it.
@@ -7599,7 +7738,7 @@ function loadOFPPanel() {
             wrap.appendChild(canvas);
             const lbl = document.createElement('div');
             lbl.textContent = `${n} / ${total}`;
-            lbl.style.cssText = 'position:absolute;bottom:8px;right:10px;font-size:11px;font-family:var(--font-mono);color:var(--label3);pointer-events:none;background:var(--sys-bg2);padding:2px 6px;border-radius:4px;';
+            lbl.style.cssText = 'position:absolute;bottom:8px;right:10px;font-size:13px;font-family:var(--font-mono);color:var(--label3);pointer-events:none;background:var(--sys-bg2);padding:2px 6px;border-radius:4px;';
             wrap.appendChild(lbl);
             container.appendChild(wrap);
             added = wrap;
@@ -15824,16 +15963,16 @@ function renderNote() {
 
 // ── Item 6 PR 3: the revised OFP on the screen ────────────────────────────
 // The callsign row. FlightKeys (the flights processRevisedPDF() accepts): the revision as printed and the "Revised
-// OFP" pill at the far right; the revision is a tap target only when the flight has a change list. Any other
+// OFP" pill at the far right (up to 600 px "REV" and "OFP REV", centred under the callsign: CSS); the revision is a tap target only when the flight has a change list. Any other
 // flight: the callsign as it was.
 function renderRevisionHeader(hero) {
   if (S.ofpFormat !== 'flightkeys') return hero;
   let h = `<div class="flt-hero-row">${hero}<div class="flt-rev-stack">`;
   if (S.ofpRevision) {
     const tap = S.ofpRevisionChanges ? ' role="button" tabindex="0" onclick="openRevisionChanges()"' : '';
-    h += `<span class="etops-hdr-inline"${tap}>${esc('REVISION ' + S.ofpRevision)}</span>`;
+    h += `<span class="etops-hdr-inline"${tap}><span class="hdr-wide">${esc('REVISION ' + S.ofpRevision)}</span><span class="hdr-narrow">${esc('REV ' + S.ofpRevision)}</span></span>`;
   }
-  return h + `<button class="flt-rev-pill" onclick="chooseRevisedPDF()">Revised OFP</button></div></div>`;
+  return h + `<button class="flt-rev-pill" onclick="chooseRevisedPDF()"><span class="hdr-wide">Revised OFP</span><span class="hdr-narrow">OFP REV</span></button></div></div>`;
 }
 
 // The change list (S.ofpRevisionChanges, built by _ofpRevisionDiff) in the bottom sheet, as the Curfew detail.
@@ -16179,10 +16318,10 @@ function renderPreflightPhase() {
                    + `<span style="color:var(--sys-red);font-weight:700;margin-left:8px">SEE CO CHART</span>`;
       } else if (sel.special && sel.proc) {
         oeiDisplay = `<span style="color:var(--tint);font-weight:700">${esc(sel.rwy)}</span>`
-                   + `<span style="color:var(--label2);font-size:13px;margin-left:8px">SPECIAL ▾</span>`;
+                   + `<span style="color:var(--label2);font-size:15px;margin-left:8px">SPECIAL ▾</span>`;
       } else {
         oeiDisplay = `<span style="color:var(--tint);font-weight:700">${esc(sel.rwy)}</span>`
-                   + `<span style="color:var(--label2);font-size:15px;margin-left:8px">${esc(sel.efp)}</span>`;
+                   + `<span style="color:var(--label2);font-size:17px;margin-left:8px">${esc(sel.efp)}</span>`;
       }
     } else {
       oeiDisplay = `<span style="color:var(--label3)">Tap to select runway…</span>`;
@@ -16198,7 +16337,7 @@ function renderPreflightPhase() {
     }
     if (sel && sel.coChart) {
       h += `<div style="padding:2px var(--sp4) var(--sp3)">`;
-      h += `<div style="font-size:13px;color:var(--label3);margin-bottom:4px">Company chart notes / procedure:</div>`;
+      h += `<div style="font-size:15px;color:var(--label3);margin-bottom:4px">Company chart notes / procedure:</div>`;
       h += `<textarea class="oei-cochart-pad" id="oeiCoChartPad" placeholder="Enter or write special procedure…" aria-label="Co-chart procedure notes">${esc(sel.coChartNote||'')}</textarea>`;
       h += `</div>`;
     }
@@ -16241,7 +16380,7 @@ function renderPreflightPhase() {
   h += `<div class="subcard-body">`;
 
   // Two-column layout: Fuel (left) | Weights (right)
-  h += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--sp4);align-items:start">`;
+  h += `<div class="fw-grid${S.ballastFuel ? ' has-ballast' : ''}">`;
 
   // ── Left: Fuel ──
   // PATCH 6 — FUEL column header tap toggles raw display (8s auto-dismiss)
@@ -16267,7 +16406,7 @@ function renderPreflightPhase() {
   const _remfDisp = S.blockFuelRaw ? _fuelDisp(_remfEff) : (S.destRemf||'___');
   h += `<div class="data-row"><span class="data-label">REMF</span><span class="data-value">${S.blockFuelRaw ? _remfDisp : ev('destRemf', S.destRemf||'___')}</span></div>`;
   if (S.ballastFuel) {
-    h += `<div class="data-row" style="margin-top:var(--sp2);background:rgba(255,204,0,0.10);border-radius:6px;padding:var(--sp2) var(--sp3)">`;
+    h += `<div class="data-row fw-ballast" style="margin-top:var(--sp2);background:rgba(255,204,0,0.10);border-radius:6px">`;
     h += `<span class="data-label" style="color:var(--sys-yellow);font-weight:700">BALLAST</span>`;
     h += `<span class="data-value" style="color:var(--sys-yellow);font-weight:700">${S.ballastFuel.toLocaleString()}</span>`;
     h += `</div>`;
@@ -16300,7 +16439,7 @@ function renderPreflightPhase() {
     h += `</div>`;
     if (_adjustedMinf > _blockEff || _adjustedMinf < S.taxiFuelRaw) {
       h += `<div class="data-row">`;
-      h += `<span class="data-value" style="color:var(--sys-red);font-weight:700;font-size:13px">⚠ CHECK BLOCK FUEL</span>`;
+      h += `<span class="data-value" style="color:var(--sys-red);font-weight:700;font-size:15px">⚠ CHECK BLOCK FUEL</span>`;
       h += `</div>`;
     }
   }
@@ -16315,7 +16454,7 @@ function renderPreflightPhase() {
   h += `<div class="data-row"><span class="data-label">LDGW</span>`;
   h += `<span class="data-value ${_lClass}">${_ldgwDisp}</span></div>`;
   if (S.hasVzfwCkLimit) {
-    h += `<div class="data-row" style="padding-top:var(--sp2)"><span class="data-value" style="font-size:12px;font-weight:600;color:var(--sys-red)">⚠ MTOW LTD BY VZFW/CK</span></div>`;
+    h += `<div class="data-row" style="padding-top:var(--sp2)"><span class="data-value" style="font-size:13px;font-weight:600;color:var(--sys-red)">⚠ MTOW LTD BY VZFW/CK</span></div>`;
   }
   h += `</div>`;
   h += `</div>`;
@@ -16567,7 +16706,7 @@ function renderEtopsExitV2(etaStr) {
   h += `<span class="enroute-label" style="color:var(--tint)">E.EXT</span>`;
   h += `<div style="display:flex;flex-direction:column;gap:2px">`;
   h += `<span class="enroute-value" style="color:var(--tint)">${etaStr}</span>`;
-  h += `<span style="font-size:11px;color:var(--label3)">ETOPS airspace exit</span>`;
+  h += `<span style="font-size:13px;color:var(--label3)">ETOPS airspace exit</span>`;
   h += `</div>`;
   h += `</div>`;
   return h;
@@ -16583,7 +16722,7 @@ function renderEtpEvent(evt, etaStr) {
   h += `<div style="display:flex;flex-direction:column;gap:2px">`;
   h += `<span class="enroute-value" style="color:var(--tint)">${etaStr}</span>`;
   if (evt.coord) {
-    h += `<span style="font-size:11px;color:var(--label3)">${evt.coord}</span>`;
+    h += `<span style="font-size:13px;color:var(--label3)">${evt.coord}</span>`;
   }
   h += `</div>`;
   h += `</div>`;
@@ -16652,12 +16791,12 @@ function renderEnroutePhase() {
     if (evt.type === 'coRpt') {
       h += `<div style="display:flex;flex-direction:column;min-width:96px;flex-shrink:0;gap:1px">`;
       h += `<span class="enroute-label">CO RPT</span>`;
-      if (evt.rptHours) h += `<span style="font-size:11px;color:var(--label3);font-family:var(--font-mono)">${evt.rptHours} HR</span>`;
+      if (evt.rptHours) h += `<span style="font-size:13px;color:var(--label3);font-family:var(--font-mono)">${evt.rptHours} HR</span>`;
       h += `</div>`;
       h += `<div style="display:flex;flex-direction:column;gap:2px">`;
       if (evt.wpt) {
         h += `<span style="font-family:var(--font-mono);font-size:17px;font-weight:700;color:var(--label)">${esc(evt.wpt)}</span>`;
-        h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--label2)">ETA&nbsp;${etaStr}`;
+        h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--label2)">ETA&nbsp;${etaStr}`;
         if (navLog.length) h += `<span style="color:var(--label3)">  T+${fmtE(evt.elapsed)}</span>`;
         h += `</span>`;
       } else {
@@ -16668,12 +16807,12 @@ function renderEnroutePhase() {
     } else if (evt.type === 'prePor') {
       h += `<div style="display:flex;flex-direction:column;min-width:96px;flex-shrink:0;gap:1px">`;
       h += `<span class="enroute-label" style="color:var(--sys-yellow)">CO RPT</span>`;
-      h += `<span style="font-size:11px;color:var(--sys-yellow);font-family:var(--font-mono)">PRE-POR</span>`;
+      h += `<span style="font-size:13px;color:var(--sys-yellow);font-family:var(--font-mono)">PRE-POR</span>`;
       h += `</div>`;
       h += `<div style="display:flex;flex-direction:column;gap:2px">`;
       if (evt.wpt) {
         h += `<span style="font-family:var(--font-mono);font-size:17px;font-weight:700;color:var(--sys-yellow)">${esc(evt.wpt)}</span>`;
-        h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--label2)">ETA&nbsp;${etaStr}`;
+        h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--label2)">ETA&nbsp;${etaStr}`;
         if (navLog.length) h += `<span style="color:var(--label3)">  T+${fmtE(evt.elapsed)}</span>`;
         h += `</span>`;
       } else {
@@ -16685,29 +16824,29 @@ function renderEnroutePhase() {
       h += `<span class="enroute-label" style="color:var(--sys-yellow)">RDA Window</span>`;
       h += `<div style="display:flex;flex-direction:column;gap:2px">`;
       h += `<span class="enroute-value" style="color:var(--sys-yellow)">${etaStr}</span>`;
-      h += `<span style="font-size:11px;color:var(--label3)">2 hr prior to POR</span>`;
+      h += `<span style="font-size:13px;color:var(--label3)">2 hr prior to POR</span>`;
       h += `</div>`;
 
     } else if (evt.type === 'por') {
       h += `<span class="enroute-label" style="color:var(--sys-yellow)">POR</span>`;
       h += `<div style="display:flex;flex-direction:column;gap:2px">`;
-      if (evt.wpt) h += `<span style="font-family:var(--font-mono);font-size:15px;font-weight:700;color:var(--sys-yellow)">${esc(evt.wpt)}</span>`;
-      h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--label2)">ETA&nbsp;${etaStr}</span>`;
-      if (S.porMinf) h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--label2)">MINF&nbsp;${esc(S.porMinf)}</span>`;
+      if (evt.wpt) h += `<span style="font-family:var(--font-mono);font-size:17px;font-weight:700;color:var(--sys-yellow)">${esc(evt.wpt)}</span>`;
+      h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--label2)">ETA&nbsp;${etaStr}</span>`;
+      if (S.porMinf) h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--label2)">MINF&nbsp;${esc(S.porMinf)}</span>`;
       h += `</div>`;
 
     } else if (evt.type === 'preEtops') {
       h += `<span class="enroute-label" style="color:var(--tint)">E.ENT&nbsp;−60</span>`;
       h += `<div style="display:flex;flex-direction:column;gap:2px">`;
       h += `<span class="enroute-value" style="color:var(--tint)">${etaStr}</span>`;
-      h += `<span style="font-size:11px;color:var(--label3)">ETOPS advisory</span>`;
+      h += `<span style="font-size:13px;color:var(--label3)">ETOPS advisory</span>`;
       h += `</div>`;
 
     } else if (evt.type === 'etopsEntry') {
       h += `<span class="enroute-label" style="color:var(--tint)">E.ENT</span>`;
       h += `<div style="display:flex;flex-direction:column;gap:2px">`;
       h += `<span class="enroute-value" style="color:var(--tint)">${etaStr}</span>`;
-      if (S.etopsSpec) h += `<span style="font-size:11px;color:var(--label3)">ETOPS ${esc(S.etopsSpec)}</span>`;
+      if (S.etopsSpec) h += `<span style="font-size:13px;color:var(--label3)">ETOPS ${esc(S.etopsSpec)}</span>`;
       h += `</div>`;
 
     } else if (evt.type === 'etopsExit') {
@@ -16778,7 +16917,7 @@ function renderEnroutePhase() {
       h += `<span class="notam-group-label">${label} Company NOTAMs</span>${CHEV}`;
       h += `</div>`;
       h += `<div id="${domId}" class="notam-group-body" hidden>`;
-      h += `<pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:12px;line-height:1.55;color:var(--label)">`;
+      h += `<pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.55;color:var(--label)">`;
       h += isWpt ? highlightWpts(text) : esc(text);
       h += `</pre>`;
       h += `</div>`;
@@ -16805,11 +16944,11 @@ function renderEnroutePhase() {
   h += `<span class="data-label">OFF</span>`;
   h += `<span class="data-value">${ev('offZ', offZ ? offZ+'Z' : '____Z')}</span>`;
   if (offSrc === 'computed') {
-    h += `<span style="font-size:11px;font-family:var(--font-mono);color:var(--label3);`
+    h += `<span style="font-size:13px;font-family:var(--font-mono);color:var(--label3);`
        + `background:var(--fill3);border-radius:4px;padding:1px 5px;flex-shrink:0">`
        + `OUT+${S.taxiMins}m</span>`;
   } else if (offSrc === 'out') {
-    h += `<span style="font-size:11px;font-family:var(--font-mono);color:var(--label3);`
+    h += `<span style="font-size:13px;font-family:var(--font-mono);color:var(--label3);`
        + `background:var(--fill3);border-radius:4px;padding:1px 5px;flex-shrink:0">`
        + `OUT</span>`;
   }
@@ -16817,9 +16956,9 @@ function renderEnroutePhase() {
   h += `</div>`;
 
   if (!hasOff) {
-    h += `<div style="padding:var(--sp3) 0;font-size:15px;color:var(--label3)">Enter OUT time to generate enroute events.</div>`;
+    h += `<div style="padding:var(--sp3) 0;font-size:17px;color:var(--label3)">Enter OUT time to generate enroute events.</div>`;
   } else if (!events.length) {
-    h += `<div style="padding:var(--sp3) 0;font-size:15px;color:var(--label3)">Import an OFP to populate the enroute timeline.</div>`;
+    h += `<div style="padding:var(--sp3) 0;font-size:17px;color:var(--label3)">Import an OFP to populate the enroute timeline.</div>`;
   } else {
     events.forEach(evt => { h += renderEvent(evt); });
   }
@@ -16854,11 +16993,11 @@ function renderEnroutePhase() {
     h += `</div>`;
     h += `<div class="subcard-body">`;
     if (S.dotExemption.altRequired) {
-      h += `<div style="font-size:13px;color:var(--sys-yellow);font-weight:600;line-height:1.55">ALTERNATE AIRPORT REQUIRED</div>`;
+      h += `<div style="font-size:15px;color:var(--sys-yellow);font-weight:600;line-height:1.55">ALTERNATE AIRPORT REQUIRED</div>`;
     } else if (S.dotExemption.restrictions) {
-      h += `<div style="font-size:13px;color:var(--sys-yellow);font-family:var(--font-mono);white-space:pre-wrap;line-height:1.55">${esc(S.dotExemption.restrictions)}</div>`;
+      h += `<div style="font-size:15px;color:var(--sys-yellow);font-family:var(--font-mono);white-space:pre-wrap;line-height:1.55">${esc(S.dotExemption.restrictions)}</div>`;
     } else {
-      h += `<div style="font-size:13px;color:var(--label2)">Verify exemption conditions per OFP remarks prior to departure.</div>`;
+      h += `<div style="font-size:15px;color:var(--label2)">Verify exemption conditions per OFP remarks prior to departure.</div>`;
     }
     h += `</div></div>`;
   }
@@ -17038,15 +17177,15 @@ function calcInflightRest() {
 function renderBlockList(blocks, fmtZ, fmtDur) {
   let h = `<div style="display:flex;flex-direction:column;gap:var(--sp2)">`;
   blocks.forEach(b => {
-    h += `<div style="display:grid;grid-template-columns:48px 1fr auto;align-items:center;
-            gap:var(--sp3);background:var(--fill4);border-radius:var(--r-sm);
+    h += `<div class="rest-row" style="display:grid;align-items:center;
+            background:var(--fill4);border-radius:var(--r-sm);
             padding:var(--sp2) var(--sp3)">`;
     h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--label3);
             text-transform:uppercase;letter-spacing:0.04em">${esc(b.label)}</span>`;
-    h += `<span style="font-family:var(--font-mono);font-size:14px;color:var(--label);
+    h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--label);
             font-weight:600;white-space:nowrap">
             ${fmtZ(b.startZ)}&thinsp;→&thinsp;${fmtZ(b.endZ)}</span>`;
-    h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--tint);
+    h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--tint);
             font-weight:600;white-space:nowrap;text-align:right">
             ${fmtDur(b.durationMins)}</span>`;
     h += `</div>`;
@@ -17062,7 +17201,7 @@ function renderBlockColumn(title, blocks, fmtZ, fmtDur) {
           margin-bottom:var(--sp3)">`;
   h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--label3);
           text-transform:uppercase;letter-spacing:0.05em">${title}</span>`;
-  h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--tint);
+  h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--tint);
           font-weight:600">${fmtDur(blocks[0].durationMins)}</span>`;
   h += `</div>`;
   blocks.forEach(b => {
@@ -17071,10 +17210,10 @@ function renderBlockColumn(title, blocks, fmtZ, fmtDur) {
             text-transform:uppercase;letter-spacing:0.04em;margin-bottom:3px">
             ${esc(b.label)}</div>`;
     h += `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:4px">`;
-    h += `<span style="font-family:var(--font-mono);font-size:13px;font-weight:600;
+    h += `<span style="font-family:var(--font-mono);font-size:15px;font-weight:600;
             color:var(--label);white-space:nowrap">
             ${fmtZ(b.startZ)}&thinsp;→&thinsp;${fmtZ(b.endZ)}</span>`;
-    h += `<span style="font-family:var(--font-mono);font-size:12px;color:var(--label2);
+    h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--label2);
             white-space:nowrap">${fmtDur(b.durationMins)}</span>`;
     h += `</div></div>`;
   });
@@ -17135,31 +17274,31 @@ function renderInflightRestModule() {
           text-transform:uppercase;letter-spacing:0.05em;margin-bottom:var(--sp2)">
           Operating Crew</div>`;
   if (!opCrew.length) {
-    h += `<div style="font-size:15px;color:var(--label3);margin-bottom:var(--sp2)">No crew parsed — add manually below.</div>`;
+    h += `<div style="font-size:17px;color:var(--label3);margin-bottom:var(--sp2)">No crew parsed — add manually below.</div>`;
     // v1.2.0: bulk picker fallback — only when < 2 crew entries exist
     if ((S.crewMembers || []).length < 2) {
       if (_crewBulkPickerOpen) {
         h += `<div style="display:flex;align-items:center;gap:var(--sp2);flex-wrap:wrap;margin-bottom:var(--sp2)">`;
-        h += `<span style="font-size:13px;color:var(--label3)">Augmented crew size:</span>`;
+        h += `<span style="font-size:15px;color:var(--label3)">Augmented crew size:</span>`;
         [[2,'2-Pilot'],[3,'3-Pilot'],[4,'4-Pilot']].forEach(function(pair) {
           h += `<button onclick="addBulkCrew(${pair[0]})"
                   style="background:var(--fill3);border:0.5px solid var(--sep-opaque);
-                    border-radius:20px;padding:4px 14px;font-size:13px;
+                    border-radius:20px;padding:4px 14px;font-size:15px;
                     font-family:var(--font);color:var(--label2);cursor:pointer;
                     min-height:32px;font-weight:600">${pair[1]}</button>`;
         });
         h += `<button onclick="closeCrewBulkPicker()"
                 style="background:none;border:none;color:var(--label3);
-                  font-size:13px;cursor:pointer;padding:2px 6px">Cancel</button>`;
+                  font-size:15px;cursor:pointer;padding:2px 6px">Cancel</button>`;
         h += `</div>`;
       } else {
         h += `<button onclick="openCrewBulkPicker()"
                 style="display:flex;align-items:center;gap:5px;background:var(--tint-fill);
                   border:none;border-radius:var(--r-sm);padding:6px 16px;
-                  font-size:13px;font-family:var(--font);color:#fff;
+                  font-size:15px;font-family:var(--font);color:#fff;
                   cursor:pointer;min-height:32px;margin-bottom:var(--sp2);
                   font-weight:600">
-                <span style="font-size:16px;line-height:1">+</span>
+                <span style="font-size:17px;line-height:1">+</span>
                 <span>Add Crew Rest</span>
               </button>`;
       }
@@ -17173,12 +17312,12 @@ function renderInflightRestModule() {
         // Manual crew: show role + label, × remove button
         h += `<div style="display:flex;align-items:center;gap:4px;
                 background:var(--fill3);border-radius:20px;padding:4px 6px 4px 12px;
-                min-height:32px;font-size:13px;font-family:var(--font);color:var(--label2)">
+                min-height:32px;font-size:15px;font-family:var(--font);color:var(--label2)">
                 <span style="font-weight:700">${esc(c.role)}</span>
                 <span>${esc(c.displayName)}</span>
                 <button onclick="removeManualCrew(${idx})" aria-label="Remove manual crew"
                   style="width:20px;height:20px;border-radius:50%;background:var(--fill);
-                    border:0.5px solid var(--sep);color:var(--label);font-size:13px;
+                    border:0.5px solid var(--sep);color:var(--label);font-size:15px;
                     cursor:pointer;display:flex;align-items:center;justify-content:center;
                     flex-shrink:0;margin-left:2px;line-height:1">×</button>
               </div>`;
@@ -17190,7 +17329,7 @@ function renderInflightRestModule() {
                   background:${isActive ? 'var(--tint-bg)' : 'var(--fill3)'};
                   color:${isActive ? 'var(--tint)' : 'var(--label3)'};
                   border:none;border-radius:20px;padding:4px 12px;
-                  font-size:13px;font-family:var(--font);cursor:pointer;min-height:32px">
+                  font-size:15px;font-family:var(--font);cursor:pointer;min-height:32px">
                 <span style="font-weight:700">${esc(c.role)}${c.isSen ? ' ★' : ''}</span>
                 <span>${esc(c.displayName)}</span>
               </button>`;
@@ -17203,40 +17342,40 @@ function renderInflightRestModule() {
   if (_crewPickerOpen) {
     // Inline role picker
     h += `<div style="display:flex;align-items:center;gap:var(--sp2);flex-wrap:wrap">`;
-    h += `<span style="font-size:13px;color:var(--label3)">Add role:</span>`;
+    h += `<span style="font-size:15px;color:var(--label3)">Add role:</span>`;
     [['CA','Captain'],['FO','First Officer']].forEach(([r,label]) => {
       h += `<button onclick="addManualCrew('${r}')"
               style="background:var(--fill3);border:0.5px solid var(--sep-opaque);border-radius:20px;
-                padding:4px 14px;font-size:13px;font-family:var(--font);color:var(--label2);
+                padding:4px 14px;font-size:15px;font-family:var(--font);color:var(--label2);
                 cursor:pointer;min-height:32px;font-weight:600">${r}</button>`;
     });
     h += `<button onclick="closeCrewPicker()"
-            style="background:none;border:none;color:var(--label3);font-size:13px;cursor:pointer;padding:2px 6px">Cancel</button>`;
+            style="background:none;border:none;color:var(--label3);font-size:15px;cursor:pointer;padding:2px 6px">Cancel</button>`;
     h += `</div>`;
   } else {
     h += `<button onclick="openCrewPicker()"
               style="display:flex;align-items:center;gap:5px;background:none;
                 border:0.5px dashed var(--sep-opaque);border-radius:20px;
-                padding:4px 12px;font-size:13px;font-family:var(--font);
+                padding:4px 12px;font-size:15px;font-family:var(--font);
                 color:var(--label3);cursor:pointer;min-height:32px">
-              <span style="font-size:16px;line-height:1">+</span>
+              <span style="font-size:17px;line-height:1">+</span>
               <span>Add Crew</span>
             </button>`;
     if (opCrew.length > 0) {
       if (!S.crewVerified) {
-        h += `<span style="font-size:13px;color:var(--label3)">Confirm operating crew</span>`;
+        h += `<span style="font-size:15px;color:var(--label3)">Confirm operating crew</span>`;
         h += `<button onclick="verifyCrewList()"
                   style="background:var(--tint-fill);color:#fff;border:none;border-radius:var(--r-sm);
-                    padding:6px 14px;font-size:13px;font-weight:600;cursor:pointer;
+                    padding:6px 14px;font-size:15px;font-weight:600;cursor:pointer;
                     min-height:32px;white-space:nowrap">Verify ✓</button>`;
       } else {
         h += `<svg width="13" height="13" viewBox="0 0 24 24" fill="none"
                 stroke="var(--sys-green)" stroke-width="2.5" stroke-linecap="round">
                 <path d="M5 12l5 5L20 7"/></svg>`;
-        h += `<span style="font-size:13px;color:var(--sys-green);font-weight:600">
+        h += `<span style="font-size:var(--type-status);color:var(--sys-green);font-weight:600">
                 ${opCount}-pilot confirmed</span>`;
         h += `<button onclick="S.crewVerified=false;saveFlight();renderNote()"
-                  style="background:none;border:none;color:var(--label3);font-size:13px;
+                  style="background:none;border:none;color:var(--label3);font-size:15px;
                     cursor:pointer;padding:0">Edit</button>`;
       }
     }
@@ -17250,24 +17389,24 @@ function renderInflightRestModule() {
           text-transform:uppercase;letter-spacing:0.05em;margin-bottom:var(--sp2)">
           Rest Window</div>`;
   if (!hasOff) {
-    h += `<div style="font-size:15px;color:var(--label3)">Enter OUT or OFF time to calculate.</div>`;
+    h += `<div style="font-size:17px;color:var(--label3)">Enter OUT or OFF time to calculate.</div>`;
   } else if (!hasTOC) {
-    h += `<div style="font-size:15px;color:var(--sys-yellow)">⚠ TOC waypoint not found in OFP route table.</div>`;
+    h += `<div style="font-size:17px;color:var(--sys-yellow)">⚠ TOC waypoint not found in OFP route table.</div>`;
   } else {
     const data = calcInflightRest();
     if (!data) {
-      h += `<div style="font-size:15px;color:var(--label3)">Operating crew count insufficient (min 3).</div>`;
+      h += `<div style="font-size:17px;color:var(--label3)">Operating crew count insufficient (min 3).</div>`;
     } else {
       // Basis tag: matches enroute OFF row badge — MANUAL / OFF / OUT+Nm / OUT
       const _offSrc = _off ? _off.source : 'out';
       const basisTag = data.tocBasis === 'manual'
-        ? `<span style="font-size:11px;font-family:var(--font-mono);color:var(--tint);background:var(--tint-bg);border-radius:4px;padding:1px 5px;flex-shrink:0">MANUAL</span>`
+        ? `<span style="font-size:13px;font-family:var(--font-mono);color:var(--tint);background:var(--tint-bg);border-radius:4px;padding:1px 5px;flex-shrink:0">MANUAL</span>`
         : data.tocBasis === 'off'
-        ? `<span style="font-size:11px;font-family:var(--font-mono);color:var(--sys-green);background:rgba(52,199,89,0.12);border-radius:4px;padding:1px 5px;flex-shrink:0">OFF</span>`
-        : `<span style="font-size:11px;font-family:var(--font-mono);color:var(--label3);background:var(--fill3);border-radius:4px;padding:1px 5px;flex-shrink:0">${_offSrc === 'computed' && S.taxiMins ? 'OUT+'+S.taxiMins+'m' : 'OUT'}</span>`;
+        ? `<span style="font-size:13px;font-family:var(--font-mono);color:var(--sys-green);background:rgba(52,199,89,0.12);border-radius:4px;padding:1px 5px;flex-shrink:0">OFF</span>`
+        : `<span style="font-size:13px;font-family:var(--font-mono);color:var(--label3);background:var(--fill3);border-radius:4px;padding:1px 5px;flex-shrink:0">${_offSrc === 'computed' && S.taxiMins ? 'OUT+'+S.taxiMins+'m' : 'OUT'}</span>`;
       h += `<div style="display:flex;align-items:baseline;gap:var(--sp3);
-              font-family:var(--font-mono);font-size:15px;flex-wrap:wrap">`;
-      h += `<span style="color:var(--label2);font-size:12px">TOC</span>`;
+              font-family:var(--font-mono);font-size:17px;flex-wrap:wrap">`;
+      h += `<span style="color:var(--label2);font-size:13px">TOC</span>`;
       // TOC time — tappable to override
       h += `<span class="ev" role="button" tabindex="0"
               onclick="openEdit('tocZOverride')"
@@ -17276,45 +17415,45 @@ function renderInflightRestModule() {
               ${data.tocZ.slice(0,2)}:${data.tocZ.slice(2,4)}Z</span>`;
       h += `<span style="color:var(--label3)">→</span>`;
       h += `<span style="font-weight:700;color:var(--label)">${fmtZ(data.restEndZ)}</span>`;
-      h += `<span style="margin-left:auto;font-size:14px;color:var(--label2)">
+      h += `<span style="margin-left:auto;font-size:15px;color:var(--label2)">
               ${fmtDur(data.totalMins)} total</span>`;
       h += `</div>`;
       h += `<div style="display:flex;align-items:center;gap:var(--sp2);margin-top:var(--sp1)">${basisTag}`;
       if (data.tocBasis === 'manual') {
         h += `<button onclick="S.tocZOverride=null;saveFlight();renderNote()"
-                style="background:none;border:none;color:var(--label3);font-size:12px;cursor:pointer;padding:0">
+                style="background:none;border:none;color:var(--label3);font-size:13px;cursor:pointer;padding:0">
                 Reset to computed</button>`;
       } else if (data.tocBasis !== 'off') {
-        h += `<span style="font-size:12px;color:var(--label3)">Enter OFF time for precise TOC</span>`;
+        h += `<span style="font-size:13px;color:var(--label3)">Enter OFF time for precise TOC</span>`;
       }
       h += `</div>`;
       h += `<div style="display:flex;align-items:center;gap:var(--sp2);margin-top:var(--sp3)">`;
-      h += `<span style="font-size:13px;color:var(--label3)">Pre-landing</span>`;
+      h += `<span style="font-size:15px;color:var(--label3)">Pre-landing</span>`;
       h += `<button onclick="adjustBuffer(-10)" aria-label="Decrease buffer"
                 style="width:28px;height:28px;border-radius:var(--r-sm);border:0.5px solid var(--sep);
-                  background:var(--fill3);color:var(--label);font-size:18px;font-weight:500;
+                  background:var(--fill3);color:var(--label);font-size:20px;font-weight:500;
                   cursor:pointer;display:flex;align-items:center;justify-content:center">−</button>`;
       h += `<span class="ev" role="button" tabindex="0" onclick="openEdit('crewRestBuffer')"
-              style="font-family:var(--font-mono);font-size:15px;font-weight:600;color:var(--tint);
+              style="font-family:var(--font-mono);font-size:17px;font-weight:600;color:var(--tint);
                 min-width:52px;text-align:center">${S.crewRestBuffer}min</span>`;
       h += `<button onclick="adjustBuffer(+10)" aria-label="Increase buffer"
                 style="width:28px;height:28px;border-radius:var(--r-sm);border:0.5px solid var(--sep);
-                  background:var(--fill3);color:var(--label);font-size:18px;font-weight:500;
+                  background:var(--fill3);color:var(--label);font-size:20px;font-weight:500;
                   cursor:pointer;display:flex;align-items:center;justify-content:center">+</button>`;
       h += `</div>`;
       // Gap between periods adjuster row
       h += `<div style="display:flex;align-items:center;gap:var(--sp2);margin-top:var(--sp3)">`;
-      h += `<span style="font-size:13px;color:var(--label3)">Gap between periods</span>`;
+      h += `<span style="font-size:15px;color:var(--label3)">Gap between periods</span>`;
       h += `<button onclick="adjustGap(-5)" aria-label="Decrease gap"
                 style="width:28px;height:28px;border-radius:var(--r-sm);border:0.5px solid var(--sep);
-                  background:var(--fill3);color:var(--label);font-size:18px;font-weight:500;
+                  background:var(--fill3);color:var(--label);font-size:20px;font-weight:500;
                   cursor:pointer;display:flex;align-items:center;justify-content:center">−</button>`;
       h += `<span class="ev" role="button" tabindex="0" onclick="openEdit('restGapMins')"
-              style="font-family:var(--font-mono);font-size:15px;font-weight:600;color:var(--tint);
+              style="font-family:var(--font-mono);font-size:17px;font-weight:600;color:var(--tint);
                 min-width:52px;text-align:center">${S.restGapMins}m</span>`;
       h += `<button onclick="adjustGap(+5)" aria-label="Increase gap"
                 style="width:28px;height:28px;border-radius:var(--r-sm);border:0.5px solid var(--sep);
-                  background:var(--fill3);color:var(--label);font-size:18px;font-weight:500;
+                  background:var(--fill3);color:var(--label);font-size:20px;font-weight:500;
                   cursor:pointer;display:flex;align-items:center;justify-content:center">+</button>`;
       h += `</div>`;
     }
@@ -17328,7 +17467,7 @@ function renderInflightRestModule() {
       // Guard: gap setting may exceed rest window, making blocks null
       if (!data.blocks3) {
         h += `<div style="border-top:0.5px solid var(--sep);padding:var(--sp3)">`;
-        h += `<span style="font-size:13px;color:var(--sys-yellow)">⚠ Gap setting exceeds rest window — reduce gap.</span>`;
+        h += `<span style="font-size:15px;color:var(--sys-yellow)">⚠ Gap setting exceeds rest window — reduce gap.</span>`;
         h += `</div>`;
       } else {
       const sv = S.restSchedView === 'quarters' ? 'quarters' : 'halves';
@@ -17348,13 +17487,13 @@ function renderInflightRestModule() {
         h += `<button onclick="setRestSchedView('halves')"
                 style="background:${sv==='halves'?'var(--sys-bg2)':'none'};
                   color:${sv==='halves'?'var(--label)':'var(--label3)'};
-                  border:none;border-radius:18px;padding:3px 10px;font-size:12px;font-weight:${sv==='halves'?'600':'400'};
+                  border:none;border-radius:18px;padding:3px 10px;font-size:13px;font-weight:${sv==='halves'?'600':'400'};
                   cursor:pointer;transition:all 0.15s;white-space:nowrap">
                 Halves</button>`;
         h += `<button onclick="setRestSchedView('quarters')"
                 style="background:${sv==='quarters'?'var(--sys-bg2)':'none'};
                   color:${sv==='quarters'?'var(--label)':'var(--label3)'};
-                  border:none;border-radius:18px;padding:3px 10px;font-size:12px;font-weight:${sv==='quarters'?'600':'400'};
+                  border:none;border-radius:18px;padding:3px 10px;font-size:13px;font-weight:${sv==='quarters'?'600':'400'};
                   cursor:pointer;transition:all 0.15s;white-space:nowrap">
                 Quarters</button>`;
         h += `</div>`;
@@ -17656,7 +17795,7 @@ function renderDescentAirportSummary() {
 
   const _badge = (label, lvl) => {
     const col = lvl === 'red' ? 'var(--sys-red)' : 'var(--sys-yellow)';
-    return `<span style="color:${col};font-weight:600;font-size:13px">${label}</span>`;
+    return `<span style="color:${col};font-weight:600;font-size:var(--type-status)">${label}</span>`;
   };
   const badges = [];
   if (_RANK[cat.NOTAM] > 0) badges.push(_badge('NOTAM', cat.NOTAM));
@@ -17685,15 +17824,15 @@ function renderDescentAirportSummary() {
   h += `<div class="subcard-body" style="padding-bottom:var(--sp3)">`;
 
   // Summary row
-  h += `<div class="apt-status-row" style="min-height:44px;align-items:center;flex-wrap:nowrap">`;
+  h += `<div class="apt-status-row desc-apt-row" style="min-height:44px;align-items:center;flex-wrap:nowrap">`;
   h += `<span class="apt-dot ${dotCls}" style="flex-shrink:0;margin-top:0"></span>`;
-  h += `<span style="font-weight:600;font-family:var(--font-mono);font-size:15px;min-width:44px">${esc(selApt.icao)}</span>`;
+  h += `<span style="font-weight:600;font-family:var(--font-mono);font-size:var(--type-apt);min-width:44px">${esc(selApt.icao)}</span>`;
   if (badges.length) {
     h += `<span style="color:var(--label3);margin:0 3px">·</span>`;
     h += badges.join(`<span style="color:var(--label4);margin:0 2px">/</span>`);
   }
   if (allApts.length > 1) {
-    h += `<button style="margin-left:auto;display:flex;align-items:center;gap:3px;background:none;border:none;cursor:pointer;color:var(--tint);padding:0 0 0 var(--sp2);min-height:44px;flex-shrink:0" onclick="openDescentAptPicker()" aria-label="Select airport">`;
+    h += `<button class="desc-apt-role" style="margin-left:auto;display:flex;align-items:center;gap:3px;background:none;border:none;cursor:pointer;color:var(--tint);padding:0 0 0 var(--sp2);min-height:44px" onclick="openDescentAptPicker()" aria-label="Select airport">`;
     h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--label3);text-transform:uppercase;letter-spacing:0.04em">${esc(selApt.role)}</span>`;
     h += `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
     h += `</button>`;
@@ -17710,12 +17849,12 @@ function renderDescentAirportSummary() {
       if (isUS) {
         h += `<div style="display:flex;align-items:baseline;gap:var(--sp2)">`;
         h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--sys-red);text-transform:uppercase;letter-spacing:0.04em">NOT AUTHORIZED</span>`;
-        h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--sys-red)">OpSpec C060 — US airports</span>`;
+        h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--sys-red)">OpSpec C060 — US airports</span>`;
         h += `</div>`;
       } else {
         h += `<div style="display:flex;align-items:baseline;gap:var(--sp2);flex-wrap:wrap">`;
         h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--label3);text-transform:uppercase;letter-spacing:0.04em;flex-shrink:0;min-width:62px">CAT ${row.cat || 'II/III'}</span>`;
-        h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--tint);word-break:break-all;overflow-wrap:anywhere">${esc(row.rwys || row.legacy || '')}</span>`;
+        h += `<span style="font-family:var(--font-mono);font-size:var(--type-status);color:var(--tint);word-break:break-all;overflow-wrap:anywhere">${esc(row.rwys || row.legacy || '')}</span>`;
         h += `</div>`;
       }
     });
@@ -17728,9 +17867,9 @@ function renderDescentAirportSummary() {
   if (catRestr.length) {
     h += `<div style="padding-left:18px;padding-top:var(--sp2);display:flex;flex-direction:column;gap:3px;border-top:0.5px solid var(--sep);margin-top:var(--sp2);padding-top:var(--sp2)">`;
     catRestr.forEach(r => {
-      h += `<div style="display:flex;align-items:baseline;gap:var(--sp2);flex-wrap:wrap">`;
+      h += `<div class="cat-restr-row">`;
       h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--sys-red);text-transform:uppercase;letter-spacing:0.04em;flex-shrink:0;min-width:62px">CAT ${esc(r.category || 'II/III')}</span>`;
-      h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--sys-red);overflow-wrap:anywhere">${esc(r.text)}</span>`;
+      h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--sys-red);overflow-wrap:anywhere">${esc(r.text)}</span>`;
       h += `</div>`;
     });
     h += `</div>`;
@@ -17758,7 +17897,7 @@ function renderNotesSection() {
 
   if (aptLines.length) {
     h += `<div style="margin-bottom:var(--sp3);display:flex;flex-direction:column;gap:1px">`;
-    aptLines.forEach(l => { h += `<div class="apt-status-row">${l}</div>`; });
+    aptLines.forEach(l => { h += `<div class="apt-status-row notes-apt-row">${l}</div>`; });
     h += `</div>`;
   }
 
@@ -18012,7 +18151,7 @@ function buildAptStatusLines() {
     const badges = [];
     const _badge = (label, level) => {
       const col = level === 'red' ? 'var(--sys-red)' : 'var(--sys-yellow)';
-      return `<span style="color:${col};font-weight:600;font-size:13px">${label}</span>`;
+      return `<span style="color:${col};font-weight:600;font-size:var(--type-status)">${label}</span>`;
     };
 
     if (_RANK[cat.NOTAM] > 0) badges.push(_badge('NOTAM', cat.NOTAM));
@@ -18022,7 +18161,7 @@ function buildAptStatusLines() {
     const icaoSpan = `<span style="font-weight:600;min-width:38px;display:inline-block">${apt.icao}</span>`;
     const dot      = `<span class="apt-dot ${dotCls}" style="flex-shrink:0;margin-top:3px"></span>`;
 
-    const ewinsTag = status.isEwins ? `<span style="color:var(--label3);margin:0 3px">·</span><span style="color:var(--sys-yellow);font-weight:600;font-size:13px">EWINS AUTH</span>` : '';
+    const ewinsTag = status.isEwins ? `<span class="ewins-sep" style="color:var(--label3);margin:0 3px">·</span><span style="color:var(--sys-yellow);font-weight:600;font-size:var(--type-status)">EWINS AUTH</span>` : '';
     const label = badges.length
       ? `${dot}${icaoSpan}<span style="color:var(--label3);margin:0 3px">·</span>${badges.join('<span style="color:var(--label4);margin:0 2px">/</span>')}${ewinsTag}`
       : `${dot}${icaoSpan}${ewinsTag}`;
@@ -19054,13 +19193,13 @@ function buildAirportCards() {
     let wxWindowStr = '';
     if (apt.wxWindow) {
       // CFS airport — show OFP window verbatim (already "HHMMz-HHMMZ")
-      wxWindowStr = `EVAL ${apt.wxWindow.replace('Z-','Z–')}`;
+      wxWindowStr = `${apt.wxWindow.replace('Z-','Z–')}`;
     } else if (apt.eta && apt.eta.length === 4) {
       const em = parseInt(apt.eta.slice(0,2))*60 + parseInt(apt.eta.slice(2,4));
       const wStart = (em - 60 + 1440) % 1440;
       const wEnd   = (em + 60) % 1440;
       const fmt4 = n => String(Math.floor(n/60)).padStart(2,'0') + String(n%60).padStart(2,'0');
-      wxWindowStr = `EVAL ${fmt4(wStart)}–${fmt4(wEnd)}Z`;
+      wxWindowStr = `${fmt4(wStart)}–${fmt4(wEnd)}Z`;
     }
 
     // ── Curfew evaluation for this airport ──
@@ -19088,15 +19227,15 @@ function buildAirportCards() {
       <div class="apt-card-header" onclick="toggleAptInputs('${apt.icao}')" aria-expanded="false" role="button">
         <div class="apt-status-indicator" style="background:${dotColor}"></div>
         <div class="apt-card-titles">
-          ${causeLbl ? '<div style="display:flex;align-items:baseline">' : ''}<div class="${['apt-card-icao', _aptAlertMark(apt.icao, status.color, cf.color)].filter(Boolean).join(' ')}">${apt.icao}</div>${causeLbl ? `<span>${causeLbl}</span></div>` : ''}
+          ${causeLbl ? '<div class="apt-cause-row">' : ''}<div class="${['apt-card-icao', _aptAlertMark(apt.icao, status.color, cf.color)].filter(Boolean).join(' ')}">${apt.icao}</div>${causeLbl ? `<span>${causeLbl}</span></div>` : ''}
           <div class="apt-card-role">${apt.role}</div>
         </div>
         <div class="apt-eta-block">
           ${etaDisplay ? `<div class="apt-eta-tag">${etaDisplay}</div>` : ''}
-          ${wxWindowStr ? `<div class="apt-wx-window">${esc(wxWindowStr)}</div>` : ''}
+          ${wxWindowStr ? `<div class="apt-wx-window">EVAL <span>${esc(wxWindowStr)}</span></div>` : ''}
         </div>
-        ${status.isEwins ? `<div class="apt-badge" style="background:rgba(0,122,255,0.12);color:var(--tint);margin-right:4px">EWINS</div>` : ''}
-        <div class="apt-badge ${sc}">${sl}</div>
+        <div class="apt-stack">${status.isEwins ? `<div class="apt-badge" style="background:rgba(0,122,255,0.12);color:var(--tint)">EWINS</div>` : ''}
+        <div class="apt-badge ${sc}">${sl}</div></div>
         <svg class="cell-chevron" viewBox="0 0 9 14" aria-hidden="true" style="transform:rotate(90deg)"><path d="M1 1l6.5 6L1 13"/></svg>
       </div>
       <div class="apt-issues-list" id="api-${apt.icao}">
@@ -20071,7 +20210,7 @@ function _aptAlertView(apt, data, status) {
 // the marker). '' when there is none. Never an apt-badge: refreshAptCard writes the first .apt-badge.
 function _aptAlertLabel(cause, status, curfewColor) {
   if (!cause) return '';
-  const word = (w, lvl) => `<span style="color:${lvl === 'red' ? 'var(--sys-red)' : 'var(--sys-yellow)'};font-weight:600;font-size:13px">${esc(w)}</span>`;
+  const word = (w, lvl) => `<span style="color:${lvl === 'red' ? 'var(--sys-red)' : 'var(--sys-yellow)'};font-weight:600;font-size:var(--type-status)">${esc(w)}</span>`;
   const words = [];
   if (cause.wx) words.push(word('WX', (status.wxIssues || []).reduce((w, i) => _aptAlertWorst(w, i.level), 'none')));
   if (cause.curfew) words.push(word('CURFEW', curfewColor));

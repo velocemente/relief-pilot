@@ -307,7 +307,7 @@ fixtureTest('TC-179-021 O-154: the callout is under the airport status rows (Fli
   const fx = fkFixtures().find(f => f.id === 'FK_KDOV-ETAR_03NOV26_pax-nat-random_live');   // L23: two alerts
   const imp = await imported(fx), h = imp.app.renderPreflightPhase();
   const at = h.indexOf('<div class="section"><div class="callout"');
-  const rows = [...h.matchAll(/<div class="apt-status-row">/g)].map(m => m.index);
+  const rows = [...h.matchAll(/<div class="apt-status-row notes-apt-row">/g)].map(m => m.index);
   assert.ok(rows.length >= 2, 'airport status rows');
   assert.ok(at > rows[rows.length - 1], 'under the airport status rows');
   assert.ok(at < h.indexOf('<span class="notes-sub-header">DDG</span>'), 'above DDG');
@@ -464,7 +464,7 @@ test('TC-179-060 O-159 (SYNTHETIC-o68): the D79 warning is also on the TMI row o
   // the row: the Westbound NAT Tracks header, which carries the TMI ID of the message the warning names
   const rows = dom.querySelectorAll('.notam-group-hdr').filter(h => /nat-west-tracks/.test(h.attrs.onclick || ''));
   assert.equal(rows.length, 1);
-  const rowHtml = card.slice(card.indexOf('<span class="notam-group-label" style="color:var(--label2);font-size:13px">Westbound NAT Tracks'));
+  const rowHtml = card.slice(card.indexOf('<span class="notam-group-label" style="color:var(--label2);font-size:15px">Westbound NAT Tracks'));
   const label = unesc(rowHtml.slice(0, rowHtml.indexOf('</span></span>') + 7).replace(/<[^>]+>/g, ''));
   assert.equal(label, 'Westbound NAT Tracks · TMI 361 · ' + msg, 'TMI ID and the warning on one row, same text');
   assert.equal(card.split('NOT IN TRACK MESSAGE').length - 1, 1, 'shown once on the card');

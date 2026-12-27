@@ -293,7 +293,7 @@ test('TC-194-007 WX label: a new weather kind (TEMPO VIS) at the new ETA: "·WX"
   assert.ok(!('TEMPO VIS' in s0.wxKinds) && s1.wxKinds['TEMPO VIS'] === 'red', 'premise: TEMPO VIS is new, red');
   const h = pg.html('XXXA');
   assert.equal(labelOf(h, 'XXXA'), '·WX', 'the word beside the code (no NOTAM word, U1 not chosen)');
-  assert.match(h, /<span style="color:var\(--label3\);margin:0 3px">·<\/span><span style="color:var\(--sys-red\);font-weight:600;font-size:13px">WX<\/span>/, 'L1: the Briefing badge look, red');
+  assert.match(h, /<span style="color:var\(--label3\);margin:0 3px">·<\/span><span style="color:var\(--sys-red\);font-weight:600;font-size:var\(--type-status\)">WX<\/span>/, 'L1: the Briefing badge look, red');
 });
 test('TC-194-008 no WX label when the weather is unchanged (EN ROUTE ALT: curfew only)', () => {
   const app = sketch(); const pg = page(app);
@@ -334,7 +334,7 @@ test('TC-194-010 CURFEW label: the curfew level rose (yellow → red): "·CURFEW
   assert.deepEqual([c0, c1], ['yellow', 'red'], 'premise');
   const h = pg.html('XXXB');
   assert.equal(labelOf(h, 'XXXB'), '·CURFEW');
-  assert.match(h, /<span style="color:var\(--sys-red\);font-weight:600;font-size:13px">CURFEW<\/span>/);
+  assert.match(h, /<span style="color:var\(--sys-red\);font-weight:600;font-size:var\(--type-status\)">CURFEW<\/span>/);
   assert.deepEqual(opened(issuesOf(h)), [], 'nothing else opens on a curfew-only cause');
 });
 test('TC-194-011 no CURFEW label when the curfew is unchanged (DEST ALT without curfew; a curfew that stays red)', () => {
