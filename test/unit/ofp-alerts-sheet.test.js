@@ -135,7 +135,7 @@ test('TC-198-082 another flight while the sheet is open: positive it closes and 
   app.loadFlight(A()); els.tap(); assert.equal(els.open(), true);
   app.importManual();
   assert.equal(els.open(), false); assert.equal(els.title(), 'red'); assert.equal('ofpAlertsSeen' in app.S, false);
-  assert.ok(alertLines(app).includes('FILED NAT Z NOT IN TRACK MESSAGE TMI 361 (WEST) – CHECK OCEANIC CLEARANCE'));
+  assert.ok(alertLines(app).includes('FILED NAT Z NOT IN TRACK MESSAGE TMI 361 (WEST)'));
   // the same package imported again after its alerts were seen: red again
   els.tap(); assert.equal(els.title(), 'normal');
   els.manualText.value = SYN; app.importManual();

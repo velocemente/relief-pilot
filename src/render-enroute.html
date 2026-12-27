@@ -250,11 +250,13 @@ function renderEnroutePhase() {
 // direction, the chosen message first; it shows under that message's TMI and the
 // chosen message's direction comes first (F-2, O-69). Each direction's comments come
 // from its message. "Tracks not readable – see OFP Alerts" only for a direction whose
-// message has no readable track AND a WARN of its own on OFP Alerts (O-122, F-3); a
-// message whose direction is unreadable counts under the flight's direction (F-6).
+// message has no readable track AND when S.ofpAlerts holds "NAT TRACK MESSAGE NOT
+// FULLY READ" (item 5 PR 3; a message with no readable track always raises it), or, for a
+// flight saved before S.ofpAlerts, a WARN of its own (O-122, F-3); a message whose direction is unreadable counts under the flight's direction (F-6).
 // A published message with no tracks keeps the card (published). The filed track is
 // marked in the chosen message's direction only (assignedDir). NavBlue and flights
 // saved without natMessages: S.natTrack as before.
+const _NAT_UNREAD_CODES = AdvisoryRules.ALERT_TABLE.find(r => r.row === '35').keys;
 function _natCardTrack() {
   const nt = S.natTrack;
   const msgs = (Array.isArray(S.natMessages) ? S.natMessages : []).filter(m => m && m.track);
@@ -262,8 +264,10 @@ function _natCardTrack() {
   const ordered = msgs.filter(m => m.selected).concat(msgs.filter(m => !m.selected));
   const dirOf = m => m.direction || m.track.flightDir || nt.flightDir || null;
   const hasTracks = m => (m.track.blocks || []).some(b => b.tracks && b.tracks.length);
-  // its own OFP Alerts WARN: the chosen message's are the parser's NAT findings, the others' their own parse
-  const hasAlert = m => (m.selected ? (S.ofpFindings || []).filter(f => f && f.field === 'natTrack') : (m.findings || []))
+  const list = Array.isArray(S.ofpAlerts) ? S.ofpAlerts : null;
+  const unread = !!list && list.some(a => a && _NAT_UNREAD_CODES.includes(a.code));
+  // a flight saved before: its own WARN, the chosen message's are the parser's NAT findings, the others' their own parse
+  const hasAlert = m => list ? unread : (m.selected ? (S.ofpFindings || []).filter(f => f && f.field === 'natTrack') : (m.findings || []))
     .some(f => f && f.level === 'WARN' && f.message);
   const blocks = [], dirTmi = {}, unreadableDirs = [];
   const cmt = { EAST: '', WEST: '' };
@@ -282,14 +286,18 @@ function _natCardTrack() {
     if (m.tmi && !dirTmi[d]) dirTmi[d] = m.tmi;
   }
   // O-159 (D79): the "FILED NAT x NOT IN TRACK MESSAGE TMI nnn (DIR)" warning is also shown on the row of the
-  // TMI it names (that direction's NAT Tracks row), same text; it stays on OFP Alerts too (D92). Only the
-  // parser's own findings (the chosen message's, O-59); a warning naming no TMI row on the card is not placed.
+  // TMI it names (that direction's NAT Tracks row), same text; it stays on OFP Alerts too (D92). Item 5 PR 3: it is
+  // the list's alert (about: filed, tmi, direction) and its line 1; no alert, no warning. A flight saved before: the
+  // parser's own findings (the chosen message's, O-59). A warning naming no TMI row on the card is not placed.
   const dirWarn = {};
-  (Array.isArray(S.ofpFindings) ? S.ofpFindings : []).forEach(f => {
+  const place = (tmi, dir, text) => {
+    const d = dirTmi[dir] === tmi ? dir : ['EAST', 'WEST'].find(x => dirTmi[x] === tmi);
+    if (d && !(dirWarn[d] || []).includes(text)) (dirWarn[d] = dirWarn[d] || []).push(text);
+  };
+  if (list) list.forEach(a => { if (a && a.code === 'NAT-FILED-NOT-IN-MESSAGE' && a.about && a.about.tmi) place(a.about.tmi, a.about.direction, a.lines[0]); });
+  else (Array.isArray(S.ofpFindings) ? S.ofpFindings : []).forEach(f => {
     const w = f && f.code === 'NAT-FILED-NOT-IN-MESSAGE' && typeof f.message === 'string' ? /TMI (\S+) \((EAST|WEST|\?)\)/.exec(f.message) : null;
-    if (!w) return;
-    const d = dirTmi[w[2]] === w[1] ? w[2] : ['EAST', 'WEST'].find(x => dirTmi[x] === w[1]);
-    if (d && !(dirWarn[d] || []).includes(f.message)) (dirWarn[d] = dirWarn[d] || []).push(f.message);
+    if (w) place(w[1], w[2], f.message);
   });
   const chosen = ordered[0].selected ? ordered[0] : null;
   return Object.assign({}, nt, {

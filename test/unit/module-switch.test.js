@@ -36,8 +36,8 @@
  *   TC-174-014  options passed: icaoFpl, aircraftProfile, notamRules (O-18), parseNatTrack — the app's own
  *   TC-174-015  pasted FlightKeys text (O-80): read from the text only, its WARN on the findings list
  *   TC-174-020  O-68 GATE end to end: a synthetic FlightKeys package through processPDF (fake pdf.js) →
- *               parseOFP → stored findings → the D79 text exactly on the Preflight-card list
- *   TC-174-021  O-68 gate: a random route → the NAT-RANDOM-ROUTE INFO on the list
+ *               parseOFP → stored findings → its alert text exactly on OFP Alerts (item 5 PR 3)
+ *   TC-174-021  O-68 gate: a random route → the NAT-RANDOM-ROUTE INFO stored, not an alert (item 5 PR 3)
  *   TC-174-022  the gate bites: on scratch copies of index.html that break the path, TC-174-020 fails
  *   TC-174-030  findings list (O-76, O-87, O-88): WARNs first, message only, NAT INFOs only, esc();
  *               NavBlue: no list; a saved flight without findings reads safely
@@ -85,7 +85,9 @@ const plain    = x => JSON.parse(JSON.stringify(x));   // a value made in the ap
 const CHANGES  = require('../rules/data/notam-v1.14.0-obstacle-changes.json');
 const NB_MOD   = require(path.join(RULES, MANIFEST['ofp-navblue'].file));
 const D79      = (l, tmi, dir) => `FILED NAT ${l} NOT IN TRACK MESSAGE TMI ${tmi} (${dir}) – CHECK OCEANIC CLEARANCE`;
+const D79_ALERT = (l, tmi, dir) => `FILED NAT ${l} NOT IN TRACK MESSAGE TMI ${tmi} (${dir})`;   // Item 5 PR 3: its text on OFP Alerts (row 7)
 const TEXT_ONLY_WARN = 'positioned items (input.pages) not supplied; read from text only';
+const PAGES_ALERT    = 'OFP PAGES MISSING OR NOT READ';   // Item 5 PR 3: that WARN's text on OFP Alerts (row 8)
 
 // ── fixtures: missing = FAIL (TC-174-090) ───────────────────────────────────
 const FIX = findFixtures(process.env.PB_FIXTURES || null);
@@ -148,8 +150,8 @@ test('TC-174-001 build order: every rule module once, in order, before its user;
   assert.equal(MODULES.length, 27);
   for (const k of Object.keys(MANIFEST).filter(k => !NOT_BUILT_IN.includes(k))) assert.equal(HTML.split(ruleSrc(k)).length, 2, `${k}: in index.html once, byte for byte`);
   for (const k of NOT_BUILT_IN) assert.ok(!HTML.includes(ruleSrc(k)), `${k}: not in index.html until its integration PR (D90)`);
-  assert.equal(MANIFEST['ofp-flightkeys'].version, '1.2.0', 'Sprint 1b PR-2: the FlightKeys parser built in is v1.2.0 (v1.1.1 at DEF-013 integration, v1.1.0 at step 5f display)');
-  assert.equal(MANIFEST['advisory-rules'].version, '1.0.0', 'step 5f display: advisory-rules v1.0.0 built in');
+  assert.equal(MANIFEST['ofp-flightkeys'].version, '1.3.0', 'item 5 PR 3: the FlightKeys parser built in is v1.3.0 (v1.2.0 at Sprint 1b PR-2, v1.1.1 at DEF-013 integration, v1.1.0 at step 5f display)');
+  assert.equal(MANIFEST['advisory-rules'].version, '1.1.0', 'item 5 PR 3: advisory-rules v1.1.0 built in (v1.0.0 at step 5f display)');
   assert.ok(assemble(ROOT).equals(fs.readFileSync(path.join(ROOT, 'index.html'))), 'index.html = node build/build.js output');
   // NEGATIVE: a module twice, a module after its user, two modules swapped
   const dup = [...MODULES]; dup.splice(dup.indexOf('pdf.html'), 0, { rule: 'icao-fpl' });
@@ -168,9 +170,9 @@ const manifestProblems = man => Object.entries(man).flatMap(([k, e]) => [
 test('TC-174-002 rules/manifest.json: no *-next key; v1.13.0 and the NAT v1.1.0 parser are out; frozen copies in test/oracle (O-79)', () => {
   // Step 5f (D90, D96): the declared *-next keys of test/lib/not-built-in.js follow the built-in ones; any other fails
   assert.deepEqual(Object.keys(MANIFEST), ['notam-rules', 'ofp-navblue', 'aircraft-profile', 'icao-fpl', 'ofp-flightkeys', 'nat-rules', 'advisory-rules', ...NOT_BUILT_IN]);
-  assert.deepEqual(NOT_BUILT_IN, ['advisory-rules-next', 'ofp-flightkeys-next'], 'item 5 PR 1 and PR 2 module PRs: the two declared *-next keys (D96): ofp-flightkeys v1.3.0, advisory-rules v1.1.0');
+  assert.deepEqual(NOT_BUILT_IN, [], 'item 5 PR 3 integration: no *-next key declared (D96)');
   assert.deepEqual(manifestProblems(MANIFEST), NOT_BUILT_IN.map(k => `${k}: a *-next key`), 'no *-next key but the declared ones (D96)');
-  assert.deepEqual(Object.values(MANIFEST).slice(0, 7).map(e => e.version), ['1.14.0', '2.0.1', '1.0.0', '1.0.0', '1.2.0', '1.2.0', '1.0.0']);
+  assert.deepEqual(Object.values(MANIFEST).slice(0, 7).map(e => e.version), ['1.14.0', '2.0.1', '1.0.0', '1.0.0', '1.3.0', '1.2.0', '1.1.0']);
   assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)).sort(), NOT_BUILT_IN.slice().sort(), 'no *-next folder but the declared ones');
   assert.ok(!fs.existsSync(path.join(RULES, 'notam-rules', 'notam-rules-v1.13.0.js')), 'v1.13.0 is out of rules/');
   assert.equal(sha(NOTAM13), 'e640b45ce9ecb75675222106b954ef241cf9d7c21fc96e1072b02f0265a6a90b', 'test/oracle: NOTAM v1.13.0 byte for byte');
@@ -491,11 +493,13 @@ fixtureTest('TC-174-015 pasted FlightKeys text (O-80): detected by FUFI:, read f
   const warn = app.S.ofpFindings.filter(f => f.message === TEXT_ONLY_WARN);
   assert.deepEqual(plain(warn.map(f => f.level)), ['WARN']);
   assert.ok(app.S.fltNum, 'the release is read from the text');
-  assert.ok(alertLines(app).includes(TEXT_ONLY_WARN), 'shown in the OFP Alerts sheet');
+  // Item 5 PR 3: the sheet shows the Exec's text of that WARN (row 8), not the parser's
+  assert.ok(alertLines(app).includes(PAGES_ALERT), 'shown in the OFP Alerts sheet');
+  assert.ok(!alertLines(app).includes(TEXT_ONLY_WARN));
   // NEGATIVE: the PDF import of the same package has positions: no such WARN, not on the list
   const pdf = await imported(fx);
   assert.deepEqual(plain(pdf.S.ofpFindings.filter(f => f.message === TEXT_ONLY_WARN)), []);
-  assert.ok(!alertLines(pdf.app).includes(TEXT_ONLY_WARN));
+  assert.ok(!alertLines(pdf.app).some(l => l === TEXT_ONLY_WARN || l === PAGES_ALERT));
   assertReads(pdf.app);
   // pasted NavBlue text stays NavBlue: no findings stored
   const app2 = loadApp();
@@ -532,12 +536,13 @@ async function gate(route, html) {
   return { imp, stored: imp.S.ofpFindings, list: alertLines(imp.app) };
 }
 
-test('TC-174-020 O-68 GATE end to end (synthetic): filed NATZ not in the message → the D79 text exactly on the Preflight-card list', async () => {
+test('TC-174-020 O-68 GATE end to end (synthetic): filed NATZ not in the message → its alert text exactly on OFP Alerts', async () => {
   const { imp, stored, list } = await gate('N0481F320 DCT AAAAA NATZ BBBBB');
   assert.equal(peek(imp.app, '_ofpDetectFormat(pdfRawText)'), 'flightkeys');
   const d79 = stored.filter(f => f.code === 'NAT-FILED-NOT-IN-MESSAGE');
   assert.deepEqual(plain(d79), [{ level: 'WARN', field: 'natTrack', code: 'NAT-FILED-NOT-IN-MESSAGE', message: D79('Z', '307', 'WEST') }], 'stored with the flight');
-  assert.ok(list.includes(D79('Z', '307', 'WEST')), 'the D79 text exactly, as one line of the list');
+  assert.ok(list.includes(D79_ALERT('Z', '307', 'WEST')), 'the alert\'s text exactly, as one line of the list (item 5 PR 3)');
+  assert.ok(!list.includes(D79('Z', '307', 'WEST')), 'not the module\'s own text');
   assert.equal(imp.S.natTrack.assignedId, 'Z');
   // the stored findings survive a save and reload
   const saved = JSON.parse(JSON.stringify(imp.app.getFlights()[0]));
@@ -549,22 +554,32 @@ test('TC-174-020 O-68 GATE end to end (synthetic): filed NATZ not in the message
   assert.deepEqual(plain(ok.imp.S.natTrack.blocks.flatMap(b => b.tracks.filter(t => t.assigned).map(t => t.id))), ['B']);
 });
 
-test('TC-174-021 O-68 gate (synthetic): a random route → INFO NAT-RANDOM-ROUTE on the list (O-88: NAT INFOs shown)', async () => {
+test('TC-174-021 O-68 gate (synthetic): a random route → INFO NAT-RANDOM-ROUTE stored; item 5 PR 3: not an OFP Alert (row 51); on the list of a flight saved before (O-88)', async () => {
   const { imp, stored, list } = await gate('N0481F320 DCT AAAAA 52N020W 52N030W BBBBB');
   const info = stored.filter(f => f.code === 'NAT-RANDOM-ROUTE');
   assert.deepEqual(plain(info.map(f => [f.level, f.message])), [['INFO', 'NO FILED NAT TRACK LETTER: NO TRACK MARKED (TMI 307)']]);
-  assert.ok(list.includes('NO FILED NAT TRACK LETTER: NO TRACK MARKED (TMI 307)'));
+  assert.ok(!list.some(l => /NO FILED NAT TRACK LETTER/.test(l)), 'item 5 PR 3: the Exec\'s list has no line for it');
   assert.ok(!list.some(l => /NOT IN TRACK MESSAGE/.test(l)), 'NEGATIVE: no D79 for a random route');
   assertReads(imp.app);
+  delete imp.S.ofpAlerts;   // as a flight saved before item 5 PR 3
+  assert.ok(alertLines(imp.app).includes('NO FILED NAT TRACK LETTER: NO TRACK MARKED (TMI 307)'), 'a flight saved before keeps its line');
 });
 
 test('TC-174-022 the gate bites: scratch copies of index.html that break the path make TC-174-020 fail', async () => {
-  const route = 'N0481F320 DCT AAAAA NATZ BBBBB', want = D79('Z', '307', 'WEST');
+  const route = 'N0481F320 DCT AAAAA NATZ BBBBB', want = D79_ALERT('Z', '307', 'WEST'), wantOld = D79('Z', '307', 'WEST');
   const passes = async html => (await gate(route, html)).list.includes(want);
+  // Item 5 PR 3: the same flight as saved before the new list (no S.ofpAlerts): the old lines, by the old path
+  const passesOld = async html => { const { imp } = await gate(route, html); delete imp.S.ofpAlerts; return alertLines(imp.app).includes(wantOld); };
   assert.equal(await passes(undefined), true, 'the real index.html passes');
+  assert.equal(await passesOld(undefined), true, 'the real index.html passes for a flight saved before');
   const breaks = [
     ['router never calls the FlightKeys parser', "if (_ofpDetectFormat(rawText) !== 'flightkeys') return _ofpRulesetParse(rawText);", 'return _ofpRulesetParse(rawText);'],
     ['NAT parser not passed', 'parseNatTrack:   window.parseNatTrack,  // NatRules.parseNatTrack (D77, O-68)', ''],
+    ['list not saved', 'if (_alerts) S.ofpAlerts = _alerts;', ''],
+    ['alerts not drawn', "${a.lines.map(esc).join('<br>')}", ''],
+    ['groups not drawn', "const _OFP_ALERT_GROUPS = [['ACTION', 'Action'], ['CHECK', 'Check the OFP']];", 'const _OFP_ALERT_GROUPS = [];'],
+  ];
+  const breaksOld = [
     ['findings not stored', 'S.ofpFindings = (Array.isArray(result.findings) ? result.findings : []).concat(_advFindings);', '{}'],
     ['WARNs not shown', "return list.filter(f => ok(f) && f.level === 'WARN')", "return list.filter(f => ok(f) && f.level === 'NONE')"],
     ['list not drawn', 'return _ofpShownFindings(_ofpAlertFindings()).map(f => esc(f.message)).join(\'<br>\');', "return '';"],
@@ -572,6 +587,10 @@ test('TC-174-022 the gate bites: scratch copies of index.html that break the pat
   for (const [label, from, to] of breaks) {
     assert.equal(HTML.split(from).length, 2, `${label}: the line to break is in index.html once`);
     assert.equal(await passes(HTML.replace(from, () => to)), false, `${label}: the gate fails`);
+  }
+  for (const [label, from, to] of breaksOld) {
+    assert.equal(HTML.split(from).length, 2, `${label}: the line to break is in index.html once`);
+    assert.equal(await passesOld(HTML.replace(from, () => to)), false, `${label}: the gate fails for a flight saved before`);
   }
 });
 
@@ -620,6 +639,8 @@ test('TC-174-030 findings list: WARNs first, message only, NAT INFOs only, escap
   assert.ok(!app.renderPreflightPhase().includes('OFP Alerts'));
 });
 
+// Item 5 PR 3: what a flight saved before the new list shows (_ofpShownFindings(); the new list on the 26: TC-199-123).
+// The parser's findings carry a code since v1.3.0; the messages, their number and their order are the same.
 fixtureTest('TC-174-031 findings shown on the 26 by package and code: 8 WARN (step 5f display: the L03 VA routing WARN), 4 INFO (NAT-RANDOM-ROUTE); NavBlue: none', async () => {
   const lbl = labels();
   const shown = [], infoCodes = {};
@@ -629,13 +650,13 @@ fixtureTest('TC-174-031 findings shown on the 26 by package and code: 8 WARN (st
     for (const f of imp.S.ofpFindings.filter(x => x.level === 'INFO')) infoCodes[f.code || f.field] = (infoCodes[f.code || f.field] || 0) + 1;
   }
   assert.deepEqual(shown, [
-    'T1 WARN permits', 'T1 WARN permits',
+    'T1 WARN PERMIT-MISSING', 'T1 WARN PERMIT-MISSING',
     'L03 WARN VA-REMARK-ROUTING',   // step 5f display (O-177 / O-178): the advisory rules' WARN, as every other WARN
-    'L08 WARN natTrack', 'L08 INFO NAT-RANDOM-ROUTE',
+    'L08 WARN NAT-OTHER-DIRECTION-ONLY', 'L08 INFO NAT-RANDOM-ROUTE',
     'L12 INFO NAT-RANDOM-ROUTE',
-    'L21 WARN altData',
-    'L22 WARN natTrack', 'L22 INFO NAT-RANDOM-ROUTE',
-    'L23 WARN airportData.curfew', 'L23 INFO NAT-RANDOM-ROUTE']);
+    'L21 WARN TKOF-ALTERNATE-MISSING',
+    'L22 WARN NAT-OTHER-DIRECTION-ONLY', 'L22 INFO NAT-RANDOM-ROUTE',
+    'L23 WARN CURFEW-UNCERTAIN', 'L23 INFO NAT-RANDOM-ROUTE']);
   // every INFO code on the 26 (code, or the field for the parser's own findings) and whether it is shown (O-88)
   console.log(`TC-174-031 INFO codes on the 26: ${Object.entries(infoCodes).sort().map(([k, n]) => `${k} ${n} (${k.startsWith('NAT-') ? 'shown' : 'not shown'})`).join('; ')}`);
   assert.deepEqual(Object.keys(infoCodes).filter(k => k.startsWith('NAT-')), ['NAT-RANDOM-ROUTE']);
@@ -678,8 +699,8 @@ function tapTargets(html) {
 }
 
 fixtureTest('TC-174-032 O-89 OFP Alerts: red on import; normal after the crew selects it; stored with the flight; a new import red again; pre-O-89 flight safe; no list, no title', async () => {
-  const pkgWith = fkFixtures().find(f => f.id === 'FK_EBLG-KORD_03NOV26_nat-random_live');      // L12: one NAT INFO shown
-  const pkgOther = fkFixtures().find(f => f.id === 'FK_KDOV-ETAR_03NOV26_pax-nat-random_live'); // L23: WARN + INFO shown
+  const pkgWith = fkFixtures().find(f => f.id === 'FK_KMIA-EHBK_03NOV26_polar-callsign_live');   // L08: one alert (item 5 PR 3: L12 has none now)
+  const pkgOther = fkFixtures().find(f => f.id === 'FK_KDOV-ETAR_03NOV26_pax-nat-random_live'); // L23: two alerts
   const pkgNone = fkFixtures().find(f => f.id === 'FK_KCVG-KSEA_04NOV26_pax-catiii_live');      // L05: nothing shown
   const app = loadApp();
   // red on import
@@ -720,17 +741,17 @@ fixtureTest('TC-174-032 O-89 OFP Alerts: red on import; normal after the crew se
   const nb = await imported(nbFixtures()[0]);
   assert.equal(alertsTitle(nb.app), null, 'NavBlue: no title');
   // NEGATIVE: only a stored true counts as selected
-  for (const v of ['true', 1, {}, false, null]) { app.S.ofpFindings = [{ level: 'WARN', field: 'x', message: 'W' }]; app.S.ofpAlertsSeen = v; assert.deepEqual(alertsTitle(app), { red: true }, JSON.stringify(v)); }
+  for (const v of ['true', 1, {}, false, null]) { app.S.ofpAlerts = [{ code: 'X', group: 'CHECK', order: 999, lines: ['W'], about: {} }]; app.S.ofpAlertsSeen = v; assert.deepEqual(alertsTitle(app), { red: true }, JSON.stringify(v)); }
   // the red is the existing class: no new colour in the CSS (src/styles.html unchanged by O-89)
   assert.ok(HTML.includes('.nt-red { color: var(--sys-red);'));
 });
 
 fixtureTest('TC-174-032 O-98 the whole OFP Alerts callout is the tap target: a tap anywhere on it sets the normal colour; a tap outside it leaves the title red', async () => {
-  const pkgWith = fkFixtures().find(f => f.id === 'FK_KDOV-ETAR_03NOV26_pax-nat-random_live');   // L23: WARN + INFO shown
+  const pkgWith = fkFixtures().find(f => f.id === 'FK_KDOV-ETAR_03NOV26_pax-nat-random_live');   // L23: two alerts
   const TAP = 'openOfpAlerts()';
   const app = loadApp();
   await importItems(readItems(pkgWith), 'a.pdf', { app });
-  const shown = app._ofpShownFindings(app.S.ofpFindings);
+  const shown = app.S.ofpAlerts;
   assert.ok(shown.length >= 1);
   const tapsFresh = () => tapTargets(app.renderPreflightPhase());
   const els = tapsFresh();
@@ -748,7 +769,7 @@ fixtureTest('TC-174-032 O-98 the whole OFP Alerts callout is the tap target: a t
   assert.ok(inside.some(e => e.tag === 'svg'), 'the icon is inside the callout');
   assert.ok(inside.some(e => e.tag === '#text' && e.text === 'OFP Alerts'), 'the title is inside the callout');
   assert.deepEqual(inside.filter(e => e.tag === '#text').map(e => e.text), ['OFP Alerts'], 'no other text on the card');
-  assert.deepEqual(alertLines(app), plain(shown.map(f => f.message)), 'the messages are in the sheet it opens');
+  assert.deepEqual(alertLines(app), plain(shown).flatMap(a => a.lines), 'the messages are in the sheet it opens');
   // each part, tapped alone, sets the normal colour
   for (const part of inside.filter(e => e.tag === 'svg' || e.tag === '#text' || e.tag === 'span' || e.tag === 'div')) {
     delete app.S.ofpAlertsSeen;
@@ -770,7 +791,7 @@ fixtureTest('TC-174-032 O-98 the whole OFP Alerts callout is the tap target: a t
   // the title has no handler of its own any more (the callout carries it)
   assert.ok(!/<span class="callout-title[^"]*"[^>]*onclick/.test(app.renderPreflightPhase()));
   // no list → no callout, no handler
-  app.S.ofpFindings = [];
+  app.S.ofpAlerts = [];
   assert.ok(!/openOfpAlerts/.test(app.renderPreflightPhase()), 'no list: nothing to tap');
 });
 

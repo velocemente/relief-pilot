@@ -668,6 +668,7 @@ function resetStateForNewFlight() {
     showFuelRaw:false, showWeightRaw:false,
   });
   delete S.ofpFindings;   // parser findings (FlightKeys); set by parseOFP() only when the parser returns them
+  delete S.ofpAlerts;     // item 5 PR 3: the OFP Alerts list (FlightKeys); set by parseOFP(), also when empty
   delete S.ofpAlertsSeen; // O-89: the OFP Alerts title selected by the crew; a new import starts red
   // Step 5e-2 display PR 2 (FlightKeys only; set by parseOFP() only when the parser returns them).
   delete S.ofpFormat; delete S.rawIndex; delete S.securityMessages; delete S.permits; delete S.catIiIiiRestrictions; delete S.ofpRemarks;

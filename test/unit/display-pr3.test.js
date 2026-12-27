@@ -43,6 +43,7 @@ const J = JSON.stringify;
 const run = (app, expr) => vm.runInContext(expr, app.sandbox);
 const unesc = s => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const D79 = (l, tmi, dir) => `FILED NAT ${l} NOT IN TRACK MESSAGE TMI ${tmi} (${dir}) – CHECK OCEANIC CLEARANCE`;
+const D79_ALERT = (l, tmi, dir) => `FILED NAT ${l} NOT IN TRACK MESSAGE TMI ${tmi} (${dir})`;   // Item 5 PR 3: its text on OFP Alerts and on the NAT card (row 7)
 
 const FIX = findFixtures(process.env.PB_FIXTURES || null);
 const fixtureTest = (name, fn) => test(name, async () => { assert.ok(FIX, 'fixtures not found (set PB_FIXTURES or clone pilotbrief-fixtures beside the repo)'); return fn(); });
@@ -107,9 +108,10 @@ function parseDom(html) {
 const ROW_D = l => `<div class="data-row"><span class="data-label">Dispatch contact</span><span class="data-value">${l}</span></div>`;
 const ROW_S = t => `<span class="notes-sub-header">Security</span><span class="notes-sub-body">${t}</span>`;   // DEF-014: NOTES text
 const GROUP_HDR = '<div class="notam-groups"><div class="notam-group"><div class="notam-group-hdr" onclick="toggleNotamGroup(this)"><span class="notam-group-label">OFP Remarks</span>';
-// DEF-013 (Exec rulings): the row's value is the remark exactly as the parser gives it (synthetic here); the saved category
-// (REQUIRED / SUGGESTION) only decides the open state.
+// Q116 (item 5 PR 3): the row's value is the text of the category (REQUIRED / SUGGESTION), which also decides the open state;
+// the remark as the parser gives it (DTXT, synthetic here) is never shown.
 const DTXT = 'SYNTHETIC CONTACT DISPATCH LINE';
+const DROW = { REQUIRED: 'CONTACT DISPATCH', SUGGESTION: 'CONTACT DISPATCH WITH ANY QUESTIONS' };
 const escH = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const REMARK = t => `<span class="notes-sub-body">${t}</span>`;   // DEF-014: NOTES text
 const dispatch = (app, dc, text = DTXT) => { app.S.dispatchContact = dc; app._setOfpTexts(dc ? { dispatch: text, dispatchCategory: dc.category, raim: [] } : null); };
@@ -127,7 +129,7 @@ test('TC-179-010 O-152 / O-153 (synthetic): Dispatch contact and Security rows a
   const g = h.slice(h.indexOf(GROUP_HDR));
   // content unchanged: the two row markups as before, then the printed records; the group is open (O-164: Security + REQUIRED)
   const body = g.slice(g.indexOf('<div class="notam-group-body"'), g.indexOf('<span class="notes-sub-header">Notes</span>'));
-  assert.ok(body.startsWith('<div class="notam-group-body"><div class="data-table data-table-lg">' + ROW_D(DTXT) + '</div>' + REMARK('SYNTHETIC PCF REMARK') + ROW_S('SYNTHETIC SECURITY LINE 1<br>SYNTHETIC &lt;LINE&gt; 2')), 'Dispatch, the records, then Security last (DEF-014 option b; line breaks kept, escaped)');
+  assert.ok(body.startsWith('<div class="notam-group-body"><div class="data-table data-table-lg">' + ROW_D(DROW.REQUIRED) + '</div>' + REMARK('SYNTHETIC PCF REMARK') + ROW_S('SYNTHETIC SECURITY LINE 1<br>SYNTHETIC &lt;LINE&gt; 2')), 'Dispatch, the records, then Security last (DEF-014 option b; line breaks kept, escaped)');
   // DEF-014 (Exec rulings): NOTES text, no status ball, no monospace row; NEGATIVE: not the rejected remark item nor a data row
   assert.ok(!/notam-dot|notam-item/.test(body), 'no status ball, no remark item');
   assert.ok(!/data-value">SYNTHETIC SECURITY/.test(body) && !h.includes('data-label">Security<'), 'the Security message is not a data row');
@@ -135,7 +137,7 @@ test('TC-179-010 O-152 / O-153 (synthetic): Dispatch contact and Security rows a
   app.S.securityMessages = ['SYNTHETIC SEC A', 'SYNTHETIC SEC B'];
   app.S.ofpRemarks = [{ category: 'pcf', text: 'SYNTHETIC R1' }, { category: 'extraFuel', text: 'SYNTHETIC R2\nSYNTHETIC R2 LINE 2' }];
   const _b = app.renderPreflightPhase();
-  assert.ok(_b.includes(ROW_D(DTXT) + '</div>' + REMARK('SYNTHETIC R1') + '<br>' + REMARK('SYNTHETIC R2<br>SYNTHETIC R2 LINE 2') + ROW_S('SYNTHETIC SEC A') + ROW_S('SYNTHETIC SEC B')), 'order kept; every entry on its own line; Security last');
+  assert.ok(_b.includes(ROW_D(DROW.REQUIRED) + '</div>' + REMARK('SYNTHETIC R1') + '<br>' + REMARK('SYNTHETIC R2<br>SYNTHETIC R2 LINE 2') + ROW_S('SYNTHETIC SEC A') + ROW_S('SYNTHETIC SEC B')), 'order kept; every entry on its own line; Security last');
   assert.ok(_b.indexOf('SYNTHETIC R2 LINE 2') < _b.indexOf('notes-sub-header">Security<'), 'NEGATIVE: no Security message before an entry');
   // "last" covers the RAIM record and the RAW-missing line too
   app._setOfpTexts({ dispatch: DTXT, raim: ['SYNTHETIC RAIM RECORD'] });
@@ -168,9 +170,9 @@ test('TC-179-010 O-152 / O-153 (synthetic): Dispatch contact and Security rows a
   app.S.securityMessages = []; app.S.ofpRemarks = [];
   h = app.renderPreflightPhase();
   assert.ok(!h.includes('OFP Remarks') && !h.includes('Dispatch contact'), 'nothing to show: no group');
-  // DEF-013: the remark is shown as given, escaped (esc()); DEF-014: a record is escaped, line by line
+  // Q116: the category's text, never the remark; DEF-014: a record is escaped, line by line
   dispatch(app, { category: 'SUGGESTION' }, '<b>\nLINE 2');
-  assert.ok(app.renderPreflightPhase().includes(ROW_D('&lt;b&gt;\nLINE 2')) && !app.renderPreflightPhase().includes('<b>'), 'the remark, escaped');
+  assert.ok(app.renderPreflightPhase().includes(ROW_D(DROW.SUGGESTION)) && !/<b>|&lt;b&gt;|LINE 2/.test(app.renderPreflightPhase()), 'the category\'s text; the remark nowhere');
   dispatch(app, null); app.S.ofpRemarks = [{ text: '<b>\nLINE 2' }];
   assert.ok(app.renderPreflightPhase().includes(REMARK('&lt;b&gt;<br>LINE 2')), 'esc() on every line of a remark');
   app.S.ofpRemarks = [];
@@ -191,7 +193,7 @@ fixtureTest('TC-179-011 O-152 / O-153: the 26 FlightKeys packages: the Dispatch 
     assert.ok(at > h.indexOf('>DDG</span>'), `${fx.id}: the group is below DDG`);
     const end = h.indexOf('</div></div></div>', at);   // the group's own end: body, group, groups
     const g = h.slice(at, end < 0 ? h.length : end + 6);
-    if (rem) assert.ok(g.includes(ROW_D(escH(rem))), `${fx.id}: Dispatch contact in the group (DEF-013: the remark as given, one row)`);
+    if (rem) assert.ok(g.includes(ROW_D(DROW.SUGGESTION)) && !h.includes(escH(rem)), `${fx.id}: Dispatch contact in the group (Q116: the category's text, one row; not the OFP's sentence)`);
     else assert.ok(!g.includes('Dispatch contact'), `${fx.id}: NEGATIVE: no remark, no row`);
     assert.equal(g.split('notes-sub-header">Security<').length - 1, sec.length, `${fx.id}: every Security message in the group`);
     assert.equal(h.split('notes-sub-header">Security<').length - 1, sec.length, `${fx.id}: none elsewhere on the card`);
@@ -269,7 +271,7 @@ test('TC-179-020 O-154 (synthetic D79 input): the OFP Alerts callout is in NOTES
   assert.ok(at > h.indexOf('<span class="notes-section-title">NOTES</span>') && at < h.indexOf('<span class="notes-sub-header">DDG</span>'), 'in NOTES, above DDG');
   assert.ok(at > h.indexOf('OFP Fuel &amp; Weight Summary'), 'NEGATIVE: not at the top of the card');
   assert.equal(h.split('class="callout"').length, 2, 'one list');
-  assert.ok(alertLines(app).includes(D79('Z', '361', 'WEST')), 'the list is the parser\'s, unchanged');
+  assert.ok(alertLines(app).includes(D79_ALERT('Z', '361', 'WEST')), 'the list is the advisory rules\' (item 5 PR 3)');
   assert.ok(!h.includes('NOT IN TRACK MESSAGE'), 'Item 5a: not on the card, only in its sheet');
   // red until the crew taps it (the callout is the tap target, O-98)
   assert.equal(alertsTitle(h), 'red');
@@ -282,7 +284,7 @@ test('TC-179-020 O-154 (synthetic D79 input): the OFP Alerts callout is in NOTES
   const app2 = loadApp({ storageData: { rp_flights: [saved] } });
   app2.loadFlight(app2.getFlights()[0]);
   assert.equal(alertsTitle(app2.renderPreflightPhase()), 'normal', 'survives the reload');
-  assert.ok(alertLines(app2).includes(D79('Z', '361', 'WEST')));
+  assert.ok(alertLines(app2).includes(D79_ALERT('Z', '361', 'WEST')));
   // a re-import (same session) starts red again; the old selection is not carried over
   pasted(text, app);
   assert.ok(!('ofpAlertsSeen' in app.S), 'not carried over');
@@ -293,7 +295,7 @@ test('TC-179-020 O-154 (synthetic D79 input): the OFP Alerts callout is in NOTES
   app3.loadFlight(app3.getFlights()[0]);
   assert.equal(alertsTitle(app3.renderPreflightPhase()), 'red');
   // NEGATIVE: no list → no callout, no title, no handler
-  app.S.ofpFindings = [];
+  app.S.ofpAlerts = [];
   h = app.renderPreflightPhase();
   assert.ok(!h.includes('OFP Alerts') && !h.includes('openOfpAlerts') && !h.includes('class="callout"'));
   // the other phases do not show it (it was only on the Preflight card)
@@ -302,16 +304,15 @@ test('TC-179-020 O-154 (synthetic D79 input): the OFP Alerts callout is in NOTES
 });
 
 fixtureTest('TC-179-021 O-154: the callout is under the airport status rows (FlightKeys package with findings); the list, its order and the red title as before', async () => {
-  const fx = fkFixtures().find(f => f.id === 'FK_KDOV-ETAR_03NOV26_pax-nat-random_live');   // WARN + INFO shown
+  const fx = fkFixtures().find(f => f.id === 'FK_KDOV-ETAR_03NOV26_pax-nat-random_live');   // L23: two alerts
   const imp = await imported(fx), h = imp.app.renderPreflightPhase();
   const at = h.indexOf('<div class="section"><div class="callout"');
   const rows = [...h.matchAll(/<div class="apt-status-row">/g)].map(m => m.index);
   assert.ok(rows.length >= 2, 'airport status rows');
   assert.ok(at > rows[rows.length - 1], 'under the airport status rows');
   assert.ok(at < h.indexOf('<span class="notes-sub-header">DDG</span>'), 'above DDG');
-  const shown = imp.app._ofpShownFindings(run(imp.app, '_ofpAlertFindings()')).map(f => f.message);
-  assert.ok(shown.length === 2);
-  assert.deepEqual(alertLines(imp.app), plain(shown), 'the same list, the same order (D92)');
+  // Item 5 PR 3: the Exec's list for it, by row: 56 then 33
+  assert.deepEqual(alertLines(imp.app), ['ROUTE INSTRUCTION IN OFP REMARKS', 'SEE OFP REMARKS', 'CURFEW AT ETAR NOT CERTAIN, ALL WINDOWS SHOWN'], 'the list and its order');
   assert.equal(alertsTitle(h), 'red');
   // NEGATIVE: a package with nothing to show has no callout; neither has a NavBlue package
   const none = fkFixtures().find(f => f.id === 'FK_KCVG-KSEA_04NOV26_pax-catiii_live');
@@ -455,9 +456,9 @@ fixtureTest('TC-179-050 O-157 / O-158: airport cards show "Weather" then "NOTAMS
 test('TC-179-060 O-159 (SYNTHETIC-o68): the D79 warning is also on the TMI row of the NAT Track subsection, same text, and still on OFP Alerts; NEGATIVE: letter printed → none; other NAT warnings not on the card', () => {
   const text = fs.readFileSync(SYN, 'utf8');
   const app = pasted(text);
-  const msg = D79('Z', '361', 'WEST');
+  const msg = D79_ALERT('Z', '361', 'WEST');   // Item 5 PR 3: line 1 of the list's row 7 alert
   const d79 = app.S.ofpFindings.filter(f => f.code === 'NAT-FILED-NOT-IN-MESSAGE');
-  assert.deepEqual(plain(d79).map(f => f.message), [msg], 'the parser\'s warning, as before');
+  assert.deepEqual(plain(d79).map(f => f.message), [D79('Z', '361', 'WEST')], 'the parser\'s warning, as before');
   const card = app.renderEnroutePhase();
   const dom = parseDom(card);
   // the row: the Westbound NAT Tracks header, which carries the TMI ID of the message the warning names
@@ -473,7 +474,20 @@ test('TC-179-060 O-159 (SYNTHETIC-o68): the D79 warning is also on the TMI row o
   assert.ok(alertLines(app).includes(msg), 'still on OFP Alerts');
   // the card object carries it for the one direction only
   assert.deepEqual(plain(app._natCardTrack().dirWarn), { WEST: [msg] });
-  // escaped
+  // Item 5 PR 3: from the list, not the findings; escaped; other alerts, and an alert on a TMI that no row shows, are not placed
+  const row7 = (tmi, line) => [{ code: 'NAT-FILED-NOT-IN-MESSAGE', group: 'ACTION', order: 8, lines: [line], about: { filed: 'Z', tmi, direction: 'WEST' } }];
+  app.S.ofpAlerts = row7('361', 'FILED NAT <b> LINE');
+  assert.ok(app.renderEnroutePhase().includes('FILED NAT &lt;b&gt; LINE') && !app.renderEnroutePhase().includes('NOT IN TRACK MESSAGE'));
+  app.S.ofpAlerts = [{ code: 'NAT-MESSAGE-TWICE', group: 'CHECK', order: 38, lines: ['OTHER NAT ALERT TMI 361 (WEST)'], about: { tmi: '361', direction: 'WEST' } }];
+  assert.ok(!/OTHER NAT|nt-red/.test(app.renderEnroutePhase()), 'NEGATIVE: another NAT alert is not on the card');
+  app.S.ofpAlerts = row7('999', D79_ALERT('Z', '999', 'WEST'));
+  assert.ok(!/NOT IN TRACK MESSAGE/.test(app.renderEnroutePhase()));
+  assert.deepEqual(plain(app._natCardTrack().dirWarn), {});
+  app.S.ofpAlerts = [];
+  assert.ok(!/NOT IN TRACK MESSAGE|nt-red/.test(app.renderEnroutePhase()), 'NEGATIVE: no row 7 alert, no warning, whatever the findings say');
+  // the same on a flight saved before item 5 PR 3 (no S.ofpAlerts): from the findings, as before; escaped
+  delete app.S.ofpAlerts;
+  assert.deepEqual(plain(app._natCardTrack().dirWarn), { WEST: [D79('Z', '361', 'WEST')] });
   app.S.ofpFindings = [{ level: 'WARN', field: 'natTrack', code: 'NAT-FILED-NOT-IN-MESSAGE', message: 'FILED NAT <b> NOT IN TRACK MESSAGE TMI 361 (WEST) – X' }];
   assert.ok(app.renderEnroutePhase().includes('FILED NAT &lt;b&gt; NOT IN TRACK MESSAGE TMI 361 (WEST) – X'));
   // NEGATIVE: other NAT warnings and infos are not on the card
@@ -560,7 +574,7 @@ fixtureTest('DEF-013 / DEF-014: the OFP Remarks group on the 26 FlightKeys packa
     const rows = g.match(/<span class="data-label">Dispatch contact<\/span><span class="data-value">([^<]*)<\/span>/g) || [];
     const rem = imp.app._getOfpTexts().dispatch;
     assert.equal(rows.length, rem ? 1 : 0, `${fx.id}: DEF-013: one Dispatch contact row, or none without a remark`);
-    if (rem) assert.ok(rows[0].endsWith(`data-value">${escH(rem)}</span>`) && !/data-value">(REQUIRED|IF QUESTIONS|SUGGESTION)</.test(rows[0]), `${fx.id}: DEF-013: its value is the remark, not a label`);
+    if (rem) assert.ok(rows[0].endsWith(`data-value">${DROW.SUGGESTION}</span>`) && !/data-value">(REQUIRED|IF QUESTIONS|SUGGESTION)</.test(rows[0]), `${fx.id}: Q116: its value is the category's text, not a label`);
     assert.equal(h.split('class="notes-section-title"').length - 1, 1, `${fx.id}: DEF-012: one NOTES heading`);
     assert.ok(!/<div class="subcard-body">\s*<\/div>/.test(h) && !/<div class="subcard">\s*<\/div>/.test(h), `${fx.id}: DEF-011: no empty card`);
   }
@@ -572,43 +586,47 @@ fixtureTest('DEF-013 / DEF-014: the OFP Remarks group on the 26 FlightKeys packa
   }
 });
 
-// ══ DEF-013 Exec rulings: the row, "Review OFP Remarks", the open state ════════════════════════════════════
-test('DEF-013 rulings (synthetic): the row is the remark as given; no dispatchContact → no row; remark not at hand → "Review OFP Remarks", group not opened by it; REQUIRED opens, SUGGESTION does not', () => {
+// ══ DEF-013 Exec rulings, Q116: the row, the open state ════════════════════════════════════
+test('DEF-013 rulings (synthetic): the row is the text of the category (Q116), just read or saved; no category known → no row; REQUIRED opens the group, SUGGESTION and a 1.10.0 label do not', () => {
   const app = loadApp();
   const row = () => { const m = app.renderPreflightPhase().match(/<span class="data-label">Dispatch contact<\/span><span class="data-value">([^<]*)<\/span>/); return m ? m[1] : null; };
   const closed = () => app.renderPreflightPhase().includes('<div class="notam-group-body" hidden>');
-  // ruling 2 POSITIVE: the remark exactly as given, in the group, collapsed for SUGGESTION
+  // Q116 POSITIVE: the category's text, never the remark, in the group, collapsed for SUGGESTION
   dispatch(app, { category: 'SUGGESTION' });
-  assert.equal(row(), DTXT);
+  assert.equal(row(), DROW.SUGGESTION);
+  assert.ok(!app.renderPreflightPhase().includes(DTXT), 'the OFP\'s sentence is not shown');
   assert.ok(app.renderPreflightPhase().includes(GROUP_HDR) && closed(), 'the group, collapsed (ruling 3: SUGGESTION does not open it)');
   // ruling 3 POSITIVE: REQUIRED opens the group
   dispatch(app, { category: 'REQUIRED' });
-  assert.equal(row(), DTXT);
+  assert.equal(row(), DROW.REQUIRED);
   assert.equal(closed(), false, 'REQUIRED: open');
   // ruling 1 NEGATIVE: no dispatchContact → no row, no group
   dispatch(app, null); app._setOfpTexts({ dispatch: null, dispatchCategory: null, raim: [] });
   assert.equal(row(), null);
   assert.ok(!app.renderPreflightPhase().includes('OFP Remarks'));
-  // NEGATIVE: an empty or blank remark is not a remark → no row
-  for (const t of ['', '  \n ']) { app._setOfpTexts({ dispatch: t, dispatchCategory: 'SUGGESTION', raim: [] }); assert.equal(row(), null, JSON.stringify(t)); }
-  // ruling 5 POSITIVE: a reopened flight whose stored PDF is missing (remark cannot be rebuilt), flagged (the saved dispatchContact, or dispatchPrinted)
-  app._setOfpTexts({ missing: true }); app.S.dispatchContact = { label: 'REQUIRED' };   // a save of 1.10.0: the old shape, never read
-  assert.equal(row(), 'Review OFP Remarks');
-  assert.equal(closed(), true, 'ruling 5: the group is not opened by Dispatch (a 1.10.0 label is not read)');
-  app.S.dispatchContact = null; app.S.dispatchPrinted = true;
-  assert.equal(row(), 'Review OFP Remarks', 'the saved flag counts as printed');
-  // ruling 5 NEGATIVE: not flagged → no row; the remark not yet re-read (no texts at all) → no row, never the fallback
-  app.S.dispatchPrinted = undefined;
+  // NEGATIVE: an empty or blank remark is not a remark: the parser result gives no category
+  for (const t of ['', '  \n ']) assert.equal(app._ofpRemarkTexts({ dispatchContact: { category: 'SUGGESTION', remark: t } }, null).dispatchCategory, null, JSON.stringify(t));
+  // Q116 NEGATIVE: no category known → no row: a save of 1.10.0 (the old shape, never read), the flag alone, a value that is no category
+  app._setOfpTexts({ missing: true }); app.S.dispatchContact = { label: 'REQUIRED' };
   assert.equal(row(), null);
-  app.S.dispatchPrinted = true; app._setOfpTexts(null);
-  assert.equal(row(), null, 'not yet re-read: no row (no flash of the fallback)');
+  assert.ok(!app.renderPreflightPhase().includes('OFP Remarks'), 'nothing else to show: no group');
+  app.S.dispatchContact = null; app.S.dispatchPrinted = true;
+  assert.equal(row(), null, 'the saved flag alone is no category');
+  app.S.dispatchPrinted = undefined;
+  app.S.dispatchContact = { category: '<b>OTHER</b>' };
+  assert.equal(row(), null, 'not a category');
+  // Q116 POSITIVE: the saved category needs no PDF: the row at once (not yet re-read) and with the PDF missing
+  app.S.dispatchContact = { category: 'SUGGESTION' };
+  app._setOfpTexts(null); assert.equal(row(), DROW.SUGGESTION, 'not yet re-read');
+  app._setOfpTexts({ missing: true }); assert.equal(row(), DROW.SUGGESTION, 'the PDF missing');
   // the category saved with the flight opens the group when the remark is not at hand (new shape, REQUIRED); SUGGESTION does not
   app.S.dispatchPrinted = undefined;
   app._setOfpTexts({ missing: true }); app.S.dispatchContact = { category: 'REQUIRED' };
-  assert.equal(closed(), false);
+  assert.equal(closed(), false); assert.equal(row(), DROW.REQUIRED);
   app.S.dispatchContact = { category: 'SUGGESTION' };
   assert.equal(closed(), true);
   // NEGATIVE: a 1.10.0 label is not read for the open state, either
+  app.S.ofpRemarks = [{ category: 'pcf', text: 'SYNTHETIC PCF REMARK' }];   // something to show, so that there is a group
   app.S.dispatchContact = { label: 'REQUIRED' }; app._setOfpTexts({ dispatch: DTXT, dispatchCategory: null, raim: [] });
   assert.equal(closed(), true, 'the old shape does not open the group');
 });

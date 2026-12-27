@@ -29,7 +29,7 @@
  *               no question; an identical package: asked, Yes gives "no-changes", No changes nothing
  *   TC-198-042  save: the stored PDF replaced under the open id, the change list after loadFlight(), no old parse
  *               ("previous-unavailable"), an unsaved open flight saves normally
- *   TC-198-043  comparator inputs (D-TBD-6-7): the findings and flags it reads equal S after an ordinary import (26 x 1)
+ *   TC-198-043  comparator inputs (D-TBD-6-7): the OFP Alerts and flags it reads equal S after an ordinary import (26 x 1)
  *   TC-198-044  the printed revision (S.ofpRevision) on every FlightKeys import, deleted by the reset
  *   TC-198-063  PR 3, the header: the revision as printed and the pill; negative none printed, not FlightKeys, markup
  *   TC-198-064  the pill's path: chooser, sheet, each refusal's message, nothing changed
@@ -57,6 +57,10 @@
  *   TC-198-079  plan v1.54 Question 3 "Same revision": Yes loads and compares, No and a tap outside change nothing, "-.-"
  *               on both asks, overtaken discards; negative a different readable revision and an open flight without a
  *               revision ask nothing; Question 1 wins over the same revision
+ *   TC-199-124  item 5 PR 3, F-132: Yes to "Different Flight ID" → no "FLIGHT NUMBER/CALLSIGN NOT CERTAIN" on OFP Alerts
+ *               nor in the change list, now and at the next revision; every other alert stays; negative an ordinary import
+ *   TC-199-125  item 5 PR 3, the change list end to end: positive a route remark removed (L23) = one alert removed;
+ *               negative the same alerts: no OFP Alerts line; the new list saved with the flight
  *   TC-198-060  F-120: a block entry made through the edit box (S.blockFuelEntered) is reset by a revision (D-TBD-6-8)
  *
  * Every revised package is SYNTHETIC: a fixture's positioned items, copied and changed in memory only (never written):
@@ -643,19 +647,20 @@ test('TC-198-042 save: stored PDF replaced under the open id; the change list af
 });
 
 // ══ TC-198-043 ══════════════════════════════════════════════════════════════
-test('TC-198-043 comparator inputs (D-TBD-6-7): the findings, Dispatch / RAIM flags and OFP Remarks state it reads equal S after an ordinary import (26 x 1)', async () => {
-  let n = 0;
+test('TC-198-043 comparator inputs (D-TBD-6-7): the OFP Alerts (item 5 PR 3; the findings before), Dispatch / RAIM flags and OFP Remarks state it reads equal S after an ordinary import (26 x 1)', async () => {
+  let n = 0, withAlerts = 0;
   for (const label of Object.keys(docs())) {
     const env = await opened(doc(label), label);
     const S = env.app.S;
     const r = env.app._ofpRevisionReads(env.app._ofpParse(read(env, 'pdfRawText'), read(env, 'pdfPages')));
-    assert.deepStrictEqual(r.shown.map(f => f.message), env.app._ofpShownFindings(S.ofpFindings).map(f => f.message), `${label}: findings`);
+    assert.deepStrictEqual(clone(r.alerts), clone(S.ofpAlerts), `${label}: alerts`);
+    if (S.ofpAlerts.length) withAlerts++;
     assert.equal(r.dispatchPrinted, S.dispatchPrinted === true, `${label}: dispatchPrinted`);
     assert.equal(r.raimAttention, S.raimAttention === true, `${label}: raimAttention`);
     assert.equal(r.ofpRemarksOpen, S.ofpRemarksOpen === true, `${label}: ofpRemarksOpen`);
     n++;
   }
-  assert.equal(n, 26);
+  assert.equal(n, 26); assert.equal(withAlerts, 8, 'the packages with alerts');
 });
 
 // ══ TC-198-044 ══════════════════════════════════════════════════════════════
@@ -1405,4 +1410,48 @@ test('TC-198-083 the OFP Alerts sheet (L22, two alerts; L14, none): positive a r
   env.app.openOfpAlerts(); assert.equal(open(), true);
   await importDoc(env, doc('L14'), 'other');
   assert.equal(open(), false); assert.ok(!els.noteBody.innerHTML.includes('OFP Alerts'));
+});
+
+// ══ TC-199-124 / -125: item 5 PR 3, the OFP Alerts list and a revised OFP ══
+const UNCERTAIN = 'FLIGHT-NUMBER-UNCERTAIN';
+const alertCodes = env => clone(env.app.S.ofpAlerts).map(a => a.code);
+const alertRows = env => clone(env.app.S.ofpRevisionChanges.rows).filter(r => r.field === 'ofpAlerts').map(r => [r.key, r.code]);
+
+test('TC-199-124 F-132 (L22, literals): positive Yes to "Different Flight ID": no FLIGHT-NUMBER-UNCERTAIN on OFP Alerts nor in the change list, also at the next revision and reopened, every other alert stays; negative the same package by an ordinary import has it; an open flight that had it: removed', async () => {
+  // negative: an ordinary import of the package without its Flight ID line
+  const plain = await opened(lit(bump(doc('L22'), 7), { dayless: true }), 'plain');
+  assert.deepStrictEqual(alertCodes(plain), ['STATION-RESTRICTION', UNCERTAIN, 'NAT-OTHER-DIRECTION-ONLY']);
+  // positive: the same package as a revision, Yes
+  const env = await opened(lit(doc('L22')), 'old'), els = screen(env);
+  assert.deepStrictEqual(alertCodes(env), ['STATION-RESTRICTION', 'NAT-OTHER-DIRECTION-ONLY']);
+  const a = await askThen(env, els, viaPill(env, lit(bump(doc('L22'), 7), { dayless: true }), 'new'), true);
+  assert.equal(a.sheet.title, 'Different Flight ID'); assert.equal(env.app.S.ofpRevision, '7.0');
+  assert.deepStrictEqual(alertCodes(env), ['STATION-RESTRICTION', 'NAT-OTHER-DIRECTION-ONLY'], 'every other alert stays');
+  assert.deepStrictEqual(alertRows(env), [], 'and no change is listed');
+  assert.deepStrictEqual(clone(env.app.getFlights()[0].state.ofpAlerts), clone(env.app.S.ofpAlerts), 'saved');
+  env.app.loadFlight(clone(env.app.getFlights()[0])); await settle();
+  assert.ok(!alertCodes(env).includes(UNCERTAIN), 'reopened');
+  // the next revision prints the Flight ID again: its old OFP (the stored PDF) was loaded with that Yes: nothing removed
+  await pill(env, lit(bump(doc('L22'), 8)), 'next');
+  assert.equal(env.app.S.ofpRevision, '8.0'); assert.deepStrictEqual(alertRows(env), []);
+  // the other direction: the open flight shows it (an ordinary import); the revision is answered Yes: listed as removed
+  const envD = await opened(lit(doc('L22'), { dayless: true }), 'old'), elsD = screen(envD);
+  assert.ok(alertCodes(envD).includes(UNCERTAIN));
+  await askThen(envD, elsD, viaPill(envD, lit(bump(doc('L22'), 7)), 'new'), true);
+  assert.ok(!alertCodes(envD).includes(UNCERTAIN)); assert.deepStrictEqual(alertRows(envD), [[UNCERTAIN, 'removed']]);
+});
+
+test('TC-199-125 the change list end to end (L23): positive the route remark removed: "OFP Alerts" 1 removed; negative the same alerts: no such line', async () => {
+  const env = await opened(doc('L23'), 'old'), els = screen(env);
+  assert.deepStrictEqual(alertCodes(env), ['ROUTE-INSTRUCTION', 'CURFEW-UNCERTAIN']);
+  await pill(env, bump(doc('L23'), 7), 'same');
+  assert.equal(env.app.S.ofpRevision, '7.0'); assert.deepStrictEqual(alertRows(env), []);
+  assert.ok(!groupIn(els, 'Remarks').some(l => l[0] === 'OFP Alerts'), 'negative');
+  const route = clone(env.app.S.ofpRemarks).filter(r => r.category === 'route').flatMap(r => r.text.split('\n').map(t => t.trim()));
+  assert.ok(route.length > 0);
+  const less = bump(doc('L23'), 8); assert.ok(dropLines(less, t => route.includes(t.replace(/\s+/g, ' ').trim())) >= 1);
+  await pill(env, less, 'less');
+  assert.equal(env.app.S.ofpRevision, '8.0'); assert.deepStrictEqual(alertCodes(env), ['CURFEW-UNCERTAIN']);
+  assert.deepStrictEqual(alertRows(env).map(r => r[1]), ['removed']);
+  assert.deepStrictEqual(groupIn(els, 'Remarks').filter(l => l[0] === 'OFP Alerts').map(l => l.slice(1)), [['—', '1 removed']]);
 });

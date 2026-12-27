@@ -7809,6 +7809,7 @@ function resetStateForNewFlight() {
     showFuelRaw:false, showWeightRaw:false,
   });
   delete S.ofpFindings;   // parser findings (FlightKeys); set by parseOFP() only when the parser returns them
+  delete S.ofpAlerts;     // item 5 PR 3: the OFP Alerts list (FlightKeys); set by parseOFP(), also when empty
   delete S.ofpAlertsSeen; // O-89: the OFP Alerts title selected by the crew; a new import starts red
   // Step 5e-2 display PR 2 (FlightKeys only; set by parseOFP() only when the parser returns them).
   delete S.ofpFormat; delete S.rawIndex; delete S.securityMessages; delete S.permits; delete S.catIiIiiRestrictions; delete S.ofpRemarks;
@@ -8336,7 +8337,7 @@ function loadFlight(entry) {
 
 // O-107 / O-118: the opened flight's OFP text and RAW views, read again from its stored PDF exactly as
 // processPDF() reads it (_pdfReadText) and, for a FlightKeys flight (S.rawIndex), parsed again for the
-// RAW views and (step 5f display, D107) the OFP Remarks group's Dispatch contact and RAIM texts only:
+// RAW views and (step 5f display, D107) the OFP Remarks group's Dispatch contact category and RAIM texts only:
 // nothing else in S or airportData is changed. The screens are redrawn when done.
 // _loadSeq: who owns the open flight's globals. loadFlight(), processPDF() (first step, before any wait) and a
 // non-empty importManual() each take the next number; every later step of a restore, a re-read or an import
@@ -8367,8 +8368,8 @@ function _ofpRederive(buf, seq) {
     })
     .catch(() => _rawMissing(seq));
 }
-// The stored PDF is missing or cannot be read: a FlightKeys flight's RAW groups say so (O-107); so do the
-// flagged Dispatch contact and RAIM rows of the OFP Remarks group (O-184; pasted text included).
+// The stored PDF is missing or cannot be read: a FlightKeys flight's RAW groups say so (O-107); so does the
+// flagged RAIM row of the OFP Remarks group (O-184; pasted text included).
 // Sprint 1b PR-2: the stored text is a FlightKeys package (a mixed one, which no import keeps, is not).
 function _ofpTextIsFlightKeys(text) {
   try { return _ofpDetectFormat(text) === 'flightkeys'; } catch (e) { return false; }
@@ -8380,11 +8381,9 @@ function _rawMissing(seq) {
   if (S.rawIndex) _rawViews = { missing: true };
   if (S.rawIndex || flagged) _rerenderOpen();
 }
-// O-184: the saved flags of the texts the OFP Remarks group shows but the save does not hold (D107).
-// QA F-01 / DEF-013: a flight saved under 1.10.0 has no dispatchPrinted but its saved dispatchContact (old shape,
-// no text): that counts as "a Dispatch contact printed". The shape of the saved object is not read.
-const _dispatchFlagged = () => S.dispatchPrinted === true || !!S.dispatchContact;
-const _ofpTextsFlagged = () => _dispatchFlagged() || S.raimAttention === true;
+// O-184: the saved flag of the texts the OFP Remarks group shows but the save does not hold (D107): RAIM only. The
+// Dispatch contact row needs no PDF (Q116: its text is the saved category's).
+const _ofpTextsFlagged = () => S.raimAttention === true;
 function _rerenderOpen() {
   renderNote();
   if (_activeFlightTab === 'airports') buildAirportCards();
@@ -8769,10 +8768,14 @@ const _ofpRevisionReadable = r => !!(r && r.revision && typeof r.revision.revisi
 // The revision as the crew's Yes reads it. A copy; the parser result is not changed. 'flight-id': with the open
 // flight's Flight ID (so its callsign and saved record), and (Q106 B) with the revision "-.-" when the open flight
 // has a revision and this OFP none readable, as after 'revision': "-.-", as an unreleased plan prints it.
-// 'same-revision': as printed.
+// 'same-revision': as printed. F-132: 'flight-id' marks the copy (flightIdConfirmed): the crew has answered for the
+// Flight ID, so OFP Alerts no longer says that it is not certain (_ofpAlertList()).
 function _ofpReviseAs(result, ask, openId, openRev) {
   const dash = r => ({ ...r, revision: { ...(r.revision || {}), revision: '-.-' } });
-  if (ask === 'flight-id') return openRev && !_ofpRevisionReadable(result) ? dash({ ...result, fltNum: openId }) : { ...result, fltNum: openId };
+  if (ask === 'flight-id') {
+    const r = { ...result, fltNum: openId, flightIdConfirmed: true };
+    return openRev && !_ofpRevisionReadable(result) ? dash(r) : r;
+  }
   if (ask === 'revision') return dash(result);
   return result;
 }
@@ -8804,7 +8807,10 @@ function _ofpRevise(next, prev, read, answered) {
   const undo = _ofpReviseUndo();
   try {
     // Question 1 Yes: both OFPs compared under the open Flight ID (the stored PDF may print the other form)
-    const nx = as ? as(next) : next, pv = prev && ask === 'flight-id' ? { ...prev, fltNum: openId } : prev;
+    // F-132: a stored PDF that reads another Flight ID than the open flight's was itself loaded with that Yes (nothing
+    // else gives a flight an ID its OFP does not print): its FLIGHT-NUMBER-UNCERTAIN is not compared either.
+    const nx = as ? as(next) : next, yes = prev && prev.fltNum !== openId ? { ...prev, flightIdConfirmed: true } : prev;
+    const pv = yes && ask === 'flight-id' ? { ...yes, fltNum: openId } : yes;
     const rows = pv ? _ofpRevisionDiff(pv, nx, airportData) : [];
     const before = _aptAlertSnapSafe();
     const kept = { userNotes: S.userNotes, preParkingNotes: S.preParkingNotes, descParkingNotes: S.descParkingNotes,
@@ -9392,13 +9398,26 @@ const API = {
 return API;
 });
 /**
- * ofp-flightkeys.js — FlightKeys OFP Parser  (v1.2.0, contract v2.6)
+ * ofp-flightkeys.js — FlightKeys OFP Parser  (v1.3.0, contract v2.7)
  * ─────────────────────────────────────────────────────────────────
  * Standalone module (ADR-005 §2.1–2.4): the FlightKeys OFP parser. It reads
  * an Atlas Air / Polar Air Cargo package in the FlightKeys format and returns
  * the briefing contract — the same 57 core fields, with the same names, types
  * and meanings, as the locked NavBlue parser (FK-P), plus the Appendix B
  * extensions and findings[].
+ *
+ * v1.3.0 (item 5 PR 1, OFP Alerts inputs; Exec E-27, O-TBD-5-6 = A, Dec) adds facts for the shared rules and decides
+ * nothing about what is shown (D88): (1) every WARN this module raises itself has two keys after message — code, a
+ * stable key listed in FINDING_CODES, and about, the values the alert text needs ({} when none); level, field and
+ * message are unchanged, INFO findings and the findings forwarded from the NAT ruleset too. (2) An OFP remark that
+ * speaks of a slot / wheels-up time or of an exemption in no known form is told (SLOT-UNREAD, EXEMPTION-UNREAD);
+ * slotTime and dotExemption are unchanged and no new form is read. (3) A release airport (page 1) with no block in
+ * the NOTAM Briefing is told (AIRPORT-NOTAMS-MISSING), and so is a page 1 alternate line that cannot be read
+ * (PAGE-ONE-ITEM-UNREAD, F-145). (4) dispatchContact also reads CTC / calling, the Dispatcher,
+ * the dispatch desk, DSP, a company name between, and "Dispatch contact required" (DEF-020); a sentence ends at . ? !
+ * and a space whatever follows. (5) Two top-level extensions: filedNatTracks { ofp, fpl } and routeFirs, filled
+ * whether or not a track message is in the package. On the 26 FlightKeys packages every other output is identical to
+ * v1.2.0. Not built into index.html: rules/ofp-flightkeys-next until the integration PR (D90, D96).
  *
  * v1.2.0 (Sprint 1b PR-1; Exec E-11 = A and E-12 = "A, with two conditions", 8 Dec; Q16 = C, D90) changes only
  * sections[]: (1) every section gets one added field, headingTop — the top edge of the section's heading line on
@@ -9546,7 +9565,7 @@ return API;
 
 const RULESET_TYPE     = 'ofp';
 const OFP_FORMAT       = 'flightkeys';
-const RULESET_VERSION  = '1.2.0';
+const RULESET_VERSION  = '1.3.0';
 const SCHEMA_VERSION   = 2;
 // Contract v2.0 (ADR-005 Appendix A + B) plus the extension fields of the
 // Appendix B addenda: specialQualification, swa (Exec SME answers 13 Nov,
@@ -9557,8 +9576,9 @@ const SCHEMA_VERSION   = 2;
 // and dispatchContact (O-46) (contract 2.4, addendum 4); the top-level extension volcanicAsh (O-169)
 // and dispatchContact.company / .remark (O-175) (contract 2.5, addendum 5); v1.1.1: dispatchContact = { remark } only (DEF-013);
 // the input flag pages[].hasImage, the sections[] field headingTop and the section id wxCharts (contract 2.6, addendum 7; E-11 A).
+// v1.3.0: code and about on a WARN, the top-level extensions filedNatTracks and routeFirs (contract 2.7, addendum 8).
 // Adding fields is a minor contract version (ADR-005 §2.4).
-const CONTRACT_VERSION = '2.6';
+const CONTRACT_VERSION = '2.7';
 const RULESET_SOURCE   = 'FlightKeys OFP issued by Atlas Air / Polar Air Cargo dispatch (release, ICAO FPL and briefing package); field map SPRINT-OFP-FlightKeysMigration v1.1; ICAO Doc 4444 App 2/3 through icao-fpl';
 
 // ═══════════════════════════════════════════════════════════════
@@ -9584,12 +9604,12 @@ const CORE_FIELDS = Object.freeze([
 // Appendix B — top-level extensions, in order (contract v2.0 list with `swa`
 // (addendum 1), `operatingPilots` (addendum 2, D62) and `firNotams`, `firRaw`,
 // `natMessages`, `hazards`, `dispatchContact` (addendum 4, v0.4.0) and `volcanicAsh` (addendum 5,
-// v1.1.0) added before `sections`).
+// v1.1.0) added before `sections`; `filedNatTracks`, `routeFirs` (addendum 8, v1.3.0) before `findings`).
 const EXTENSION_FIELDS = Object.freeze([
   'revision', 'companyNotams', 'ofpRemarks', 'fplEquipment',
   'catIiIiiRestrictions', 'securityMessages', 'extraFuel', 'pcf', 'permits',
   'designator', 'swa', 'operatingPilots', 'firNotams', 'firRaw', 'natMessages', 'hazards',
-  'dispatchContact', 'volcanicAsh', 'sections', 'findings',
+  'dispatchContact', 'volcanicAsh', 'sections', 'filedNatTracks', 'routeFirs', 'findings',
 ]);
 // Extensions on core records. specialQualification: addendum (SME-2).
 // notamItems, notamsRaw (D64), briefing (SME-1) and weatherRaw (D65): addendum 3 (v0.3.0).
@@ -9615,6 +9635,66 @@ const DEFERRED_FIELDS = Object.freeze({
 const DEFERRED_STEPS = Object.freeze({ open: 'not yet read from FlightKeys packages' });
 
 // ═══════════════════════════════════════════════════════════════
+// § 2b · FINDING KEYS (v1.3.0, contract 2.7)
+// ═══════════════════════════════════════════════════════════════
+//
+// One stable key per kind of WARN this module raises itself: key → level. The number is the row of the
+// OFP Alerts table (SPEC §5.28 gives row → key → about keys → sites). The keys name no OFP format (rule 16)
+// and are never a key of nat-rules or advisory-rules. Which key is shown to the crew, in which group, order
+// and words is the shared rules' decision (D88), never this module's.
+const FINDING_CODES = Object.freeze({
+  'TKOF-ALTERNATE-MISSING':          'WARN',   // 1
+  'EXEMPTION-ALTERNATE-NOT-STATED':  'WARN',   // 2
+  'PERMIT-MISSING':                  'WARN',   // 3   about: country, permit
+  'NAT-FILED-DIFFERS':               'WARN',   // 6   about: ofp, fpl (letters, a space between)
+  'OFP-PAGES-UNREAD':                'WARN',   // 8
+  'OFP-COPIES-DIFFER':               'WARN',   // 9
+  'REVISION-UNCERTAIN':              'WARN',   // 10
+  'FLIGHT-NUMBER-UNCERTAIN':         'WARN',   // 11
+  'FPL-UNREAD':                      'WARN',   // 12
+  'AIRCRAFT-TYPE-UNKNOWN':           'WARN',   // 13
+  'WEIGHT-UNIT-ASSUMED':             'WARN',   // 14
+  'FLIGHT-DATE-DIFFERS':             'WARN',   // 15
+  'PAGE-ONE-ITEM-UNREAD':            'WARN',   // 16  about: item (DEPARTURE, DESTINATION, ALTERNATE, OUT, IN; ALTERNATE TIME with airport)
+  'FUEL-ROW-UNREAD':                 'WARN',   // 17  about: row
+  'WEIGHT-ROW-UNREAD':               'WARN',   // 18  about: row
+  'REMARKS-UNREAD':                  'WARN',   // 19
+  'CAT-REMARK-UNREAD':               'WARN',   // 20  about: airport
+  'ETOPS-ENTRY-UNCERTAIN':           'WARN',   // 21
+  'ETOPS-EXIT-OR-RULE-UNREAD':       'WARN',   // 22  about: item (EXIT, RULE TIME)
+  'ETP-TIME-UNREAD':                 'WARN',   // 23  about: etp
+  'ETOPS-ALTERNATE-WINDOW-UNREAD':   'WARN',   // 24  about: airport
+  'POR-UNCERTAIN':                   'WARN',   // 25
+  'NAV-LOG-UNREAD':                  'WARN',   // 26
+  'BRIEFING-UNREAD':                 'WARN',   // 27
+  'BRIEFING-PAGES-UNREAD':           'WARN',   // 28  about: page
+  'AIRPORT-WEATHER-MISSING':         'WARN',   // 29  about: airport
+  'NOTAMS-NOT-CUT':                  'WARN',   // 30  about: airport, or fir for a FIR block; {} for Company NOTAMs
+  'WEATHER-LINES-UNPLACED':          'WARN',   // 31  about: airport
+  'EWINS-MORE-THAN-ONE':             'WARN',   // 32  about: airport
+  'CURFEW-UNCERTAIN':                'WARN',   // 33  about: airport
+  'CURFEW-UNREAD':                   'WARN',   // 34  about: airport
+  'NAT-MESSAGE-UNREAD':              'WARN',   // 35  (with the nat-rules keys of that row)
+  'MEL-LIST-UNREAD':                 'WARN',   // 37
+  'PERMIT-LIST-UNREAD':              'WARN',   // 38
+  'CREW-LIST-UNREAD':                'WARN',   // 39
+  'LANDING-EXPIRY-UNREAD':           'WARN',   // 40
+  'PERFORMANCE-REPORT-INCOMPLETE':   'WARN',   // 41
+  'WAKE-UNREAD':                     'WARN',   // 42
+  'FLIGHT-DATE-UNREAD':              'WARN',   // 43
+  'SPECIAL-QUALIFICATION-DIFFERS':   'WARN',   // 44
+  'PAGE-MARGIN-LINE':                'WARN',   // 45  about: page
+  'AIRPORT-BLOCK-TWICE':             'WARN',   // 46  about: airport
+  'FIR-NOTAMS-KEPT-TWICE':           'WARN',   // 47  about: count
+  'NAT-OTHER-DIRECTION-ONLY':        'WARN',   // 48  about: printed, tmi, flight
+  'NAT-MESSAGE-TWICE':               'WARN',   // 49  about: tmi, count
+  'MEL-NOTE-LAYOUT':                 'WARN',   // 50  about: item
+  'SLOT-UNREAD':                     'WARN',   // 61
+  'EXEMPTION-UNREAD':                'WARN',   // 62
+  'AIRPORT-NOTAMS-MISSING':          'WARN',   // 63  about: airport
+});
+
+// ═══════════════════════════════════════════════════════════════
 // § 3 · PATTERNS (FlightKeys release, structure per field map v1.1)
 // ═══════════════════════════════════════════════════════════════
 
@@ -9632,6 +9712,8 @@ const PATTERNS = {
   // the 3-letter code may be absent ("IIII/ NAME", L22) — the correct rule,
   // not the NavBlue template (NB-F1).
   APT_LINE:        /^(ORIG|DEST|PALT|SALT|RAPT|RALT|TALT)\s+([A-Z]{4})\/([A-Z0-9]{3})?(?:\s+(.*?))?\s+([NS]\d{5}[EW]\d{6})\s+(\d{4})Z\s*$/,
+  // v1.3.0 (F-145): the start of a page 1 alternate line, readable or not; the ICAO code may be glued to the keyword
+  P1_ALT_START:    /^\s*(PALT|SALT|RAPT|RALT|TALT)(?:\b|(?=[A-Z]{4}\/))/,
   // Fuel table row, first column (rows 9–16): "NAME nnnnnn [HH.MM] …"
   FUEL_ROW:        /^(TRIP|CONT|ALT1|FRES|ADD\.AL|ADD\.LD|PCF|BALST|MINF|EXTRA|TOF|TAXI|BLOCK|REMF)\s+(\d{3,7})(?:\s+(\d{2})\.(\d{2}))?(?=\s|$)/,
   // Row 17: MINF second column (POR)-DEST — "MINF nnnnnn HH.MM .... nnnnnn HH.MM …"
@@ -10009,7 +10091,7 @@ function _emptyExtensions() {
     revision: null, companyNotams: [], ofpRemarks: [], fplEquipment: null,
     catIiIiiRestrictions: [], securityMessages: [], extraFuel: null, pcf: null, permits: [],
     designator: '', swa: null, operatingPilots: null, firNotams: [], firRaw: [], natMessages: [], hazards: [], dispatchContact: null,
-    volcanicAsh: null, sections: [], findings: [],
+    volcanicAsh: null, sections: [], filedNatTracks: { ofp: [], fpl: [] }, routeFirs: [], findings: [],
   };
 }
 
@@ -10024,7 +10106,9 @@ function parseFlightKeys(input, options) {
   if (typeof text !== 'string' || !text.trim()) return null;
   const opts = options && typeof options === 'object' ? options : {};
   const findings = [];
-  const add = (level, field, message) => findings.push({ level, field, message });
+  // v1.3.0: a WARN carries its key and the values it is about (contract 2.7, § 2b); an INFO stays { level, field, message }.
+  const add = (level, field, message, code, about) => findings.push(level === 'WARN'
+    ? { level, field, message, code, about: Object.assign({}, about) } : { level, field, message });
 
   const out = _emptyCore(text);
   const ext = _emptyExtensions();
@@ -10032,8 +10116,8 @@ function parseFlightKeys(input, options) {
   // ── Inputs ──────────────────────────────────────────────────────────
   const pagesIn = Array.isArray(input.pages) ? input.pages : null;
   const textPages = _textPages(text);
-  if (!pagesIn) add('WARN', 'input', 'positioned items (input.pages) not supplied; read from text only');
-  else if (pagesIn.length !== textPages.length) add('WARN', 'input', `input.pages has ${pagesIn.length} pages, the text ${textPages.length}`);
+  if (!pagesIn) add('WARN', 'input', 'positioned items (input.pages) not supplied; read from text only', 'OFP-PAGES-UNREAD');
+  else if (pagesIn.length !== textPages.length) add('WARN', 'input', `input.pages has ${pagesIn.length} pages, the text ${textPages.length}`, 'OFP-PAGES-UNREAD');
 
   // The FPL block is read from the release (first copy) only, never from the first
   // "(FPL-" anywhere in the package (5b-1 QA F4): an FPL quoted in a Company NOTAM or
@@ -10042,21 +10126,21 @@ function parseFlightKeys(input, options) {
   const rel = copies[0] || null;
   const fplMod = opts.icaoFpl && typeof opts.icaoFpl.parseIcaoFpl === 'function' ? opts.icaoFpl : null;
   const fpl = fplMod ? fplMod.parseIcaoFpl(rel ? rel.lines.join('\n') : '') : null;
-  if (!fplMod) add('WARN', 'icaoFpl', 'icao-fpl module not supplied: aircraft type, wake and FPL date not read');
-  else if (!fpl.found) add('WARN', 'icaoFpl', 'no ICAO flight plan (FPL) block found in the release');
-  else if (!fpl.complete) add('WARN', 'icaoFpl', 'ICAO flight plan block incomplete: field 18 (DOF) not read');
+  if (!fplMod) add('WARN', 'icaoFpl', 'icao-fpl module not supplied: aircraft type, wake and FPL date not read', 'FPL-UNREAD');
+  else if (!fpl.found) add('WARN', 'icaoFpl', 'no ICAO flight plan (FPL) block found in the release', 'FPL-UNREAD');
+  else if (!fpl.complete) add('WARN', 'icaoFpl', 'ICAO flight plan block incomplete: field 18 (DOF) not read', 'FPL-UNREAD');
   const acp = opts.aircraftProfile && typeof opts.aircraftProfile === 'object' ? opts.aircraftProfile : null;
   if (!acp) add('INFO', 'aircraftProfile', 'aircraft-profile module not supplied');
 
   // ── Release ─────────────────────────────────────────────────────────
   if (!rel) {
-    add('WARN', 'release', 'no FlightKeys release (OPERATIONAL FLIGHT PLAN pages with a FUFI footer) found');
+    add('WARN', 'release', 'no FlightKeys release (OPERATIONAL FLIGHT PLAN pages with a FUFI footer) found', 'OFP-PAGES-UNREAD');
   } else {
-    if (!rel.complete) add('WARN', 'release', `release incomplete: ${rel.pages.length} of ${rel.of} pages`);
+    if (!rel.complete) add('WARN', 'release', `release incomplete: ${rel.pages.length} of ${rel.of} pages`, 'OFP-PAGES-UNREAD');
     if (copies.length > 1) {
       const same = copies.every(c => c.lines.length === rel.lines.length && c.lines.every((l, i) => l === rel.lines[i]));
       add(same ? 'INFO' : 'WARN', 'release',
-        `release printed ${copies.length} times; ${same ? 'copies identical' : 'copies DIFFER — the first copy is read'}`);
+        `release printed ${copies.length} times; ${same ? 'copies identical' : 'copies DIFFER — the first copy is read'}`, 'OFP-COPIES-DIFFER');
     }
   }
   const p1 = rel ? rel.pages[0].body : [];
@@ -10074,6 +10158,7 @@ function parseFlightKeys(input, options) {
   _readHazards(ctx);       // § 7b (v0.4.0): hazards[] (O-45)
   _readVolcanicAsh(ctx);   // § 7b (v1.1.0): volcanicAsh (O-169)
   _readNat(ctx);          // § 7b (v0.4.0): natMessages[], natTrack (row 42; O-42, O-43); v1.0.0: NAT findings (O-68)
+  _readNatFacts(ctx);      // § 7b (v1.3.0): filedNatTracks, routeFirs
   _readSections(ctx);      // § 7 (v0.3.0): sections[] (rows 37, 38); PACOTS (v0.4.0, O-44)
 
   // ── Deferred fields: explicit empties, one INFO each ───────────────
@@ -10100,14 +10185,14 @@ function _readIdentity(ctx) {
     out.fltNum = idM[1] + idM[2] + '/' + idM[3];
     ext.designator = idM[1];
     if (fplId && fplId !== idM[1] + idM[2]) {
-      add('WARN', 'fltNum', 'release flight number and FPL flight ID differ; the release number is used');
+      add('WARN', 'fltNum', 'release flight number and FPL flight ID differ; the release number is used', 'FLIGHT-NUMBER-UNCERTAIN');
     }
   } else if (/^[A-Z]{2,3}\d{1,5}$/.test(fplId)) {
     out.fltNum = fplId;
     ext.designator = fplId.replace(/\d+$/, '');
-    add('WARN', 'fltNum', 'release identity line not found; flight number from the FPL (no day suffix)');
+    add('WARN', 'fltNum', 'release identity line not found; flight number from the FPL (no day suffix)', 'FLIGHT-NUMBER-UNCERTAIN');
   } else {
-    add('WARN', 'fltNum', 'flight number not found in the release or the FPL');
+    add('WARN', 'fltNum', 'flight number not found in the release or the FPL', 'FLIGHT-NUMBER-UNCERTAIN');
   }
   if (ext.designator && acp && acp.CALLSIGN_INDEX && typeof acp.CALLSIGN_INDEX === 'object'
       && !Object.prototype.hasOwnProperty.call(acp.CALLSIGN_INDEX, ext.designator)) {
@@ -10116,9 +10201,9 @@ function _readIdentity(ctx) {
 
   // Aircraft type and wake: FPL field 9 through icao-fpl (as NavBlue reads FPL 9).
   if (fpl && fpl.aircraftType) out.acftType = fpl.aircraftType;
-  else if (fpl) add('WARN', 'acftType', 'aircraft type not read from the FPL');
+  else if (fpl) add('WARN', 'acftType', 'aircraft type not read from the FPL', 'AIRCRAFT-TYPE-UNKNOWN');
   if (fpl && fpl.wake) out.isHeavy = fpl.wake === 'H' || fpl.wake === 'J';
-  else if (fpl) add('WARN', 'isHeavy', 'wake category not read from the FPL');
+  else if (fpl) add('WARN', 'isHeavy', 'wake category not read from the FPL', 'WAKE-UNREAD');
   if (out.acftType && acp && acp.AIRCRAFT_DATA && typeof acp.AIRCRAFT_DATA === 'object'
       && !Object.prototype.hasOwnProperty.call(acp.AIRCRAFT_DATA, out.acftType)) {
     add('INFO', 'acftType', `aircraft type ${out.acftType} is not in the aircraft table`);
@@ -10128,7 +10213,7 @@ function _readIdentity(ctx) {
   let wu = null;
   for (const l of p1) { const m = PATTERNS.TYPE_LINE.exec(l); if (m) { wu = m[1]; break; } }
   if (wu) out.weightUnit = wu.charAt(0) === 'K' ? 'KGS' : 'LBS';
-  else add('WARN', 'weightUnit', 'weight unit not found on the OFP type line; KGS assumed (NavBlue default)');
+  else add('WARN', 'weightUnit', 'weight unit not found on the OFP type line; KGS assumed (NavBlue default)', 'WEIGHT-UNIT-ASSUMED');
 
   // Date (row 4, D57): ONLY the FPL DOF (icao-fpl, a real calendar date) or
   // the OFP header date on the identity line, checked as a real date. Never
@@ -10137,20 +10222,20 @@ function _readIdentity(ctx) {
   if (idM) {
     const dd = +idM[6], mon = MONTHS[idM[7]], yy = 2000 + (+idM[8]);
     if (mon !== undefined && _isRealDate(yy, mon + 1, dd)) hdrISO = `${yy}-${_pad2(mon + 1)}-${_pad2(dd)}`;
-    else add('WARN', 'flightDateISO', 'OFP header date is not a real date');
+    else add('WARN', 'flightDateISO', 'OFP header date is not a real date', 'FLIGHT-DATE-UNREAD');
   }
   const fplFiled = !!(fpl && fpl.other && Object.prototype.hasOwnProperty.call(fpl.other, 'DOF'));
   const dofISO = fpl && /^\d{4}-\d{2}-\d{2}$/.test(fpl.dof) ? fpl.dof : '';
-  if (fplFiled && !dofISO) add('WARN', 'flightDateISO', 'FPL DOF is not a real date');
+  if (fplFiled && !dofISO) add('WARN', 'flightDateISO', 'FPL DOF is not a real date', 'FLIGHT-DATE-UNREAD');
   let iso = '';
   if (dofISO) {
     iso = dofISO;
-    if (hdrISO && hdrISO !== dofISO) add('WARN', 'flightDateISO', 'FPL DOF and OFP header date differ; the DOF is used');
+    if (hdrISO && hdrISO !== dofISO) add('WARN', 'flightDateISO', 'FPL DOF and OFP header date differ; the DOF is used', 'FLIGHT-DATE-DIFFERS');
   } else if (hdrISO) {
     iso = hdrISO;
     add('INFO', 'flightDateISO', 'no valid FPL DOF; date from the OFP header');
   } else {
-    add('WARN', 'flightDateISO', 'no valid flight date (FPL DOF or OFP header): left empty');
+    add('WARN', 'flightDateISO', 'no valid flight date (FPL DOF or OFP header): left empty', 'FLIGHT-DATE-UNREAD');
   }
   if (iso) {
     out.flightDateISO = iso;
@@ -10173,32 +10258,41 @@ function _qByPosition(ctx, pdfPage, keyword, latlon) {
   return null;
 }
 
+// v1.3.0: what a page 1 airport line with an unreadable time is about: the departure line prints OUT, the
+// destination line IN; any other line is an alternate's (then the airport is named too).
+const _pageOneTime = (kw, icao) => (kw === 'ORIG' ? { item: 'OUT' } : kw === 'DEST' ? { item: 'IN' } : { item: 'ALTERNATE TIME', airport: icao });
+
 // ── Airports and times (rows 5–8a; SME-1, SME-2; D55) ──────────────────
 function _readAirports(ctx) {
   const { out, add, p1, rel } = ctx;
   const lines = [];
   for (const l of p1) {
     const m = PATTERNS.APT_LINE.exec(l);
-    if (!m) continue;
+    if (!m) {
+      // v1.3.0 (F-145, O-TBD-5-12 = A): an alternate line that cannot be read is told; no value is guessed
+      const alt = PATTERNS.P1_ALT_START.exec(l);
+      if (alt) add('WARN', 'altData', `${alt[1]} line on OFP page 1 not read: that alternate is missing`, 'PAGE-ONE-ITEM-UNREAD', { item: 'ALTERNATE' });
+      continue;
+    }
     let name = (m[4] || '').trim();
     let q = false;
     if (/(?:^|\s)Q$/.test(name)) { q = true; name = name.replace(/\s*Q$/, '').trim(); }
     const pos = rel ? _qByPosition(ctx, rel.pages[0].pdfPage, m[1], m[5]) : null;
     if (pos !== null && pos !== q) {
-      add('WARN', 'specialQualification', `${m[2]}: Q token read from positions (${pos}) differs from the text (${q}); positions used`);
+      add('WARN', 'specialQualification', `${m[2]}: Q token read from positions (${pos}) differs from the text (${q}); positions used`, 'SPECIAL-QUALIFICATION-DIFFERS');
       q = pos;
     }
     let hhmm = m[6];
-    if (_hhmmToMins(hhmm) === null) { add('WARN', m[1], `${m[2]}: time ${hhmm}Z is not a clock time`); hhmm = ''; }
+    if (_hhmmToMins(hhmm) === null) { add('WARN', m[1], `${m[2]}: time ${hhmm}Z is not a clock time`, 'PAGE-ONE-ITEM-UNREAD', _pageOneTime(m[1], m[2])); hhmm = ''; }
     lines.push({ kw: m[1], icao: m[2], iata: m[3] || '', q, hhmm });
     if (!ctx.p1Icaos.includes(m[2])) ctx.p1Icaos.push(m[2]);
   }
   const first = kw => lines.find(a => a.kw === kw) || null;
   const orig = first('ORIG'), dest = first('DEST');
   if (orig) { out.origIcao = orig.icao; out.offFromOFP = orig.hhmm; }
-  else add('WARN', 'origIcao', 'ORIG line not found on OFP page 1');
+  else add('WARN', 'origIcao', 'ORIG line not found on OFP page 1', 'PAGE-ONE-ITEM-UNREAD', { item: 'DEPARTURE' });
   if (dest) { out.destIcao = dest.icao; out.etaDest = dest.hhmm; }
-  else add('WARN', 'destIcao', 'DEST line not found on OFP page 1');
+  else add('WARN', 'destIcao', 'DEST line not found on OFP page 1', 'PAGE-ONE-ITEM-UNREAD', { item: 'DESTINATION' });
   for (const a of lines) {
     if (!a.iata) add('INFO', a.kw, `${a.icao} has no 3-letter code on OFP page 1`);
   }
@@ -10254,7 +10348,7 @@ function _readFuel(ctx) {
   }
   const num = r => String(parseInt(r.fuel, 10));   // NavBlue form: leading zeros dropped
   const mins = r => (r && r.hh !== undefined && +r.mm < 60) ? (+r.hh) * 60 + (+r.mm) : null;
-  const need = (key, field) => { if (!rows[key]) add('WARN', field, `${key} row not found in the OFP page-1 fuel table`); return rows[key]; };
+  const need = (key, field) => { if (!rows[key]) add('WARN', field, `${key} row not found in the OFP page-1 fuel table`, 'FUEL-ROW-UNREAD', { row: key }); return rows[key]; };
   let r;
   if ((r = need('BLOCK', 'blockFuelRaw'))) out.blockFuelRaw = num(r);
   if ((r = need('MINF', 'minfFuelRaw'))) {
@@ -10281,7 +10375,7 @@ function _readWeights(ctx) {
   const w = (re, a, b, field) => {
     const m = first(re);
     if (m) { out[a] = parseInt(m[1], 10); out[b] = parseInt(m[2], 10); }
-    else add('WARN', field, `${field.replace(/Actual$/, '').toUpperCase()} row not found in the OFP page-1 weight table`);
+    else add('WARN', field, `${field.replace(/Actual$/, '').toUpperCase()} row not found in the OFP page-1 weight table`, 'WEIGHT-ROW-UNREAD', { row: field.replace(/Actual$/, '').toUpperCase() });
     return m;
   };
   w(PATTERNS.ZFW, 'zfwActual', 'zfwLimit', 'zfwActual');
@@ -10303,7 +10397,7 @@ function _readRemarksItems(ctx) {
   const { out, add, rel } = ctx;
   const lines = rel ? rel.lines : [];
   const s = lines.findIndex(l => PATTERNS.REMARKS_START.test(l));
-  if (s === -1) { if (rel) add('WARN', 'dotExemption', 'Remarks block not found in the release: not read'); return; }
+  if (s === -1) { if (rel) add('WARN', 'dotExemption', 'Remarks block not found in the release: not read', 'REMARKS-UNREAD'); return; }
   let e = lines.findIndex((l, i) => i > s && PATTERNS.REMARKS_END.test(l));
   if (e === -1) e = lines.length;
   const rem = lines.slice(s + 1, e).join('\n');
@@ -10318,7 +10412,7 @@ function _readRemarksItems(ctx) {
     if (ex) {
       const alt = PATTERNS.EXEMPTION_ALT.test(rem);
       out.dotExemption = { number: 'Exemption ' + ex[1], restrictions: alt ? "ALT REQ'D" : null, altRequired: alt };
-      if (!alt) add('WARN', 'dotExemption', 'exemption printed without "ALTERNATE AIRPORT REQUIRED"');
+      if (!alt) add('WARN', 'dotExemption', 'exemption printed without "ALTERNATE AIRPORT REQUIRED"', 'EXEMPTION-ALTERNATE-NOT-STATED');
     }
   }
 
@@ -10374,13 +10468,13 @@ const _hhmm = mins => `${_pad2(Math.floor(mins / 60))}:${_pad2(mins % 60)}`;
 function _readRoutePoints(ctx) {
   const { out, add, p1, rel } = ctx;
   const nav = ctx.nav;
-  if (rel && !nav.length) add('WARN', 'navLog', 'nav log not found in the release');
+  if (rel && !nav.length) add('WARN', 'navLog', 'nav log not found in the release', 'NAV-LOG-UNREAD');
   const find = re => nav.find(r => re.test(r.label)) || null;
 
   // Row 34: TOC — TOT-T of the first "<AWY> TOC" row.
   const toc = find(PATTERNS.NAVLOG_TOC);
   if (toc && toc.tot !== null) out.tocOffsetMins = toc.tot;
-  else if (nav.length) add('WARN', 'tocOffsetMins', 'no TOC row with a TOT-T in the nav log');
+  else if (nav.length) add('WARN', 'tocOffsetMins', 'no TOC row with a TOT-T in the nav log', 'NAV-LOG-UNREAD');
 
   // Row 39 (SC): ETOPS entry from the OFP p1 type line (HH.MM → "HH:MM", the
   // NavBlue form); cross-checked with the nav-log (E.ENT) TOT-T.
@@ -10390,22 +10484,22 @@ function _readRoutePoints(ctx) {
   if (ee && +ee[2] < 60) {
     out.etopsEntryMins = (+ee[1]) * 60 + (+ee[2]);
     out.etopsEntry = ee[1] + ':' + ee[2];
-    if (eent && eent.tot !== null && eent.tot !== out.etopsEntryMins) add('WARN', 'etopsEntry', 'ETOPS entry on OFP page 1 and the nav-log (E.ENT) time differ; page 1 is used');
-    if (!eent) add('WARN', 'etopsEntry', 'ETOPS entry on OFP page 1 but no (E.ENT) row in the nav log');
+    if (eent && eent.tot !== null && eent.tot !== out.etopsEntryMins) add('WARN', 'etopsEntry', 'ETOPS entry on OFP page 1 and the nav-log (E.ENT) time differ; page 1 is used', 'ETOPS-ENTRY-UNCERTAIN');
+    if (!eent) add('WARN', 'etopsEntry', 'ETOPS entry on OFP page 1 but no (E.ENT) row in the nav log', 'ETOPS-ENTRY-UNCERTAIN');
   } else if (eent && eent.tot !== null) {
     out.etopsEntryMins = eent.tot;
     out.etopsEntry = _hhmm(eent.tot);
-    add('WARN', 'etopsEntry', 'no ETOPS entry on OFP page 1; the nav-log (E.ENT) time is used');
+    add('WARN', 'etopsEntry', 'no ETOPS entry on OFP page 1; the nav-log (E.ENT) time is used', 'ETOPS-ENTRY-UNCERTAIN');
   }
   // Exit: the type line if it ever carries it, else the nav-log (E.EXT) TOT-T (as NavBlue).
   const ex = PATTERNS.ETOPS_EXIT.exec(typeLine);
   const eext = find(PATTERNS.NAVLOG_EEXT);
   if (ex && +ex[2] < 60) { out.etopsExitMins = (+ex[1]) * 60 + (+ex[2]); out.etopsExit = ex[1] + ':' + ex[2]; }
   else if (eext && eext.tot !== null) { out.etopsExitMins = eext.tot; out.etopsExit = _hhmm(eext.tot); }
-  if (out.etopsEntry && !out.etopsExit) add('WARN', 'etopsExit', 'ETOPS entry without an exit');
+  if (out.etopsEntry && !out.etopsExit) add('WARN', 'etopsExit', 'ETOPS entry without an exit', 'ETOPS-EXIT-OR-RULE-UNREAD', { item: 'EXIT' });
   // Spec: "Critical Fuel Scenario ETOPS 60/nnn".
   for (const l of rel ? rel.lines : []) { const m = PATTERNS.ETOPS_SPEC.exec(l); if (m) { out.etopsSpec = m[1]; break; } }
-  if (out.etopsEntry && !out.etopsSpec) add('WARN', 'etopsSpec', 'ETOPS entry without a "Critical Fuel Scenario ETOPS" spec');
+  if (out.etopsEntry && !out.etopsSpec) add('WARN', 'etopsSpec', 'ETOPS entry without a "Critical Fuel Scenario ETOPS" spec', 'ETOPS-EXIT-OR-RULE-UNREAD', { item: 'RULE TIME' });
 
   // Row 40: POR — OFP p1 "POR: <WPT>[+nnNM] HH.MM"; the nav-log row
   // "(POR) AT <WPT>[+nnNM]" gives its lat/long. A fix-plus-distance POR is
@@ -10417,20 +10511,20 @@ function _readRoutePoints(ctx) {
   let tok = '', mins = null;
   if (pp && +pp[3] < 60) {
     tok = pp[1]; mins = (+pp[2]) * 60 + (+pp[3]);
-    if (!pr) add('WARN', 'porWpt', 'POR on OFP page 1 but no (POR) row in the nav log');
+    if (!pr) add('WARN', 'porWpt', 'POR on OFP page 1 but no (POR) row in the nav log', 'POR-UNCERTAIN');
     else {
-      if (prTok !== tok) add('WARN', 'porWpt', 'POR on OFP page 1 and in the nav log differ; page 1 is used');
-      if (pr.tot !== null && pr.tot !== mins) add('WARN', 'porOffsetMins', 'POR time on OFP page 1 and the nav-log TOT-T differ; page 1 is used');
+      if (prTok !== tok) add('WARN', 'porWpt', 'POR on OFP page 1 and in the nav log differ; page 1 is used', 'POR-UNCERTAIN');
+      if (pr.tot !== null && pr.tot !== mins) add('WARN', 'porOffsetMins', 'POR time on OFP page 1 and the nav-log TOT-T differ; page 1 is used', 'POR-UNCERTAIN');
     }
   } else if (pr) {
     tok = prTok; mins = pr.tot;
-    add('WARN', 'porWpt', 'no POR on OFP page 1; the nav-log (POR) row is used');
+    add('WARN', 'porWpt', 'no POR on OFP page 1; the nav-log (POR) row is used', 'POR-UNCERTAIN');
   }
   if (tok) {
     out.porOffsetMins = mins;
     if (/\+\d+NM$/.test(tok)) {
       out.porWpt = pr && prTok === tok ? `(${tok}) ${pr.lat} ${pr.lon}` : `(${tok})`;
-      if (!(pr && prTok === tok)) add('WARN', 'porWpt', 'POR lat/long not found in the nav log');
+      if (!(pr && prTok === tok)) add('WARN', 'porWpt', 'POR lat/long not found in the nav log', 'POR-UNCERTAIN');
     } else out.porWpt = tok;
   }
 }
@@ -10463,7 +10557,7 @@ function _readCfs(ctx) {
     const pt = { name: sc.name, lat: sc.lat, lon: sc.lon };
     const nr = ctx.nav.find(r => { const m = PATTERNS.NAVLOG_ETP.exec(r.label); return m && m[2] === sc.name; });
     if (nr && nr.tot !== null && nr.tot > 0 && nr.tot < 24 * 60) pt.elapsedMins = nr.tot;
-    else add('WARN', 'etpPoints', `${sc.name}: no nav-log TOT-T found`);
+    else add('WARN', 'etpPoints', `${sc.name}: no nav-log TOT-T found`, 'ETP-TIME-UNREAD', { etp: sc.name });
     out.etpPoints.push(pt);
   }
   // CFS alternates: the ETP airports first (NavBlue order: return, continue),
@@ -10474,7 +10568,7 @@ function _readCfs(ctx) {
       for (const icao of sc.apts) {
         if (cfs.find(c => c.icao === icao)) continue;
         const wxWindow = sc.win[icao] || null;
-        if (!wxWindow) add('WARN', 'altData', `${icao} (${sc.name}): no weather window in its scenario table`);
+        if (!wxWindow) add('WARN', 'altData', `${icao} (${sc.name}): no weather window in its scenario table`, 'ETOPS-ALTERNATE-WINDOW-UNREAD', { airport: icao });
         cfs.push({ icao, wxWindow, etpName: sc.name });
       }
     }
@@ -10653,7 +10747,7 @@ function _readCrew(ctx) {
   const lines = rel ? rel.lines : [];
   const s = _idx(lines, PATTERNS.CREW_START);
   if (s === -1) {
-    if (rel) add('WARN', 'crewMembers', 'crew list ("Fit for Duty Affirmation") not found in the release');
+    if (rel) add('WARN', 'crewMembers', 'crew list ("Fit for Duty Affirmation") not found in the release', 'CREW-LIST-UNREAD');
     return;
   }
   let e = _idx(lines, PATTERNS.CREW_STOP, s + 1);
@@ -10680,10 +10774,10 @@ function _readCrew(ctx) {
       out.crewMembers.push(lastPilot);
       pilots.push(lastPilot);
     } else if ((m = PATTERNS.CREW_EXPIRY.exec(l))) {
-      if (!lastPilot || lastPilot.toLndgExpiry !== null) { add('WARN', 'crewMembers', 'TO/LNDG Expiry line without a pilot line above it'); continue; }
+      if (!lastPilot || lastPilot.toLndgExpiry !== null) { add('WARN', 'crewMembers', 'TO/LNDG Expiry line without a pilot line above it', 'LANDING-EXPIRY-UNREAD'); continue; }
       if (!m[1]) { lastPilot.toLndgExpiry = 'Not Reported'; blank++; }
       else if (_isoReal(m[1])) lastPilot.toLndgExpiry = m[1];
-      else { lastPilot.toLndgExpiry = 'Not Reported'; add('WARN', 'crewMembers', `TO/LNDG Expiry "${m[1]}" is not a date: Not Reported`); }
+      else { lastPilot.toLndgExpiry = 'Not Reported'; add('WARN', 'crewMembers', `TO/LNDG Expiry "${m[1]}" is not a date: Not Reported`, 'LANDING-EXPIRY-UNREAD'); }
     } else if ((m = PATTERNS.CREW_OTHER.exec(l))) {
       if (m[1] === 'DH' || m[1] === 'JS') {
         const n = nameParts(m[3]);
@@ -10691,10 +10785,10 @@ function _readCrew(ctx) {
       } else notCrew[m[1]] = (notCrew[m[1]] || 0) + 1;
       lastPilot = null;
     } else if (PATTERNS.CREW_ANY_ROLE.test(l) && !PATTERNS.CREW_HDR.test(l)) {
-      add('WARN', 'crewMembers', 'a crew line in the release was not read (unknown role or form)');
+      add('WARN', 'crewMembers', 'a crew line in the release was not read (unknown role or form)', 'CREW-LIST-UNREAD');
     }
   }
-  for (const p of pilots) if (p.toLndgExpiry === null) { p.toLndgExpiry = 'Not Reported'; add('WARN', 'crewMembers', 'pilot printed without a TO/LNDG Expiry line: Not Reported'); }
+  for (const p of pilots) if (p.toLndgExpiry === null) { p.toLndgExpiry = 'Not Reported'; add('WARN', 'crewMembers', 'pilot printed without a TO/LNDG Expiry line: Not Reported', 'LANDING-EXPIRY-UNREAD'); }
   const nc = Object.keys(notCrew).sort().map(k => `${k} ${notCrew[k]}`);
   if (nc.length) add('INFO', 'crewMembers', `crew lines not returned as crew (not shown): ${nc.join(', ')}`);
   if (blank) add('INFO', 'crewMembers', `TO/LNDG Expiry blank for ${blank} pilot(s): "Not Reported"`);
@@ -10702,8 +10796,8 @@ function _readCrew(ctx) {
   // D62: the number of operating pilots, for the crew rest module (no names).
   if (pilots.length) {
     ext.operatingPilots = pilots.length;
-    if (pilots.length < 2 || pilots.length > 4) add('WARN', 'operatingPilots', `${pilots.length} operating pilot(s) printed; 2, 3 or 4 expected`);
-  } else add('WARN', 'operatingPilots', 'no operating pilot found in the crew list');
+    if (pilots.length < 2 || pilots.length > 4) add('WARN', 'operatingPilots', `${pilots.length} operating pilot(s) printed; 2, 3 or 4 expected`, 'CREW-LIST-UNREAD');
+  } else add('WARN', 'operatingPilots', 'no operating pilot found in the crew list', 'CREW-LIST-UNREAD');
 }
 
 // ── MEL / CDL / DDG block (row 25; SME-4) ───────────────────────────────
@@ -10732,7 +10826,7 @@ function _readMelBlock(ctx, from, to) {
     } else if (inAdhoc) {
       adhoc.push(i);
     } else if (!cur) {
-      add('WARN', 'ddgItems', 'a line in the MEL/CDL block before any item was not read');
+      add('WARN', 'ddgItems', 'a line in the MEL/CDL block before any item was not read', 'MEL-LIST-UNREAD');
     } else if (PATTERNS.MEL_NOTE.test(l)) {
       note = { text: l, indent: 1, at: i };
       cur.notes.push(note);
@@ -10746,7 +10840,7 @@ function _readMelBlock(ctx, from, to) {
       const nx = _lineX(ctx, pos[n.at].page, lines[n.at]);
       if (ix === null || nx === null) continue;
       const ind = nx > ix + 2 ? 1 : 0;
-      if (ind !== n.indent) { add('WARN', 'ddgItems', `${it.code}: a note is not indented in the positioned items; indent ${ind} used`); n.indent = ind; }
+      if (ind !== n.indent) { add('WARN', 'ddgItems', `${it.code}: a note is not indented in the positioned items; indent ${ind} used`, 'MEL-NOTE-LAYOUT', { item: it.code }); n.indent = ind; }
     }
   }
   // CAT II/III restrictions printed by the MEL (SME-10): notes, else the item title.
@@ -10897,7 +10991,7 @@ function _readRemarks(ctx, from, to) {
         if (item) station.cur = { text: t, item: null, record: null };
         if (item && airport) {
           const fleet = station.subFleet || station.fleet || null;
-          if (fleet && !acFleet && !fleetWarned) { add('WARN', 'airportData', `aircraft type ${out.acftType || '(none)'} has no known fleet: fleet restrictions attached unfiltered`); fleetWarned = true; }
+          if (fleet && !acFleet && !fleetWarned) { add('WARN', 'airportData', `aircraft type ${out.acftType || '(none)'} has no known fleet: fleet restrictions attached unfiltered`, 'AIRCRAFT-TYPE-UNKNOWN'); fleetWarned = true; }
           const applies = !fleet || !acFleet || fleet === acFleet;
           station.cur.item = { text: t, heading: station.heading, subHeading, fleet, applies, page: pos[i].page, line: pos[i].line };
           (station.items = station.items || []).push(station.cur.item);
@@ -10963,7 +11057,7 @@ function _readRemarks(ctx, from, to) {
       continue;
     }
     const m = PATTERNS.CAT_AUTH.exec(t);
-    if (!m) { add('WARN', 'catIiIiiApproaches', `${am[1]}: CAT II/III line not read`); continue; }
+    if (!m) { add('WARN', 'catIiIiiApproaches', `${am[1]}: CAT II/III line not read`, 'CAT-REMARK-UNREAD', { airport: am[1] }); continue; }
     (cat[m[1]] = cat[m[1]] || []).push({ cat: m[2], rwys: m[3] ? m[3].trim() : 'ALL RUNWAYS' });
   }
   out.catIiIiiApproaches = Object.keys(cat).length ? cat : null;
@@ -10979,7 +11073,7 @@ function _readRemarks(ctx, from, to) {
     // SME-18: a takeoff alternate required (for this fleet) at the departure airport, none listed.
     if (st.icao === out.origIcao && st.items.some(it => it.applies && PATTERNS.TKOF_ALT_REQ.test(it.text))
         && !out.altData.some(a => a.role === 'TKOF ALT')) {
-      add('WARN', 'altData', `${st.icao}: the station restriction requires a takeoff alternate; the release lists none`);
+      add('WARN', 'altData', `${st.icao}: the station restriction requires a takeoff alternate; the release lists none`, 'TKOF-ALTERNATE-MISSING');
     }
   }
   if (skipped) add('INFO', 'airportData', `${skipped} station-restriction line(s) under another fleet's sub-heading not attached (aircraft ${out.acftType})`);
@@ -11024,6 +11118,50 @@ function _readRemarks(ctx, from, to) {
   }
 }
 
+// ── Slot and exemption remarks that are not read (v1.3.0; F-137, F-138) ──
+// rows 29 and 30 (_readRemarksItems) read two exemption forms and six wheels-up forms. A remark that speaks of
+// a slot (WHEELS UP, SLOT, CTOT) or of an EXEMPTION and holds none of the known forms is told with a WARN: the
+// value is not read here, and slotTime / dotExemption stay as they are. Each ofpRemarks record is judged on its
+// own, so an unread remark beside a read one is told too. Because two printed lines can be one record, a record
+// with a known form is judged again on what is left of it: a sentence there that names a slot with a time, or an
+// exemption with a number, is told ("DUE TO SLOT" alone is not).
+// A plain "no slot" / "slot not required" raises nothing. The list is closed, and it counts only in a sentence
+// with no time and no condition word: "NO SLOT YET", "NO SLOT AVAILABLE", "SLOT NOT REQUIRED BEFORE 1200Z" are told.
+const _SENTENCE_END = /(?<=[.!?])(?<!\b(?:ext|no|nos|nr|tel|ph|freq)\.(?=\s+\d))\s+/i;
+const _sentences = text => String(text).replace(/\s+/g, ' ').trim().split(_SENTENCE_END).filter(Boolean);
+const _UNREAD_TIME = /\b\d{4}\s*(?:Z|UTC|L|LCL|LT)?\b|\b\d{1,2}[:.]\d{2}\b/i;
+const _UNREAD_COND = /\b(?:if|unless|until|till|before|after|when|once|except|but|only|yet)\b/i;
+const _SLOT_NAME = String.raw`(?:WHEELS?[\s-]*UP|(?:TIME[\s-]*)?SLOTS?|CTOTS?)(?:\s+(?:TIMES?|RESTRICTIONS?))?`;
+const _NEEDED = String.raw`(?:REQUIRED|REQ['’]?D|REQ|NEEDED|NECESSARY|APPLICABLE)\b`;
+const _plainNo = name => new RegExp(
+  String.raw`\bNO\s+(?:(?:ATC|ATFM|CTOT|AIRPORT|DEPARTURE|DEP|ARRIVAL|ARR|TAKEOFF|LANDING|DOT|FAA)\s+)?${name}(?:(?:\s+(?:IS|ARE))?\s+${_NEEDED}|(?=\s*(?:[.,;!]|$)))`
+  + String.raw`|\b${name}(?:\s+(?:IS|ARE))?\s+(?:NOT|NO\s+LONGER)\s+${_NEEDED}`
+  + String.raw`|\b${name}\s*[:\-]\s*(?:NONE|NIL|N\/A)(?![A-Z])`, 'gi');
+const UNREAD_REMARKS = Object.freeze([
+  { field: 'slotTime', code: 'SLOT-UNREAD', what: 'a slot or wheels-up time',
+    word: new RegExp(String.raw`\b${_SLOT_NAME}\b`, 'i'), no: _plainNo(_SLOT_NAME), value: _UNREAD_TIME,
+    known: ['SLOT_TIME_WINDOW', 'SLOT_TIME_NOT_BEFORE', 'SLOT_TIME_BEFORE', 'SLOT_TIME_EARLIEST', 'SLOT_TIME_AT', 'SLOT_TIME_CURFEW'] },
+  { field: 'dotExemption', code: 'EXEMPTION-UNREAD', what: 'an exemption',
+    word: /\bEXEMPTIONS?\b/i, no: _plainNo('EXEMPTIONS?'), value: /\d{3}/, known: ['DOT_EXEMPT', 'EXEMPTION_NO'] },
+]);
+function _remarkUnread(text, u) {
+  let rest = text, read = false;
+  for (const k of u.known) {
+    const re = PATTERNS[k];
+    rest = rest.replace(new RegExp(re.source, re.flags.replace('g', '') + 'g'), () => { read = true; return ' '; });
+  }
+  return _sentences(rest).some(t => {
+    if (!u.word.test(t)) return false;
+    if (read) return u.value.test(t);
+    return _UNREAD_TIME.test(t) || _UNREAD_COND.test(t) || u.word.test(t.replace(u.no, ' '));
+  });
+}
+function _unreadRemarks(ctx) {
+  for (const r of ctx.ext.ofpRemarks) for (const u of UNREAD_REMARKS) {
+    if (_remarkUnread(r.text, u)) ctx.add('WARN', u.field, `an OFP remark names ${u.what} in a form that is not read (PDF p${r.page} line ${r.line})`, u.code);
+  }
+}
+
 // ── Extra fuel and PCF (D39; SME-7) ─────────────────────────────────────
 // OFP p1 "EXTRA|PCF nnnnnn HH.MM" (first column) with the reasons the Remarks give.
 function _readFuelReasons(ctx) {
@@ -11038,14 +11176,14 @@ function _readFuelReasons(ctx) {
     const type = tanker ? 'TANKER' : reasons.some(r => PATTERNS.EXTRA_PREFUEL.test(r)) ? 'PRE-FUELED'
       : reasons.some(r => PATTERNS.EXTRA_CAPTAIN.test(r)) ? 'CAPTAIN' : '';
     ext.extraFuel = { fuel: String(parseInt(ex[2], 10)), minutes: mins(ex), unit: out.weightUnit, type, tanker, reasons };
-  } else add('WARN', 'extraFuel', 'EXTRA row not found in the OFP page-1 fuel table');
+  } else add('WARN', 'extraFuel', 'EXTRA row not found in the OFP page-1 fuel table', 'FUEL-ROW-UNREAD', { row: 'EXTRA' });
   const pc = row('PCF');
   if (pc) {
     const reasons = entries.filter(x => x.category === 'pcf').map(x => x.text);
     ext.pcf = { fuel: String(parseInt(pc[2], 10)), minutes: mins(pc), unit: out.weightUnit, reasons };
     if (+pc[2] > 0 && !reasons.length) add('INFO', 'pcf', 'PCF added with no reason printed in the Remarks');
     if (+pc[2] === 0 && reasons.length) add('INFO', 'pcf', 'a PCF reason is printed but PCF is 0');
-  } else add('WARN', 'pcf', 'PCF row not found in the OFP page-1 fuel table');
+  } else add('WARN', 'pcf', 'PCF row not found in the OFP page-1 fuel table', 'FUEL-ROW-UNREAD', { row: 'PCF' });
 }
 
 // ── Permits (row 35; Appendix B permits[]) ──────────────────────────────
@@ -11058,7 +11196,7 @@ function _readPermits(ctx) {
   if (s === -1) { if (rel) add('INFO', 'overflightPerms', 'no "Overflight/Landing Permits" heading in the release'); }
   else {
     let e = _idx(lines, PATTERNS.NAVLOG_HDR1, s + 1);
-    if (e === -1) { add('WARN', 'overflightPerms', 'permits block has no end (nav-log header not found): 20 lines read'); e = Math.min(lines.length, s + 21); }
+    if (e === -1) { add('WARN', 'overflightPerms', 'permits block has no end (nav-log header not found): 20 lines read', 'PERMIT-LIST-UNREAD'); e = Math.min(lines.length, s + 21); }
     const body = lines.slice(s + 1, e).map(l => l.trim()).filter(Boolean);
     const joined = body.join(' ').replace(/\s+/g, ' ').trim();
     out.overflightPerms = joined ? joined.substring(0, 300) : '';
@@ -11071,11 +11209,11 @@ function _readPermits(ctx) {
       if (st) {
         cur = { type: group, country: st, reference: t.slice(st.length).trim(), route: '', restriction: '', adc: '', missing: PATTERNS.PERMIT_MISSING.test(t) };
         ext.permits.push(cur);
-        if (cur.missing) add('WARN', 'permits', `${group.toLowerCase()} permit for ${st} printed as PERMIT MISSING`);
-        if (!group) add('WARN', 'permits', `${st}: permit printed before any group heading`);
+        if (cur.missing) add('WARN', 'permits', `${group.toLowerCase()} permit for ${st} printed as PERMIT MISSING`, 'PERMIT-MISSING', { country: st, permit: group });
+        if (!group) add('WARN', 'permits', `${st}: permit printed before any group heading`, 'PERMIT-LIST-UNREAD');
       } else if (cur && ro) cur.restriction = cur.restriction ? cur.restriction + ' ' + t : t;
       else if (cur) cur.route = cur.route ? cur.route + ' ' + t : t;
-      else add('WARN', 'permits', 'a line in the permits block was not read');
+      else add('WARN', 'permits', 'a line in the permits block was not read', 'PERMIT-LIST-UNREAD');
     }
   }
   // Air-defence clearances from the Remarks: with that state's permit, else on their own.
@@ -11113,7 +11251,7 @@ function _readTlr(ctx) {
   const { out, add } = ctx;
   const tl = _tlrLines(ctx);
   if (!tl.lines.length) { add('INFO', 'oeiData', 'no Takeoff and Landing Report in the package'); return; }
-  if (!tl.complete) add('WARN', 'oeiData', 'Takeoff and Landing Report incomplete');
+  if (!tl.complete) add('WARN', 'oeiData', 'Takeoff and Landing Report incomplete', 'PERFORMANCE-REPORT-INCOMPLETE');
   const t = tl.lines.join('\n');
   const sq = tl.lines.map(l => PATTERNS.TLR_SEQ.exec(l)).find(Boolean);
   ctx.tlrNumber = sq ? 'TLR-' + sq[1] : null;
@@ -11199,11 +11337,11 @@ function _readRevision(ctx) {
     copies: copies.length,
     copiesIdentical: same,
   };
-  if (!m) add('WARN', 'revision', 'release title line (RLS / REV / NOT RELEASED) not read');
+  if (!m) add('WARN', 'revision', 'release title line (RLS / REV / NOT RELEASED) not read', 'REVISION-UNCERTAIN');
   if (m && m[2]) {
     const n = String(+m[2]);
-    if (rv && rv[1] !== n + '.0') add('WARN', 'revision', `release number ${m[2]} and "Revision: ${rv[1]}" differ`);
-    if (ctx.tlrNumber && ctx.tlrNumber !== 'TLR-' + n) add('WARN', 'revision', `release number ${m[2]} and ${ctx.tlrNumber} differ`);
+    if (rv && rv[1] !== n + '.0') add('WARN', 'revision', `release number ${m[2]} and "Revision: ${rv[1]}" differ`, 'REVISION-UNCERTAIN');
+    if (ctx.tlrNumber && ctx.tlrNumber !== 'TLR-' + n) add('WARN', 'revision', `release number ${m[2]} and ${ctx.tlrNumber} differ`, 'REVISION-UNCERTAIN');
   }
 }
 
@@ -11215,15 +11353,16 @@ function _readReleasePages(ctx) {
     const lines = rel.lines;
     const rs = _idx(lines, PATTERNS.REMARKS_START);
     if (rs === -1) {
-      ctx.add('WARN', 'ofpRemarks', 'Remarks block not found in the release');
+      ctx.add('WARN', 'ofpRemarks', 'Remarks block not found in the release', 'REMARKS-UNREAD');
     } else {
       const fe0 = _idx(lines, PATTERNS.REMARKS_END, rs + 1);
       const fe = fe0 === -1 ? lines.length : fe0;
       const me0 = _idx(lines, PATTERNS.MEL_START, rs + 1);
       const me = me0 !== -1 && me0 < fe ? me0 : -1;
-      if (me === -1) ctx.add('WARN', 'ddgItems', 'MEL/CDL heading not found in the Remarks page');
+      if (me === -1) ctx.add('WARN', 'ddgItems', 'MEL/CDL heading not found in the Remarks page', 'MEL-LIST-UNREAD');
       else _readMelBlock(ctx, me + 1, fe);
       _readRemarks(ctx, rs + 1, me === -1 ? fe : me);
+      _unreadRemarks(ctx);   // v1.3.0: before the CDC records, which are outside the text rows 29 and 30 read
       // CDC attestation: after the release authorization text (field map §2.4 category table).
       if (fe0 !== -1) {
         const cs = _idx(lines, PATTERNS.CDC_START, fe0 + 1);
@@ -11246,7 +11385,7 @@ function _readReleasePages(ctx) {
           }
         }
       }
-      if (ctx.blankUnknown) ctx.add('WARN', 'ofpRemarks', `positioned items missing or not matching the text on PDF page(s) ${[...ctx.blankUnknown].sort((a, b) => a - b).join(', ')}: a printed blank line cannot be seen there, so a remark after one may be joined to the remark above it`);
+      if (ctx.blankUnknown) ctx.add('WARN', 'ofpRemarks', `positioned items missing or not matching the text on PDF page(s) ${[...ctx.blankUnknown].sort((a, b) => a - b).join(', ')}: a printed blank line cannot be seen there, so a remark after one may be joined to the remark above it`, 'REMARKS-UNREAD');
     }
   }
   _readTlr(ctx);
@@ -11371,20 +11510,20 @@ function _briefDocs(ctx) {
     if (!pg || !Array.isArray(pg.items)) { cur = null; continue; }
     const p = _briefPage(pg);
     const m = p.footerM;
-    if (!m) { if (cur) { add('WARN', 'briefing', `briefing document from PDF p${cur.pages[0].page} ends at p${cur.pages[cur.pages.length - 1].page} before its page ${cur.N}`); cur = null; } continue; }
+    if (!m) { if (cur) { add('WARN', 'briefing', `briefing document from PDF p${cur.pages[0].page} ends at p${cur.pages[cur.pages.length - 1].page} before its page ${cur.N}`, 'BRIEFING-PAGES-UNREAD', { page: p.page }); cur = null; } continue; }
     const n = +m[1], N = +m[2], uuid = m[3];
     if (n === 1) {
-      if (cur) add('WARN', 'briefing', `briefing document from PDF p${cur.pages[0].page} ends at p${cur.pages[cur.pages.length - 1].page} before its page ${cur.N}`);
+      if (cur) add('WARN', 'briefing', `briefing document from PDF p${cur.pages[0].page} ends at p${cur.pages[cur.pages.length - 1].page} before its page ${cur.N}`, 'BRIEFING-PAGES-UNREAD', { page: cur.pages[cur.pages.length - 1].page });
       cur = { N, uuid, pages: [], vaFooter: /^Page\d+of\d+/.test(p.footer[0].text.trim()) };
       docs.push(cur);
     } else if (!cur || cur.N !== N || cur.uuid !== uuid || cur.pages.length !== n - 1) {
-      add('WARN', 'briefing', `PDF p${p.page}: footer "Page ${n} of ${N}" does not continue a briefing document; page not read`);
+      add('WARN', 'briefing', `PDF p${p.page}: footer "Page ${n} of ${N}" does not continue a briefing document; page not read`, 'BRIEFING-PAGES-UNREAD', { page: p.page });
       cur = null; continue;
     }
     cur.pages.push(p);
     if (n === N) cur = null;
   }
-  if (cur) add('WARN', 'briefing', `briefing document from PDF p${cur.pages[0].page} ends before its page ${cur.N}`);
+  if (cur) add('WARN', 'briefing', `briefing document from PDF p${cur.pages[0].page} ends before its page ${cur.N}`, 'BRIEFING-PAGES-UNREAD', { page: cur.pages[cur.pages.length - 1].page });
   for (const d of docs) {
     d.lines = [];
     for (const p of d.pages) {
@@ -11392,7 +11531,7 @@ function _briefDocs(ctx) {
         for (const l of ls) {
           const ok = what === 'header' ? PATTERNS.BR_RUNNING_HDR.test(l.text.trim()) : PATTERNS.BR_FOOTER.test(l.text.trim());
           if (ok) continue;
-          add('WARN', 'briefing', `PDF p${p.page}: a line in the page ${what} band is not the running ${what}; kept as text`);
+          add('WARN', 'briefing', `PDF p${p.page}: a line in the page ${what} band is not the running ${what}; kept as text`, 'PAGE-MARGIN-LINE', { page: p.page });
           d.lines.push(Object.assign({}, l, { col: 'L' }));
         }
       };
@@ -11409,7 +11548,7 @@ function _briefDocs(ctx) {
       : _briefBlockAt(d.lines, 0) && d.lines.some(_isWxHeading) ? 'WX'
       : _briefBlockAt(d.lines, 0) && d.lines.some(l => _isCategory(l)) ? 'NOTAM'
       : 'UNKNOWN';
-    if (d.kind === 'UNKNOWN') add('WARN', 'briefing', `briefing document PDF p${d.first}-${d.last}: not recognised by content; not read`);
+    if (d.kind === 'UNKNOWN') add('WARN', 'briefing', `briefing document PDF p${d.first}-${d.last}: not recognised by content; not read`, 'BRIEFING-PAGES-UNREAD', { page: d.first });
   }
   return docs;
 }
@@ -11511,6 +11650,7 @@ function _briefSource(lines) {
 function _briefNotams(ctx, icao, body, field) {
   const { add } = ctx;
   field = field || 'airportData.notams';
+  const about = field === 'enrouteNotams' ? { fir: icao } : { airport: icao };   // v1.3.0: _readFirs passes a FIR code
   const nr = ctx.opts.notamRules;
   const runs = [];
   let cat = '', run = null, empty = false;
@@ -11541,12 +11681,12 @@ function _briefNotams(ctx, icao, body, field) {
       const ls = r.lines.slice(at, at + n);
       at += n;
       const h = nr._fkHeader(pc);
-      if (!h || !h.id) add('WARN', field, `${icao}: NOTAM text under ${r.category || 'no heading'} (PDF p${ls[0].page}) does not start with a NOTAM item header; kept as an item with no ID`);
-      if (k === 0 && h === null && runs.indexOf(r) > 0) add('WARN', field, `${icao}: text under ${r.category || 'no heading'} joins the item above it when the airport's NOTAM text is split`);
+      if (!h || !h.id) add('WARN', field, `${icao}: NOTAM text under ${r.category || 'no heading'} (PDF p${ls[0].page}) does not start with a NOTAM item header; kept as an item with no ID`, 'NOTAMS-NOT-CUT', about);
+      if (k === 0 && h === null && runs.indexOf(r) > 0) add('WARN', field, `${icao}: text under ${r.category || 'no heading'} joins the item above it when the airport's NOTAM text is split`, 'NOTAMS-NOT-CUT', about);
       items.push({ id: h && h.id ? h.id : null, category: r.category, source: _briefSource(ls) });
       texts.push(pc.replace(/\n$/, ''));
     });
-    if (at !== r.lines.length) add('WARN', field, `${icao}: NOTAM split under ${r.category || 'no heading'} does not give back its ${r.lines.length} lines`);
+    if (at !== r.lines.length) add('WARN', field, `${icao}: NOTAM split under ${r.category || 'no heading'} does not give back its ${r.lines.length} lines`, 'NOTAMS-NOT-CUT', about);
   }
   // A block with an empty-state box only (no item) keeps notams '' (as v0.3.0).
   const notams = runs.length ? withHeadings.map(l => l.text).join('\n') : '';
@@ -11574,7 +11714,7 @@ function _briefWeather(ctx, icao, body) {
     cur = { type: sub || 'TAF', prio: false, lines: [l] };
     rep[sub || 'TAF'].push(cur);
   }
-  if (orphans) add('WARN', 'airportData.weather', `${icao}: ${orphans} weather line(s) with no report keyword above them; kept as printed`);
+  if (orphans) add('WARN', 'airportData.weather', `${icao}: ${orphans} weather line(s) with no report keyword above them; kept as printed`, 'WEATHER-LINES-UNPLACED', { airport: icao });
   const noPrio = l => l.text.replace(/^(\s*)\* PRIO \* /, '$1');
   const txt = r => r.lines.map((l, k) => k === 0 ? noPrio(l) : l.text).join('\n');
   // NavBlue's form (rows 43, 48): METAR before TAF; the TAF last (the app reads
@@ -11597,18 +11737,18 @@ function _readBriefing(ctx) {
   ctx.briefDocs = [];
   if (!ctx.pagesIn) {
     for (const e of Object.values(out.airportData)) { e.notamItems = []; e.notamsRaw = ''; e.briefing = null; e.weatherRaw = ''; }
-    add('WARN', 'briefing', 'no positioned items: the briefing (NOTAMs, weather, sections) is read from positions only; not read');
+    add('WARN', 'briefing', 'no positioned items: the briefing (NOTAMs, weather, sections) is read from positions only; not read', 'BRIEFING-UNREAD');
     return;
   }
   const docs = ctx.briefDocs = _briefDocs(ctx);
   const notamDocs = docs.filter(d => d.kind === 'NOTAM'), wxDocs = docs.filter(d => d.kind === 'WX');
   if (!notamDocs.length && !wxDocs.length) {
     for (const e of Object.values(out.airportData)) { e.notamItems = []; e.notamsRaw = ''; e.briefing = null; e.weatherRaw = ''; }
-    add('WARN', 'briefing', 'no NOTAM Briefing and no Weather Briefing document found: airport NOTAMs and weather not read');
+    add('WARN', 'briefing', 'no NOTAM Briefing and no Weather Briefing document found: airport NOTAMs and weather not read', 'BRIEFING-UNREAD');
     return;
   }
-  if (notamDocs.length !== 1) add('WARN', 'briefing', `${notamDocs.length} NOTAM Briefing documents found (1 expected)`);
-  if (wxDocs.length !== 1) add('WARN', 'briefing', `${wxDocs.length} Weather Briefing documents found (1 expected)`);
+  if (notamDocs.length !== 1) add('WARN', 'briefing', `${notamDocs.length} NOTAM Briefing documents found (1 expected)`, 'BRIEFING-UNREAD');
+  if (wxDocs.length !== 1) add('WARN', 'briefing', `${wxDocs.length} Weather Briefing documents found (1 expected)`, 'BRIEFING-UNREAD');
 
   const apts = new Map();   // icao → { iata, name, roles[], notam, wx, order }
   const roleIn = (a, r, where) => {
@@ -11624,7 +11764,7 @@ function _readBriefing(ctx) {
       let a = apts.get(h.icao);
       if (!a) { a = { icao: h.icao, iata: h.iata, name: h.name, roles: [], notam: null, wx: null }; apts.set(h.icao, a); }
       if (a[where === 'NOTAM' ? 'notam' : 'wx']) {
-        add('WARN', 'briefing', `${h.icao}: two blocks in the ${where === 'NOTAM' ? 'NOTAM' : 'Weather'} Briefing; both read`);
+        add('WARN', 'briefing', `${h.icao}: two blocks in the ${where === 'NOTAM' ? 'NOTAM' : 'Weather'} Briefing; both read`, 'AIRPORT-BLOCK-TWICE', { airport: h.icao });
         a[where === 'NOTAM' ? 'notam' : 'wx'].body.push(...blk.body);
       } else a[where === 'NOTAM' ? 'notam' : 'wx'] = blk;
       for (const r of h.roles) roleIn(a, r, where);
@@ -11649,7 +11789,7 @@ function _readBriefing(ctx) {
     if (nt.empty && !nt.items.length) add('INFO', 'airportData.notams', `${a.icao}: the NOTAM Briefing prints no active NOTAMs`);
     let wx = { weather: '', weatherRaw: '', prio: [] };
     if (a.wx) wx = _briefWeather(ctx, a.icao, a.wx.body);
-    else add('WARN', 'airportData.weather', `${a.icao}: no block in the Weather Briefing`);
+    else add('WARN', 'airportData.weather', `${a.icao}: no block in the Weather Briefing`, 'AIRPORT-WEATHER-MISSING', { airport: a.icao });
     e.weather = wx.weather;
     e.notams = nt.notams;
     e.notamItems = nt.items;
@@ -11672,20 +11812,26 @@ function _readBriefing(ctx) {
       e.ewinsRole = [...new Set(a.roles.map(r => r.role))].join('/');
       e.ewinsWindow = '';
       add('INFO', 'ewins', `${a.icao}: "* PRIO *" TAF in the Weather Briefing = the E-WINS forecast; sets the airport's E-WINS fields`);
-      if (wx.prio.length > 1) add('WARN', 'ewins', `${a.icao}: ${wx.prio.length} "* PRIO *" TAFs; the first is the E-WINS forecast`);
+      if (wx.prio.length > 1) add('WARN', 'ewins', `${a.icao}: ${wx.prio.length} "* PRIO *" TAFs; the first is the E-WINS forecast`, 'EWINS-MORE-THAN-ONE', { airport: a.icao });
     }
     e.weatherRaw = wx.weatherRaw;   // D65; the last key of the entry
     built.set(a.icao, e);
   }
   if (!ctx.opts.notamRules && [...apts.values()].some(a => a.notam)) {
-    add('WARN', 'notamRules', 'NOTAM ruleset not supplied: airport NOTAM text read, but not cut into items (notamItems empty)');
+    add('WARN', 'notamRules', 'NOTAM ruleset not supplied: airport NOTAM text read, but not cut into items (notamItems empty)', 'BRIEFING-UNREAD');
   }
   // Release airports (OFP page 1) and v0.2.0 entries with no briefing block keep
   // their entry; the airport extensions are explicit empties.
   for (const [icao, e] of Object.entries(out.airportData)) {
     if (built.has(icao)) continue;
     e.notamItems = []; e.notamsRaw = ''; e.briefing = null; e.weatherRaw = '';
-    add(ctx.p1Icaos.includes(icao) ? 'WARN' : 'INFO', 'airportData', `${icao}: not in the FlightKeys briefing (no NOTAM or weather block)`);
+    add(ctx.p1Icaos.includes(icao) ? 'WARN' : 'INFO', 'airportData', `${icao}: not in the FlightKeys briefing (no NOTAM or weather block)`, 'AIRPORT-WEATHER-MISSING', { airport: icao });
+  }
+  // v1.3.0 (F-141; rule 6): a release airport (OFP page 1, p1Icaos) with no block in the NOTAM Briefing. With no
+  // NOTAM Briefing at all the WARN above says so once and no airport is named.
+  if (notamDocs.length) for (const icao of ctx.p1Icaos) {
+    const a = apts.get(icao);
+    if (!a || !a.notam) add('WARN', 'airportData.notams', `${icao}: no block in the NOTAM Briefing`, 'AIRPORT-NOTAMS-MISSING', { airport: icao });
   }
   // Card order (SME-1, rows 43–45): the OFP page-1 airports in line order, then the
   // other airports — release alternates and briefing airports with a role other
@@ -11789,8 +11935,8 @@ function _companyFrom(ctx, lines, origin) {
     at += n;
     const h = nr._fkHeader(pc);
     const sm = /^SUBJECT:\s*(.*?)\s*$/m.exec(pc);
-    if (!h || !h.id) add('WARN', 'companyNotams', `${origin} (PDF p${ls[0].page}): Company NOTAM text does not start with an item header; kept as an item with no ID`);
-    if (!sm) add('WARN', 'companyNotams', `${origin} ${h && h.id ? h.id : '(no ID)'}: no SUBJECT line`);
+    if (!h || !h.id) add('WARN', 'companyNotams', `${origin} (PDF p${ls[0].page}): Company NOTAM text does not start with an item header; kept as an item with no ID`, 'NOTAMS-NOT-CUT');
+    if (!sm) add('WARN', 'companyNotams', `${origin} ${h && h.id ? h.id : '(no ID)'}: no SUBJECT line`, 'NOTAMS-NOT-CUT');
     const end = !h || h.dateUnreadable ? null : h.endKind === 'UFN' ? 'UFN' : h.endKind === 'UFN_EST' ? `UFN(EST ${h.end})` : h.end;
     out.push({
       id: h && h.id ? h.id : null,
@@ -11805,7 +11951,7 @@ function _companyFrom(ctx, lines, origin) {
       _subjectRow: h ? h.subjectRow : -1,
     });
   }
-  if (at !== body.length) add('WARN', 'companyNotams', `${origin}: the Company NOTAM split does not give back its ${body.length} lines`);
+  if (at !== body.length) add('WARN', 'companyNotams', `${origin}: the Company NOTAM split does not give back its ${body.length} lines`, 'NOTAMS-NOT-CUT');
   return out;
 }
 
@@ -11816,8 +11962,8 @@ function _readCompany(ctx) {
   const { add, ext } = ctx;
   ctx.company = [];
   const docs = ctx.briefDocs || [];
-  if (!ctx.pagesIn || !docs.length) { add('WARN', 'companyNotams', 'no briefing documents read: Company NOTAMs not read'); return; }
-  if (!ctx.opts.notamRules) { add('WARN', 'companyNotams', 'NOTAM ruleset not supplied: Company NOTAMs not cut into items (companyNotams empty)'); return; }
+  if (!ctx.pagesIn || !docs.length) { add('WARN', 'companyNotams', 'no briefing documents read: Company NOTAMs not read', 'BRIEFING-UNREAD'); return; }
+  if (!ctx.opts.notamRules) { add('WARN', 'companyNotams', 'NOTAM ruleset not supplied: Company NOTAMs not cut into items (companyNotams empty)', 'BRIEFING-UNREAD'); return; }
   const recs = [];
   for (const d of docs.filter(x => x.kind === 'HSCN')) recs.push(..._companyFrom(ctx, d.lines, 'HSCN'));
   for (const d of docs.filter(x => x.kind === 'NOTAM')) {
@@ -11836,9 +11982,17 @@ function _readCompany(ctx) {
 // Read from ext.ofpRemarks only (R1): the cover-page notice and the Company NOTAM sentences are never read
 // here, and a NOTAM body is not an OFP remark (R5).
 //   - a remark record is its lines joined by one space (wrapped lines), cut into sentences at
-//     ". ", "! " or "? " followed by an upper-case letter (so "ext. 12" and "e.g. next" do not cut a sentence);
-//   - a sentence is a Dispatch sentence when it has the words "contact dispatch" or "call dispatch" (any case);
-//     "contact or call Dispatch" / "call or contact Dispatch" are one instruction;
+//     ". ", "! " or "? " whatever follows (v1.3.0; before: only an upper-case letter), except between an
+//     abbreviation such as "ext." or "tel." and its number;
+//   - a sentence is a Dispatch sentence when it tells the crew to contact / call / CTC (or speaks of calling)
+//     Dispatch / the Dispatcher / the dispatch desk / DSP, any case, or says "Dispatch contact required"
+//     (v1.3.0, DEF-020; before: only "contact dispatch" and "call dispatch"). "the" and at most three words of a
+//     name may stand between ("Contact Example Air Dispatch"): letters, digits, & and hyphens, no punctuation,
+//     none of the words in DISPATCH_GAP_STOP. "contact or call Dispatch" is one instruction. "advise", "notify"
+//     and "coordinate with" are not read;
+//   - "without calling Dispatch" after a negation ("Do not depart without calling Dispatch") and "Do not … before /
+//     until calling Dispatch" tell the crew to call: REQUIRED. "May depart without calling Dispatch", "avoid /
+//     instead of / rather than calling Dispatch" are negative (R2e);
 //   - R2e a sentence telling the crew NOT to contact or call Dispatch is not a Dispatch remark: it is ignored — no
 //     category, no row, and it counts for neither R2b nor R2c ("Do not contact Dispatch", "Do not contact or call
 //     Dispatch", "Crews are not to contact Dispatch", "Do not attempt to contact Dispatch", "No need to contact
@@ -11866,10 +12020,16 @@ function _readCompany(ctx) {
 //     → only the first printed is kept; so one sentence is kept, never several (R2d);
 //   - R2d the kept sentence is as printed: the final full stop dropped, the case and every other character kept;
 //   - none → dispatchContact null, no row (R3). R4: { category, remark }, no other key.
-const DISPATCH_SENTENCE = /\b(?:contact|call)\s+dispatch\b/i;
+const DISPATCH_VERB = String.raw`(?:contact|call|calling|ctc)`;
+const DISPATCH_NOUN = String.raw`(?:dispatch(?:ers?)?|dsp)\b`;
+const DISPATCH_GAP_STOP = String.raw`(?:the|an?|and|or|nor|then|if|when|once|unless|until|before|after|as|at|by|for|from|in|into|of|on|onto|per|than|that|this|through|to|under|via|with|without|not|no|never|is|are|was|were|be|been|has|have|had|will|shall|must|should|may|can|could|would|do|does|did|contact|call|calling|ctc|advise|notify|inform|tell|ask|coordinate|sign|signs|number|numbers|phone|details?|info|information|list|time|times|freq|frequency|made|received)\b`;
+// between the verb and Dispatch: nothing, "the", or up to three words of a name; "dispatch release" after a name is a document
+const DISPATCH_TARGET = String.raw`\s+(?:${DISPATCH_NOUN}|(?:the\s+)?(?:(?!${DISPATCH_GAP_STOP}|${DISPATCH_NOUN})[a-z0-9&'’-]+\s+){0,3}${DISPATCH_NOUN}(?!\s+(?:release|package|papers?|paperwork|documents?)\b))`;
+const DISPATCH_SENTENCE = new RegExp(String.raw`\b${DISPATCH_VERB}${DISPATCH_TARGET}`, 'i');
+const DISPATCH_CONTACT_REQUIRED = new RegExp(String.raw`\b${DISPATCH_NOUN}\s+contact\s+(?:is\s+)?(?:required|req['’]?d|necessary|needed)\b`, 'i');
 const DISPATCH_QUESTIONS = /\bquestions?\b/i;
 // the instruction: "contact Dispatch", "call Dispatch", "contact or call Dispatch", "call and contact Dispatch"
-const DISPATCH_INSTRUCTION = /\b(?:contact|call)(?:\s*(?:,|\/|\bor\b|\band\b)\s*(?:to\s+)?(?:contact|call))*\s+dispatch\b/i;
+const DISPATCH_INSTRUCTION = new RegExp(String.raw`\b${DISPATCH_VERB}(?:\s*(?:,|\/|\bor\b|\band\b)\s*(?:to\s+)?${DISPATCH_VERB})*${DISPATCH_TARGET}`, 'i');
 // 1. a negation token, then only filler words, at the end of the prefix
 const DISPATCH_NEG_TOKEN  = String.raw`\bnot\b|\b[a-z]+n['’]t\b|\bcannot\b|\bnever\b|\bno\s+need\b|\bno\s+requirement\b|\bno\s+obligation\b|\bno\s+longer\b|\bunnecessary\b`;
 const DISPATCH_NEG_FILLER = String.raw`to|attempt|attempts|attempting|try|trying|need|needed|have|has|be|being|required|necessary|allowed|permitted|supposed|expected|obliged|asked|advised|instructed|ever|longer|please|also|then|further|again|really|actually|just|simply|any|unnecessarily`;
@@ -11883,14 +12043,23 @@ const DISPATCH_CONDITION = /\b(?:if|when|whenever|unless|once|in\s+case|whether|
 const DISPATCH_NEG_IDIOM = /\b(?:hesitate|hesitating|forget|fail|neglect|delay)\b/i;
 // 4. after the instruction, or without it
 const DISPATCH_NEG_AFTER = Object.freeze([
-  /\b(?:contact|call)\s+dispatch\b[^.!?]*?\b(?:(?:is|are)\s+)?not\s+(?:required|necessary|needed)\b/i,
-  /\bdispatch\s+contact\s+(?:(?:is|are)\s+)?(?:not|no\s+longer)\s+(?:required|necessary|needed)\b/i,
+  new RegExp(String.raw`\b${DISPATCH_VERB}${DISPATCH_TARGET}[^.!?]*?\b(?:(?:is|are)\s+)?not\s+(?:required|necessary|needed)\b`, 'i'),
+  new RegExp(String.raw`\b${DISPATCH_NOUN}\s+contact\s+(?:(?:is|are)\s+)?(?:not|no\s+longer)\s+(?:required|req['’]?d|necessary|needed)\b`, 'i'),
+  // v1.3.0: "No [further] Dispatch contact required"
+  new RegExp(String.raw`\bno\s+(?:(?:further|prior|additional|other)\s+)?${DISPATCH_NOUN}\s+contact\s+(?:is\s+)?(?:required|req['’]?d|necessary|needed)\b`, 'i'),
 ]);
+// v1.3.0, "calling" only: the words right before it that turn its sense
+const DISPATCH_CALLING_UNLESS = /\b(?:without|before|until|prior\s+to)(?:\s+first)?\s*$/i;
+const DISPATCH_CALLING_NOT = /\b(?:without|avoid|refrain\s+from|instead\s+of|rather\s+than|no)(?:\s+first)?\s*$/i;
 function _dispatchIsNegative(t) {
   if (DISPATCH_NEG_AFTER.some(re => re.test(t))) return true;
   const m = DISPATCH_INSTRUCTION.exec(t);
   if (!m) return false;
   const prefix = t.slice(0, m.index);
+  if (/^calling\b/i.test(m[0])) {
+    if (DISPATCH_CALLING_UNLESS.test(prefix) && /\b(?:not|no|never|cannot)\b|n['’]t\b/i.test(prefix)) return false;
+    if (DISPATCH_CALLING_NOT.test(prefix)) return true;
+  }
   if (DISPATCH_NEG_IDIOM.test(prefix)) return false;
   if (DISPATCH_NEG_STRICT.test(prefix)) return true;
   if (DISPATCH_NEG_START.test(prefix)) return true;
@@ -11899,8 +12068,8 @@ function _dispatchIsNegative(t) {
   return n >= 0 && !DISPATCH_CONDITION.test(last.slice(0, n));
 }
 function _dispatchSentences(text) {
-  return String(text).replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-Z])/)
-    .filter(t => DISPATCH_SENTENCE.test(t) || DISPATCH_NEG_AFTER.some(re => re.test(t))).map(t => t.replace(/\.$/, '').trim()).filter(Boolean);
+  return _sentences(text)
+    .filter(t => DISPATCH_SENTENCE.test(t) || DISPATCH_CONTACT_REQUIRED.test(t) || DISPATCH_NEG_AFTER.some(re => re.test(t))).map(t => t.replace(/\.$/, '').trim()).filter(Boolean);
 }
 function _readDispatchContact(ctx) {
   const { add, ext } = ctx;
@@ -12007,9 +12176,9 @@ function _readCurfews(ctx) {
     const e = out.airportData[icao];
     if (!e) { add('INFO', 'airportData.curfew', `${icao}: CURFEW Company NOTAM ${r.id} for an airport with no airportData entry; kept in companyNotams[] only`); continue; }
     const cf = _curfewOf(r, out.acftType, out.flightDateISO);
-    for (const w of cf.warns) add('WARN', 'airportData.curfew', `${icao} ${r.id}: ${w}`);
+    for (const w of cf.warns) add('WARN', 'airportData.curfew', `${icao} ${r.id}: ${w}`, 'CURFEW-UNCERTAIN', { airport: icao });
     const lines = [...cf.lines, ...cf.notes];
-    if (!cf.lines.length) { add('WARN', 'airportData.curfew', `${icao} ${r.id}: CURFEW item with no curfew window read; see companyNotams[]`); if (!lines.length) continue; }
+    if (!cf.lines.length) { add('WARN', 'airportData.curfew', `${icao} ${r.id}: CURFEW item with no curfew window read; see companyNotams[]`, 'CURFEW-UNREAD', { airport: icao }); if (!lines.length) continue; }
     e.curfew = e.curfew ? e.curfew + '\n' + lines.join('\n') : lines.join('\n');
     add('INFO', 'airportData.curfew', `${icao}: curfew read from Company NOTAM ${r.id} (${cf.lines.length} line(s)${cf.notes.length ? ', ' + cf.notes.length + ' note(s)' : ''})`);
   }
@@ -12128,7 +12297,7 @@ function _firRepeats(ctx, recs) {
   if (!reps.length) return [];
   const firs = _ofpFirs(ctx);
   if (!firs.all.size) {
-    add('WARN', 'enrouteNotams', `${reps.length} FIR NOTAM(s) printed under more than one FIR block, but no FIR of the OFP was read (navigation log FIR lines, FPL EET): every copy kept`);
+    add('WARN', 'enrouteNotams', `${reps.length} FIR NOTAM(s) printed under more than one FIR block, but no FIR of the OFP was read (navigation log FIR lines, FPL EET): every copy kept`, 'FIR-NOTAMS-KEPT-TWICE', { count: reps.length });
     return [];
   }
   const dep = recs[0].code;   // O-50: the departure FIR, always on the OFP
@@ -12181,7 +12350,7 @@ function _readFirs(ctx) {
   }
   out.enrouteNotams = { route: '', fir: txt.join('\n\n'), airway: '', waypoint: '', geographic: '' };
   const empties = recs.filter(x => x.empty);
-  if (!docs.length) add('WARN', 'enrouteNotams', 'no NOTAM Briefing document: FIR NOTAMs not read');
+  if (!docs.length) add('WARN', 'enrouteNotams', 'no NOTAM Briefing document: FIR NOTAMs not read', 'BRIEFING-UNREAD');
   else add('INFO', 'enrouteNotams', `${recs.length} FIR blocks in the NOTAM Briefing, ${nItems} FIR NOTAM items; route, airway, waypoint and geographic are empty: FlightKeys prints en-route NOTAMs per FIR only`);
   if (empties.length) add('INFO', 'enrouteNotams', `${empties.length} FIR block(s) print no active NOTAMs and are left out of enrouteNotams.fir: ${empties.map(x => x.code).join(', ')}`);
 }
@@ -12281,6 +12450,14 @@ function _p1Route(p1) {
 }
 // O-47: the NAT track letters a route names ("NATx"), in order, without repeats.
 const _natLetters = route => (typeof route === 'string' ? [...new Set(Array.from(route.matchAll(NAT_MSG.FILED), m => m[1]))] : []);
+// v1.3.0: two facts for the shared NAT rules, read whether or not the package prints a track message and
+// whatever the city pair: the track letters each route names (as _readNat reads them), and the FIRs of the
+// route (as _ofpFirs reads them: navigation log, then FPL EET), once each. No NAT rule and no FIR list here.
+function _readNatFacts(ctx) {
+  const { ext, fpl, p1 } = ctx;
+  ext.filedNatTracks = { ofp: _natLetters(_p1Route(p1)), fpl: _natLetters(fpl && fpl.found ? fpl.route : null) };
+  ext.routeFirs = [..._ofpFirs(ctx).all];
+}
 function _readNat(ctx) {
   const { out, ext, add, fpl } = ctx;
   const lines = [];
@@ -12298,7 +12475,7 @@ function _readNat(ctx) {
     else if (l.text.trim()) stray++;
     if (cur && NAT_MSG.END.test(l.text.trim())) cur.closed = true;
   }
-  if (stray) add('WARN', 'natTrack', `${stray} line(s) on the NAT-TRACKS pages outside a track message part; not read`);
+  if (stray) add('WARN', 'natTrack', `${stray} line(s) on the NAT-TRACKS pages outside a track message part; not read`, 'NAT-MESSAGE-UNREAD');
   // Messages: parts 1 … N with the same N and validity line, in printed order.
   const msgs = [];
   for (const p of parts) {
@@ -12323,9 +12500,9 @@ function _readNat(ctx) {
   });
   const M = ext.natMessages;
   M.forEach((m, k) => {
-    if (!m.complete) add('WARN', 'natTrack', `NAT message ${k + 1} (PDF p${m.pages[0]}-${m.pages[1]}): ${m.parts} part(s) expected, not all printed; kept as printed`);
-    if (m.tmi === null) add('WARN', 'natTrack', `NAT message ${k + 1} (PDF p${m.pages[0]}-${m.pages[1]}): TMI not readable; counted as the lowest`);
-    if (m.direction === null) add('WARN', 'natTrack', `NAT message ${k + 1} (PDF p${m.pages[0]}-${m.pages[1]}): direction (EAST / WEST levels) not readable`);
+    if (!m.complete) add('WARN', 'natTrack', `NAT message ${k + 1} (PDF p${m.pages[0]}-${m.pages[1]}): ${m.parts} part(s) expected, not all printed; kept as printed`, 'NAT-MESSAGE-UNREAD');
+    if (m.tmi === null) add('WARN', 'natTrack', `NAT message ${k + 1} (PDF p${m.pages[0]}-${m.pages[1]}): TMI not readable; counted as the lowest`, 'NAT-MESSAGE-UNREAD');
+    if (m.direction === null) add('WARN', 'natTrack', `NAT message ${k + 1} (PDF p${m.pages[0]}-${m.pages[1]}): direction (EAST / WEST levels) not readable`, 'NAT-MESSAGE-UNREAD');
   });
   const nat = typeof ctx.opts.parseNatTrack === 'function' ? ctx.opts.parseNatTrack : null;
   if (!nat) { add('INFO', 'natTrack', 'NAT parser not supplied'); if (M.length) add('INFO', 'natTrack', `${M.length} NAT track message(s) read into natMessages[]`); return; }
@@ -12337,12 +12514,12 @@ function _readNat(ctx) {
   let cands = M.filter(m => m.direction === dir);
   if (!cands.length) {
     cands = M.slice();
-    add('WARN', 'natTrack', `CREW ALERT: the package prints only the ${[...new Set(M.map(m => m.direction || 'unknown'))].join(' / ')} NAT track message (TMI ${M.map(m => m.tmi || '?').join(', ')}); none for this ${dir}BOUND flight. Returned so the crew can check it`);
+    add('WARN', 'natTrack', `CREW ALERT: the package prints only the ${[...new Set(M.map(m => m.direction || 'unknown'))].join(' / ')} NAT track message (TMI ${M.map(m => m.tmi || '?').join(', ')}); none for this ${dir}BOUND flight. Returned so the crew can check it`, 'NAT-OTHER-DIRECTION-ONLY', { printed: [...new Set(M.map(m => m.direction || 'unknown'))].join(' / '), tmi: M.map(m => m.tmi || '?').join(', '), flight: dir });
   }
   const tmiNum = m => (m.tmi === null ? -1 : +m.tmi);
   const best = cands.reduce((a, b) => (tmiNum(b) > tmiNum(a) ? b : a), cands[0]);
   const same = cands.filter(m => m !== best && tmiNum(m) === tmiNum(best) && m.direction === best.direction && m.valid === best.valid);
-  if (same.length) add('WARN', 'natTrack', `NAT message TMI ${best.tmi} printed ${same.length + 1} times with the same direction and validity; the first is returned`);
+  if (same.length) add('WARN', 'natTrack', `NAT message TMI ${best.tmi} printed ${same.length + 1} times with the same direction and validity; the first is returned`, 'NAT-MESSAGE-TWICE', { tmi: best.tmi || '?', count: same.length + 1 });
   best.selected = true;
   // O-43, O-47: the filed track from the OFP page 1 route and the ICAO FPL strip route
   // only (never remarks or NOTAM text). Both name one letter → that letter. Only one
@@ -12355,7 +12532,7 @@ function _readNat(ctx) {
   const filed = fplL.length ? fplL[0] : p1L.length ? p1L[0] : null;
   const all = [...new Set([...p1L, ...fplL])];
   if (all.length > 1 || (p1L.length && fplL.length && p1L[0] !== fplL[0]))
-    add('WARN', 'natTrack', `CREW ALERT: the filed NAT track differs: OFP page 1 route ${p1L.length ? p1L.map(x => 'NAT' + x).join(', ') : 'none'}, ICAO FPL route ${fplL.length ? fplL.map(x => 'NAT' + x).join(', ') : 'none'}; NAT${filed} (the FPL) is marked`);
+    add('WARN', 'natTrack', `CREW ALERT: the filed NAT track differs: OFP page 1 route ${p1L.length ? p1L.map(x => 'NAT' + x).join(', ') : 'none'}, ICAO FPL route ${fplL.length ? fplL.map(x => 'NAT' + x).join(', ') : 'none'}; NAT${filed} (the FPL) is marked`, 'NAT-FILED-DIFFERS', { ofp: p1L.join(' '), fpl: fplL.join(' ') });
   // O-68: the NAT call with { filed, findings }; the NAT findings forwarded as given.
   const natFindings = [];
   const r = nat(best.text, out.origIcao, out.destIcao, { filed, findings: natFindings });
@@ -12565,7 +12742,7 @@ const REQUIRED_EXPORTS = {
   validateSchema: 'function', parseFlightKeys: 'function', inputFromExtractor: 'function',
   PATTERNS: 'object', CORE_FIELDS: 'object', EXTENSION_FIELDS: 'object',
   AIRPORT_EXTENSION_FIELDS: 'object', DDG_EXTENSION_FIELDS: 'object', CREW_EXTENSION_FIELDS: 'object',
-  DEFERRED_FIELDS: 'object',
+  DEFERRED_FIELDS: 'object', FINDING_CODES: 'object',
 };
 // App logic and other formats' parsers never belong to this module.
 const FORBIDDEN_EXPORTS = ['deriveCallsign', 'parseOFP', 'fuelK', 'parseNavBlue', '_ofpRulesetParse', 'parseIcaoFpl'];
@@ -12601,7 +12778,7 @@ function validateSchema(ruleset) {
     if (new Set(v).size !== v.length || v.some(x => typeof x !== 'string' || !x)) errors.push(`${k} must be unique non-empty names`);
   };
   list('CORE_FIELDS', 57);
-  list('EXTENSION_FIELDS', 20);
+  list('EXTENSION_FIELDS', 22);
   list('AIRPORT_EXTENSION_FIELDS', 7);
   list('DDG_EXTENSION_FIELDS', 2);
   list('CREW_EXTENSION_FIELDS', 2);
@@ -12615,6 +12792,14 @@ function validateSchema(ruleset) {
       const known = (Array.isArray(r.CORE_FIELDS) && r.CORE_FIELDS.includes(top)) || (Array.isArray(r.EXTENSION_FIELDS) && r.EXTENSION_FIELDS.includes(top));
       if (!known) errors.push(`DEFERRED_FIELDS.${k} is not a contract field`);
       if (v !== 'open') errors.push(`DEFERRED_FIELDS.${k}: step '${v}' is not open`);
+    }
+  }
+  if (r.FINDING_CODES && typeof r.FINDING_CODES === 'object') {
+    if (!Object.isFrozen(r.FINDING_CODES)) errors.push('FINDING_CODES must be frozen');
+    if (!Object.keys(r.FINDING_CODES).length) errors.push('FINDING_CODES is empty');
+    for (const [k, v] of Object.entries(r.FINDING_CODES)) {
+      if (!/^[A-Z]+(?:-[A-Z]+)+$/.test(k)) errors.push(`FINDING_CODES.${k}: a key is capitals and hyphens`);
+      if (v !== 'WARN') errors.push(`FINDING_CODES.${k} must be WARN`);
     }
   }
   return { valid: errors.length === 0, errors };
@@ -12633,12 +12818,13 @@ const API = {
   CORE_FIELDS, EXTENSION_FIELDS, AIRPORT_EXTENSION_FIELDS, DDG_EXTENSION_FIELDS,
   CREW_EXTENSION_FIELDS,
   DEFERRED_FIELDS,
+  FINDING_CODES,                // v1.3.0: key → level of every WARN this module raises itself
   CURFEW_TYPES, CURFEW_NOTES,   // v0.4.0: the O-33 / O-48 type table and the curfew notes (O-33, O-34)
 };
 return API;
 });
 /**
- * advisory-rules.js — Volcanic ash and RAIM advisory rules  (v1.0.0)
+ * advisory-rules.js — Volcanic ash and RAIM advisory rules; the OFP Alerts list  (v1.1.0)
  * ─────────────────────────────────────────────────────────────────
  * Standalone shared module (ADR-005 §2.1, §2.2; Exec answer O-173, 22 Nov
  * 2026): the interpretation of what an OFP prints about volcanic ash and RAIM.
@@ -12646,6 +12832,11 @@ return API;
  * the same result whatever the format. The app calls evaluateAdvisories() in
  * parseOFP() AFTER the format parser, on the parser's contract object, so the
  * NavBlue parser and its 30 golden snapshots are untouched (D47, D118).
+ *
+ * v1.1.0 (item 5 PR 2; E-27; the Exec's alert table v1.1 of 26 Dec 2026): evaluateAlerts() turns
+ * a parser result (contract 2.7: findings with code / about, filedNatTracks, routeFirs) into the finished OFP
+ * Alerts list (§ 7): what is an alert, its group, order and text. The table is data (ALERT_TABLE). Everything
+ * of v1.0.0 is unchanged: evaluateAdvisories() and its findings give the same result.
  *
  * WHAT IT DECIDES (Exec answers O-169 … O-181; D115, D116):
  *   § 3  Volcanic ash (O-169, O-170, O-177, O-178, D116)
@@ -12678,6 +12869,8 @@ return API;
  *   § 6  The OFP Remarks group flag (O-179): a positive VA remark or a RAIM
  *        attention record.
  *
+ *   § 7  The OFP Alerts list (v1.1.0): evaluateAlerts(), ALERT_TABLE, DISPATCH_CONTACT_TEXT.
+ *
  * NOT IN THIS MODULE — reading the page or the remarks (ofp-flightkeys), the
  * display (the integration PR), the 1.10.0 open conditions of the OFP Remarks
  * group (O-181: the display keeps them), the Dispatch contact (D131, O-173).
@@ -12708,9 +12901,9 @@ return API;
 // ═══════════════════════════════════════════════════════════════
 
 var RULESET_TYPE    = 'advisory-rules';
-var RULESET_VERSION = '1.0.0';
+var RULESET_VERSION = '1.1.0';
 var SCHEMA_VERSION  = 1;
-var RULESET_SOURCE  = 'Exec answers O-169 … O-181 (22 Nov 2026), D115, D116; the OFP contract of ofp-flightkeys v1.1.0 (contract 2.5: volcanicAsh, ofpRemarks raim, firNotams, hazards) and of the locked NavBlue parser (no such fields)';
+var RULESET_SOURCE  = 'Exec answers O-169 … O-181 (22 Nov 2026), D115, D116; the OFP contract of ofp-flightkeys v1.1.0 (contract 2.5: volcanicAsh, ofpRemarks raim, firNotams, hazards) and of the locked NavBlue parser (no such fields); v1.1.0: E-27 and the alert table of the Exec, v1.1 (26 Dec 2026), contract 2.7 (findings code / about, filedNatTracks, routeFirs)';
 
 // ═══════════════════════════════════════════════════════════════
 // § 2 · CLOSED LISTS AND CREW TEXTS
@@ -12916,13 +13109,287 @@ function evaluateAdvisories(ofp) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// § 7 · SCHEMA VALIDATION
+// § 7 · THE OFP ALERTS LIST (v1.1.0)
+// ═══════════════════════════════════════════════════════════════
+
+// The Exec's alert table (v1.1, 26 Dec 2026), letter for letter: row, key(s), group, order in the group, line 1 and
+// the action. {name} stands for a value of `about`. The key of a rule row (54 … 60, 64, 65) is this module's.
+// Group null: a row the Exec does not show. Rows of one key (16 / 16b, 30 / 30b / 30c) are told apart by _variant().
+function _row(row, keys, group, order, lines) {
+  return Object.freeze({ row: row, keys: Object.freeze(keys), group: group, order: order, lines: Object.freeze(lines) });
+}
+var ALERT_TABLE = Object.freeze([
+  _row('1', ['TKOF-ALTERNATE-MISSING'], 'ACTION', 1, ['TO ALT REQUIRED PER COMPANY REMARKS']),
+  _row('54', ['DISPATCH-CONTACT-REQUIRED'], 'ACTION', 2, ['REVIEW OFP REMARKS', 'CONTACT DISPATCH']),
+  _row('4', ['VA-ADVISORY-REMARK'], 'ACTION', 3, ['VOLCANIC ASH ADVISORY FOR THIS FLIGHT', 'SEE OFP REMARKS AND THE VA PAGE ON THE OFP TAB']),
+  _row('55', ['VA-ADVISORY-NO-REMARK'], 'ACTION', 4, ['VOLCANIC ASH ADVISORY FOR THIS FLIGHT', 'SEE THE VA PAGE ON THE OFP TAB']),
+  _row('5', ['VA-REMARK-ROUTING'], 'ACTION', 5, ['VOLCANIC ASH ROUTING IN OFP REMARKS', 'CHECK ROUTE']),
+  _row('56', ['ROUTE-INSTRUCTION'], 'ACTION', 6, ['ROUTE INSTRUCTION IN OFP REMARKS', 'SEE OFP REMARKS']),
+  _row('6', ['NAT-FILED-DIFFERS'], 'ACTION', 7, ['FILED NAT TRACK DIFFERS: OFP ROUTE {ofp}, FLIGHT PLAN {fpl}']),
+  _row('7', ['NAT-FILED-NOT-IN-MESSAGE'], 'ACTION', 8, ['FILED NAT {filed} NOT IN TRACK MESSAGE TMI {tmi} ({direction})']),
+  _row('57', ['NAT-FILED-NO-MESSAGE'], 'ACTION', 9, ['FILED NAT {filed}, NO TRACK MESSAGE IN PACKAGE']),
+  _row('58', ['NAT-FILED-NOT-SHOWN'], 'ACTION', 10, ['FILED NAT {filed}, TRACKS NOT SHOWN ON ENROUTE CARD', 'VERIFY IN OFP']),
+  _row('59', ['NAT-NO-MESSAGE'], 'ACTION', 11, ['NO NAT TRACK MESSAGE IN PACKAGE', 'CONTACT DISPATCH']),
+  _row('60', ['STATION-RESTRICTION'], 'ACTION', 12, ['STATION RESTRICTION AT {airport}', 'SEE COMPANY REMARKS']),
+  _row('8', ['OFP-PAGES-UNREAD'], 'CHECK', 1, ['OFP PAGES MISSING OR NOT READ', 'READ THE OFP ON THE OFP TAB']),
+  _row('10', ['REVISION-UNCERTAIN'], 'CHECK', 2, ['REVISION NUMBER NOT CERTAIN']),
+  _row('11', ['FLIGHT-NUMBER-UNCERTAIN'], 'CHECK', 3, ['FLIGHT NUMBER/CALLSIGN NOT CERTAIN']),
+  _row('12', ['FPL-UNREAD'], 'CHECK', 4, ['ICAO FLIGHT PLAN NOT READ', 'VERIFY AIRCRAFT TYPE AND DATE']),
+  _row('13', ['AIRCRAFT-TYPE-UNKNOWN'], 'CHECK', 5, ['AIRCRAFT TYPE NOT KNOWN', 'CHECK WHICH STATION RESTRICTIONS APPLY']),
+  _row('14', ['WEIGHT-UNIT-ASSUMED'], 'CHECK', 6, ['WEIGHT UNIT NOT READ, KG ASSUMED', 'CHECK THE OFP']),
+  _row('15', ['FLIGHT-DATE-DIFFERS'], 'CHECK', 7, ['FLIGHT DATE DIFFERS: OFP HEADER AND FLIGHT PLAN', 'CHECK THE DATE']),
+  _row('43', ['FLIGHT-DATE-UNREAD'], 'CHECK', 8, ['VERIFY OPERATING DATE']),
+  _row('16', ['PAGE-ONE-ITEM-UNREAD'], 'CHECK', 9, ['{item} NOT READ', 'CHECK OFP PAGE 1']),
+  _row('16b', ['PAGE-ONE-ITEM-UNREAD'], 'CHECK', 9, ['ALTERNATE TIME FOR {airport} NOT READ', 'CHECK OFP PAGE 1']),
+  _row('17', ['FUEL-ROW-UNREAD'], 'CHECK', 10, ['{row} FUEL NOT READ', 'CHECK OFP PAGE 1']),
+  _row('18', ['WEIGHT-ROW-UNREAD'], 'CHECK', 11, ['{row} NOT READ', 'CHECK OFP PAGE 1']),
+  _row('19', ['REMARKS-UNREAD'], 'CHECK', 12, ['OFP REMARKS NOT FULLY READ', 'READ THE REMARKS ON THE OFP TAB']),
+  _row('61', ['SLOT-UNREAD'], 'CHECK', 13, ['SLOT OR WHEELS UP TIME IN OFP REMARKS NOT READ', 'VERIFY OFP']),
+  _row('20', ['CAT-REMARK-UNREAD'], 'CHECK', 14, ['CAT II/III REMARK FOR {airport} NOT READ', 'READ THE REMARKS ON THE OFP TAB']),
+  _row('62', ['EXEMPTION-UNREAD'], 'CHECK', 15, ['DOT EXEMPTION IN OFP REMARKS NOT READ', 'VERIFY OFP']),
+  _row('21', ['ETOPS-ENTRY-UNCERTAIN'], 'CHECK', 16, ['ETOPS ENTRY NOT CERTAIN', 'CHECK OFP PAGE 1 AND THE NAV LOG']),
+  _row('22', ['ETOPS-EXIT-OR-RULE-UNREAD'], 'CHECK', 17, ['ETOPS {item} NOT READ', 'CHECK THE OFP']),
+  _row('23', ['ETP-TIME-UNREAD'], 'CHECK', 18, ['{etp} TIME NOT READ', 'CHECK THE NAV LOG']),
+  _row('24', ['ETOPS-ALTERNATE-WINDOW-UNREAD'], 'CHECK', 19, ['WEATHER WINDOW FOR ETOPS ALTERNATE {airport} NOT READ', 'CHECK THE OFP']),
+  _row('25', ['POR-UNCERTAIN'], 'CHECK', 20, ['POR NOT CERTAIN', 'CHECK OFP PAGE 1 AND THE NAV LOG']),
+  _row('26', ['NAV-LOG-UNREAD'], 'CHECK', 21, ['NAV LOG NOT FULLY READ', 'CHECK ENROUTE AND REST TIMES']),
+  _row('27', ['BRIEFING-UNREAD'], 'CHECK', 22, ['NOTAMS OR WEATHER NOT READ', 'READ THE BRIEFING ON THE OFP TAB']),
+  _row('28', ['BRIEFING-PAGES-UNREAD'], 'CHECK', 23, ['BRIEFING PAGES NOT READ (PDF PAGE {page})']),
+  _row('45', ['PAGE-MARGIN-LINE'], 'CHECK', 24, ['REVIEW PDF P{page}']),
+  _row('29', ['AIRPORT-WEATHER-MISSING'], 'CHECK', 25, ['NO WEATHER FOR {airport} IN THE BRIEFING', 'CHECK WITH DISPATCH']),
+  _row('63', ['AIRPORT-NOTAMS-MISSING'], 'CHECK', 26, ['NO NOTAMS FOR {airport}', 'REVIEW OFP']),
+  _row('46', ['AIRPORT-BLOCK-TWICE'], 'CHECK', 27, ['{airport} LISTED TWICE IN OFP']),
+  _row('30', ['NOTAMS-NOT-CUT'], 'CHECK', 28, ['NOTAMS FOR {airport} NOT READ', 'REFER TO OFP']),
+  _row('30b', ['NOTAMS-NOT-CUT'], 'CHECK', 28, ['NOTAMS FOR FIR {fir} NOT READ', 'REFER TO OFP']),
+  _row('30c', ['NOTAMS-NOT-CUT'], 'CHECK', 28, ['COMPANY NOTAMS NOT READ', 'REFER TO OFP']),
+  _row('47', ['FIR-NOTAMS-KEPT-TWICE'], 'CHECK', 29, ['{count} FIR NOTAM(S) PRINTED UNDER MORE THAN ONE FIR BLOCK, BUT NO FIR OF THE OFP WAS READ']),
+  _row('31', ['WEATHER-LINES-UNPLACED'], 'CHECK', 30, ['WEATHER FOR {airport} NOT FULLY READ', 'REFER TO OFP']),
+  _row('32', ['EWINS-MORE-THAN-ONE'], 'CHECK', 31, ['MORE THAN ONE E-WINS FORECAST FOR {airport}', 'CHECK WHICH APPLIES']),
+  _row('33', ['CURFEW-UNCERTAIN'], 'CHECK', 32, ['CURFEW AT {airport} NOT CERTAIN, ALL WINDOWS SHOWN']),
+  _row('34', ['CURFEW-UNREAD'], 'CHECK', 33, ['CURFEW AT {airport} NOT READ', 'READ THE COMPANY NOTAM ON THE OFP TAB']),
+  _row('64', ['VA-PAGE-UNREAD'], 'CHECK', 34, ['VOLCANIC ASH PAGE NOT READ', 'READ THE VA PAGE ON THE OFP TAB']),
+  _row('35', ['NAT-MESSAGE-UNREAD', 'NAT-NO-TRACKS', 'NAT-TRACK-UNREADABLE', 'NAT-WAYPOINT-UNREAD', 'NAT-TRACK-DUPLICATE', 'NAT-MULTI-MESSAGE'], 'CHECK', 35, ['NAT TRACK MESSAGE NOT FULLY READ', 'USE THE MESSAGE ON THE OFP TAB']),
+  _row('36', ['NAT-VALIDITY-UNREADABLE'], 'CHECK', 36, ['REVIEW NAT MESSAGE IN OFP']),
+  _row('48', ['NAT-OTHER-DIRECTION-ONLY'], 'CHECK', 37, ['ONLY THE {printed} NAT TRACK MESSAGE (TMI {tmi}); NONE FOR THIS {flight}BOUND FLIGHT']),
+  _row('49', ['NAT-MESSAGE-TWICE'], 'CHECK', 38, ['NAT MESSAGE TMI {tmi} PRINTED {count} TIMES WITH THE SAME DIRECTION AND VALIDITY']),
+  _row('37', ['MEL-LIST-UNREAD'], 'CHECK', 39, ['MEL/CDL ITEMS NOT FULLY READ', 'REVIEW OFP']),
+  _row('50', ['MEL-NOTE-LAYOUT'], 'CHECK', 40, ['VERIFY {item}']),
+  _row('38', ['PERMIT-LIST-UNREAD'], 'CHECK', 41, ['PERMIT LIST NOT FULLY READ', 'VERIFY ON THE OFP']),
+  _row('39', ['CREW-LIST-UNREAD'], 'CHECK', 42, ['VERIFY OPERATING CREW COUNT']),
+  _row('40', ['LANDING-EXPIRY-UNREAD'], 'CHECK', 43, ['VERIFY CREW TAKEOFF AND LANDING EXPIRY']),
+  _row('41', ['PERFORMANCE-REPORT-INCOMPLETE'], 'CHECK', 44, ['TAKEOFF AND LANDING REPORT INCOMPLETE', 'VERIFY ON OFP']),
+  _row('65', ['OTHER-REMARK'], 'CHECK', 45, ['OTHER REMARK IN THE OFP', 'SEE OFP REMARKS']),
+  _row('2', ['EXEMPTION-ALTERNATE-NOT-STATED'], null, null, []),
+  _row('3', ['PERMIT-MISSING'], null, null, []),
+  _row('9', ['OFP-COPIES-DIFFER'], null, null, []),
+  _row('42', ['WAKE-UNREAD'], null, null, []),
+  _row('44', ['SPECIAL-QUALIFICATION-DIFFERS'], null, null, []),
+  _row('51', ['NAT-RANDOM-ROUTE'], null, null, []),
+  _row('52', ['NAT-REMARKS-DIRECTION'], null, null, []),
+  _row('53', ['NAT-FILED-IGNORED'], null, null, []),
+]);
+// Q116: the Dispatch contact row of OFP Remarks reads one of these and nothing else.
+var DISPATCH_CONTACT_TEXT = Object.freeze({
+  REQUIRED:   'CONTACT DISPATCH',
+  SUGGESTION: 'CONTACT DISPATCH WITH ANY QUESTIONS',
+});
+
+var GROUPS = ['ACTION', 'CHECK'];
+var UNLISTED_ORDER = 999;                   // after every row of the table: a finding shown in its own words
+// Q109: a flight that enters any one of these FIRs crosses the North Atlantic.
+var NAT_FIRS = ['KZWY', 'LPPO', 'CZQX', 'EGGX', 'BIRD'];
+var ROUTE_INSTRUCTION = /\b(?:MUST|AVOID|DO\s+NOT|SHALL)\b/i;
+var STATION_ACTION    = /\b(?:REQUIRED|MUST|NOT\s+PERMITTED|NOT\s+APPROVED)\b/i;
+var NOT_REQUIRED      = /\bNOT\s+REQUIRED\b/gi;
+
+var _KEY_ROWS = (function () {              // key → its rows, in table order; no prototype, so any key is safe
+  var m = Object.create(null);
+  ALERT_TABLE.forEach(function (r) { r.keys.forEach(function (k) { (m[k] = m[k] || []).push(r); }); });
+  return m;
+})();
+function _list(x) { return Array.isArray(x) ? x : []; }
+function _obj(x) { return x && typeof x === 'object' ? x : {}; }
+
+// The row of a finding: its key's, and where a key has more than one row, the one `about` points to.
+function _variant(code, about) {
+  var rows = typeof code === 'string' ? _KEY_ROWS[code] : null;
+  if (!rows) return null;
+  var id = code === 'PAGE-ONE-ITEM-UNREAD' ? (about.item === 'ALTERNATE TIME' ? '16b' : '16')
+    : code === 'NOTAMS-NOT-CUT' ? ('airport' in about ? '30' : 'fir' in about ? '30b' : '30c')
+    : rows[0].row;
+  return rows.filter(function (r) { return r.row === id; })[0];
+}
+// The lines of a row with its values; null when a value is missing. A route that names no letter reads NONE (row 6).
+function _fill(row, about) {
+  var ok = true;
+  var lines = row.lines.map(function (t) {
+    return t.replace(/\{(\w+)\}/g, function (_, k) {
+      var v = about[k];
+      if (row.row === '6' && v === '') return 'NONE';
+      if ((typeof v === 'string' && v.trim()) || (typeof v === 'number' && isFinite(v))) return String(v);
+      ok = false;
+      return '';
+    });
+  });
+  return ok ? lines : null;
+}
+
+// Volcanic ash: at most one ACTION line, and the page that is not readable (rows 4, 5, 55, 64).
+function _ashAlerts(ofp, raise) {
+  var state = _obj(ofp.volcanicAsh).state;
+  var remark = _list(ofp.ofpRemarks).some(function (r) { return r && typeof r.text === 'string' && remarkPolarity(r.text) === 'POSITIVE'; });
+  var key = state === 'ADVISORY' ? (remark ? 'VA-ADVISORY-REMARK' : 'VA-ADVISORY-NO-REMARK') : remark ? 'VA-REMARK-ROUTING' : null;
+  if (key) raise(key, {});
+  if (state === 'UNREADABLE') raise('VA-PAGE-UNREAD', {});
+  return key ? ['VA-ADVISORY-REMARK', 'VA-REMARK-ROUTING'] : [];
+}
+
+// NAT, from the facts of the contract, never from a message text (rows 6, 7, 48, 57, 58, 59; row 35 where the
+// printed direction is not read). → the finding keys the facts have decided; the caller does not list those again.
+function _natAlerts(ofp, raise) {
+  var letters = _obj(ofp.filedNatTracks), o = _list(letters.ofp), f = _list(letters.fpl);
+  var msgs = _list(ofp.natMessages).filter(Boolean), track = ofp.natTrack && typeof ofp.natTrack === 'object' ? ofp.natTrack : null;
+  var has = function (code) { return _list(ofp.findings).some(function (x) { return x && x.code === code; }); };   // the chosen message only
+  var dirs = msgs.map(function (m) { return m.direction || null; }).filter(function (d, i, a) { return a.indexOf(d) === i; });
+  // no message for the flight's direction: certain only when every printed direction is read
+  var noneForFlight = !!track && !!track.flightDir && msgs.length > 0 && dirs.indexOf(track.flightDir) < 0;
+  var otherOnly = noneForFlight && dirs.indexOf(null) < 0;
+  // track pages that give no message at all: "no track message" would be wrong; row 35 says it
+  var noMessage = !msgs.length && !has('NAT-MESSAGE-UNREAD');
+  var filed = f.length ? f[0] : o.length ? o[0] : null;
+
+  if (filed) {
+    if (o.concat(f).some(function (x) { return x !== filed; })) raise('NAT-FILED-DIFFERS', { ofp: o.join(' '), fpl: f.join(' ') });
+    if (noMessage) raise('NAT-FILED-NO-MESSAGE', { filed: filed });
+    else if (msgs.length && !track) raise('NAT-FILED-NOT-SHOWN', { filed: filed });
+    else if (track) {
+      var printed = _list(track.blocks).some(function (b) { return _list(b && b.tracks).some(function (t) { return t && t.id === filed; }); });
+      var guess = has('NAT-NO-TRACKS') || has('NAT-TRACK-UNREADABLE');
+      var chosen = msgs.filter(function (m) { return m.selected; })[0] || {};
+      if ((otherOnly || !printed) && !guess) raise('NAT-FILED-NOT-IN-MESSAGE', { filed: filed, tmi: track.tmi || chosen.tmi || '?', direction: chosen.direction || '?' });
+    }
+    return ['NAT-FILED-DIFFERS', 'NAT-FILED-NOT-IN-MESSAGE', 'NAT-OTHER-DIRECTION-ONLY'];
+  }
+  if (noMessage && _list(ofp.routeFirs).some(function (x) { return NAT_FIRS.indexOf(x) >= 0; })) raise('NAT-NO-MESSAGE', {});
+  if (otherOnly) raise('NAT-OTHER-DIRECTION-ONLY', { printed: dirs.join(' / '), tmi: msgs.map(function (m) { return m.tmi || '?'; }).join(', '), flight: track.flightDir });
+  else if (noneForFlight) raise('NAT-MESSAGE-UNREAD', {});
+  return noneForFlight ? ['NAT-OTHER-DIRECTION-ONLY'] : [];
+}
+
+// The lines that point to a remark or a contact (rows 54, 56, 60, 65). → the indexes of the row 65 records.
+function _pointingAlerts(ofp, raise) {
+  var other = [];
+  if (_obj(ofp.dispatchContact).category === 'REQUIRED') raise('DISPATCH-CONTACT-REQUIRED', {});
+  _list(ofp.ofpRemarks).forEach(function (r, i) {
+    if (!r) return;
+    if (r.category === 'other') other.push(i);
+    if (r.category === 'route' && typeof r.text === 'string' && ROUTE_INSTRUCTION.test(r.text) && remarkPolarity(r.text) !== 'POSITIVE') raise('ROUTE-INSTRUCTION', {});
+  });
+  if (other.length) raise('OTHER-REMARK', {});
+  [ofp.origIcao, ofp.destIcao].forEach(function (icao) {
+    if (!icao) return;
+    var hit = _list(_obj(_obj(ofp.airportData)[icao]).remarks).some(function (r) {
+      return r && typeof r.text === 'string' && STATION_ACTION.test(r.text.replace(NOT_REQUIRED, ' '));
+    });
+    if (hit) raise('STATION-RESTRICTION', { airport: icao });
+  });
+  return other;
+}
+
+/**
+ * evaluateAlerts(ofp, options?) → { alerts, otherRemarks }
+ *
+ * ofp     – the format parser's contract object (2.7). A missing fact reads as empty, a missing about as {}.
+ *           Never changed.
+ * options – findings: NAT findings of the track messages the parser did not choose; read like ofp.findings.
+ * alerts  – the finished list, in display order: { code, group 'ACTION' | 'CHECK', order, lines [1 or 2 texts], about }.
+ *           The lines hold values of the OFP: the display escapes them.
+ * otherRemarks – the indexes in ofpRemarks of the records row 65 is about.
+ * null / not an object → null.
+ *
+ * Nothing is lost: a WARN with no key, a key the table does not have, or a value its text needs missing is shown
+ * last under CHECK in its own words. An INFO is shown only when the table lists its key.
+ */
+function evaluateAlerts(ofp, options) {
+  if (!ofp || typeof ofp !== 'object') return null;
+  var found = [];
+  var add = function (row, code, lines, about, message) {
+    var copy = {};
+    Object.keys(about).forEach(function (k) { copy[k] = about[k]; });
+    found.push({ at: row ? ALERT_TABLE.indexOf(row) : ALERT_TABLE.length, n: found.length,
+      alert: { code: code, group: row ? row.group : 'CHECK', order: row ? row.order : UNLISTED_ORDER, lines: lines || [message], about: copy } });
+  };
+  var list = function (code, about, message) {
+    var row = _variant(code, about);
+    if (row && !row.group) return;                      // the Exec does not show it
+    var lines = row ? _fill(row, about) : null;
+    if (lines) add(row, code, lines, about);
+    else if (message) add(null, code, null, about, message);
+  };
+  var decided = _ashAlerts(ofp, list).concat(_natAlerts(ofp, list));
+  var other = _pointingAlerts(ofp, list);
+  _list(ofp.findings).concat(_list(_obj(options).findings)).forEach(function (f) {
+    if (!f || typeof f !== 'object') return;
+    var code = typeof f.code === 'string' && f.code ? f.code : null;
+    if (f.level === 'INFO' && !(code && _KEY_ROWS[code])) return;
+    if (code && decided.indexOf(code) >= 0) return;
+    list(code, _obj(f.about), String(f.message || code || ''));
+  });
+
+  // the table's order; one row for several airports: departure, destination, alternates, the rest; then as given
+  var place = [ofp.origIcao, ofp.destIcao].concat(_list(ofp.altData).map(function (a) { return a && a.icao; }));
+  var rank = function (x) {
+    if (x.at === ALERT_TABLE.length) return 0;
+    var i = x.alert.about.airport ? place.indexOf(x.alert.about.airport) : -1;
+    return i < 0 ? place.length : i;
+  };
+  found.sort(function (a, b) { return a.at - b.at || rank(a) - rank(b) || a.n - b.n; });
+  var seen = [];
+  return {
+    alerts: found.map(function (x) { return x.alert; }).filter(function (a) {
+      var t = a.lines.join('\n');
+      return seen.indexOf(t) < 0 && seen.push(t) > 0;
+    }),
+    otherRemarks: other,
+  };
+}
+
+// The checks of the alert table for validateSchema(): every text in the one style, the rows in display order.
+function _alertTableErrors(r, errors) {
+  var text = function (t, where) {
+    var bare = typeof t === 'string' ? t.replace(/\{\w+\}/g, '') : '';
+    if (!bare.trim() || bare !== bare.toUpperCase() || /[{}<>]/.test(bare) || /\.\s*$/.test(t)) errors.push(where + ' text not in the alert style (capitals outside placeholders, no full stop): ' + t);
+    if (/\b[ODQFEK]-?\d|\b(?:SME|TBD|DEF|TC|ADR)-|\bv?\d+\.\d+/i.test(bare)) errors.push(where + ' text carries an internal reference or a version: ' + t);
+  };
+  if (r.ALERT_TABLE && typeof r.ALERT_TABLE === 'object') {
+    if (!Array.isArray(r.ALERT_TABLE) || !r.ALERT_TABLE.length || !Object.isFrozen(r.ALERT_TABLE)) errors.push('ALERT_TABLE must be a frozen list');
+    var ids = [], last = [0, 0];
+    _list(r.ALERT_TABLE).forEach(function (x) {
+      var where = 'ALERT_TABLE row ' + (x && x.row);
+      if (!x || !Object.isFrozen(x) || !Object.isFrozen(x.keys) || !Object.isFrozen(x.lines) || typeof x.row !== 'string' || ids.indexOf(x.row) >= 0) { errors.push(where + ' is not a frozen row with its own number'); return; }
+      ids.push(x.row);
+      if (!_list(x.keys).length || !x.keys.every(function (k) { return /^[A-Z]+(?:-[A-Z]+)+$/.test(k); })) errors.push(where + ' has no key in the form WORD-WORD');
+      if (x.group === null) { if (x.order !== null || x.lines.length) errors.push(where + ' is not shown but has an order or a text'); last = [GROUPS.length, 0]; return; }
+      var at = [GROUPS.indexOf(x.group), x.order];
+      if (at[0] < 0 || !(at[1] > 0) || at[0] < last[0] || (at[0] === last[0] && at[1] < last[1])) errors.push(where + ' is out of the display order');
+      last = at;
+      if (x.lines.length < 1 || x.lines.length > 2) errors.push(where + ' must have one or two lines');
+      x.lines.forEach(function (t) { text(t, where); });
+    });
+  }
+  if (r.DISPATCH_CONTACT_TEXT && typeof r.DISPATCH_CONTACT_TEXT === 'object')
+    ['REQUIRED', 'SUGGESTION'].forEach(function (k) { text(r.DISPATCH_CONTACT_TEXT[k], 'DISPATCH_CONTACT_TEXT.' + k); });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// § 8 · SCHEMA VALIDATION
 // ═══════════════════════════════════════════════════════════════
 
 var REQUIRED_EXPORTS = {
   RULESET_TYPE: 'string', RULESET_VERSION: 'string', SCHEMA_VERSION: 'number', RULESET_SOURCE: 'string',
   evaluateAdvisories: 'function', validateSchema: 'function', FINDING_CODES: 'object', VA_TERMS: 'object',
   VA_NEGATIVE_FORMS: 'object', RAIM_PASSED_FORMS: 'object', VA_WARN: 'object',
+  evaluateAlerts: 'function', ALERT_TABLE: 'object', DISPATCH_CONTACT_TEXT: 'object',
 };
 // No parser and no app logic belongs to this module.
 var FORBIDDEN_EXPORTS = ['parseFlightKeys', 'parseNavBlue', 'parseOFP', '_ofpRulesetParse', 'parseNatTrack'];
@@ -12946,6 +13413,7 @@ function validateSchema(ruleset) {
   if (r.FINDING_CODES && typeof r.FINDING_CODES === 'object') {
     Object.keys(r.FINDING_CODES).forEach(function (k) { if (r.FINDING_CODES[k] !== 'WARN' && r.FINDING_CODES[k] !== 'INFO') errors.push('FINDING_CODES.' + k + ' must be WARN or INFO'); });
   }
+  _alertTableErrors(r, errors);
   return { valid: errors.length === 0, errors: errors };
 }
 
@@ -12964,6 +13432,10 @@ var API = {
   vaSigmetCount: vaSigmetCount,             // (hazard text) → the number of SIGMETs with a VA term
   FINDING_CODES: FINDING_CODES, VA_TERMS: VA_TERMS, VA_NEGATIVE_FORMS: VA_NEGATIVE_FORMS,
   RAIM_PASSED_FORMS: RAIM_PASSED_FORMS, VA_WARN: VA_WARN,
+  // v1.1.0
+  evaluateAlerts: evaluateAlerts,           // (ofp, { findings }?) → { alerts, otherRemarks } | null
+  ALERT_TABLE: ALERT_TABLE,                 // the Exec's alert table, in display order, then the rows not shown
+  DISPATCH_CONTACT_TEXT: DISPATCH_CONTACT_TEXT,   // the Dispatch contact row of OFP Remarks, by category
 };
 return API;
 });
@@ -14658,7 +15130,21 @@ function _ofpAdvisories(result) {
   return (result && typeof result === 'object' && AdvisoryRules.evaluateAdvisories(result)) || null;
 }
 
+// ── The OFP Alerts list (item 5 PR 3; rules/advisory-rules v1.1.0, AdvisoryRules.evaluateAlerts) ──
+// The module decides which alerts there are, their group, order and text; the app only saves and draws them. The
+// findings of the track messages the parser did not choose go in beside the parser's own (natMessages: the list
+// _ofpNatMessages() made of this result). FlightKeys only: null for a NavBlue result (D118).
+// F-132: a result whose Flight ID the crew has confirmed (flightIdConfirmed: Yes to "Different Flight ID",
+// _ofpReviseAs()) raises no FLIGHT-NUMBER-UNCERTAIN.
+function _ofpAlertList(result, natMessages) {
+  if (!result || !Array.isArray(result.firRaw)) return null;
+  const findings = (natMessages || _ofpNatMessages(result)).flatMap(m => m.findings || []);
+  const { alerts } = AdvisoryRules.evaluateAlerts(result, { findings });
+  return result.flightIdConfirmed === true ? alerts.filter(a => a.code !== 'FLIGHT-NUMBER-UNCERTAIN') : alerts;
+}
+
 // ── Findings shown to the crew (O-76, O-87, O-88) ────────────────────
+// Item 5 PR 3: only for a flight saved before S.ofpAlerts; its OFP Alerts stay these lines until a new import.
 // Every WARN; the NAT ruleset's INFOs (a finding with a NAT code, O-68);
 // no other INFO. WARNs first, then INFOs, each in parser order. The list
 // shows the message only; level, field and code stay for logic and tests.
@@ -14728,7 +15214,7 @@ function _ofpDispatchContact(result) {
 // D85: every NAT track message, parsed once here with the NAT ruleset; the parsed track is
 // kept, never the message text. The message the parser chose keeps its natTrack (filed track
 // marked; its NAT findings are the parser's). The others are parsed without a filed letter;
-// their findings go to OFP Alerts (F-3, D92), except the filed-letter ones, which are about
+// their findings go to OFP Alerts (F-3, D92; _ofpAlertList()), except the filed-letter ones, which are about
 // the chosen message only (O-57, O-59: no other-direction search). NavBlue: none.
 const _NAT_FILED_CODES = ['NAT-RANDOM-ROUTE', 'NAT-FILED-NOT-IN-MESSAGE', 'NAT-FILED-IGNORED'];
 function _ofpNatMessages(result) {
@@ -14744,7 +15230,8 @@ function _ofpNatMessages(result) {
     return { ...base, track, findings };
   });
 }
-// OFP Alerts input (D92): the parser's findings, then those of the card's own NAT message parses.
+// OFP Alerts input of a flight saved before S.ofpAlerts (D92): the parser's findings, then those of the card's own
+// NAT message parses.
 function _ofpAlertFindings() {
   const extra = (Array.isArray(S.natMessages) ? S.natMessages : []).flatMap(m => (m && Array.isArray(m.findings)) ? m.findings : []);
   return (Array.isArray(S.ofpFindings) ? S.ofpFindings : []).concat(extra);
@@ -14803,11 +15290,12 @@ function _ofpVolcanicOpen(adv) {
 }
 
 // ── Step 5f display: the printed texts of the OFP Remarks group that are not saved (D107) ──
-// dispatch: the Dispatch contact remark exactly as the parser gives it (DEF-013: dispatchContact.remark, the
-// sentence of the OFP Remarks as printed; none → null, no row), dispatchCategory its category (REQUIRED /
-// SUGGESTION; REQUIRED opens the group, D123). raim: the RAIM attention records
+// dispatch: the Dispatch contact remark as the parser gives it (DEF-013; none → null), read for the flag
+// S.dispatchPrinted only, never shown (Q116); dispatchCategory its category (REQUIRED / SUGGESTION: the row's text,
+// Q116; REQUIRED opens the group, D123). raim: the RAIM attention records
 // (O-171, D115: none when a PASSED form is printed), the remark as printed, except a remark the group
-// shows already (an O-127 record or a security message of the same text, QA F-01: it keeps its category).
+// shows already (an O-127 record, a Q110 other remark or a security message of the same text, QA F-01: it keeps its
+// category).
 // Built at import, re-derived from the stored PDF when a flight is opened (_ofpRederive).
 function _ofpRemarkTexts(result, adv) {
   const d = result.dispatchContact;
@@ -14815,7 +15303,7 @@ function _ofpRemarkTexts(result, adv) {
   const dispatch = hasRemark ? d.remark : null;
   const dispatchCategory = hasRemark ? d.category : null;
   const shown = new Set((Array.isArray(result.ofpRemarks) ? result.ofpRemarks : [])
-    .filter(r => r && (_OFP_REMARKS_SHOWN.includes(r.category) || r.category === 'security') && r.text).map(r => String(r.text))
+    .filter(r => r && r.category === 'security' && r.text).concat(_ofpShownRemarks(result)).map(r => String(r.text))
     .concat((Array.isArray(result.securityMessages) ? result.securityMessages : []).map(m => String((m && m.text) || ''))));
   const att = adv && adv.raim && Array.isArray(adv.raim.attention) ? adv.raim.attention : [];
   const raim = att.map(a => String((a && a.text) || '')).filter(t => t && !shown.has(t));
@@ -14823,21 +15311,41 @@ function _ofpRemarkTexts(result, adv) {
 }
 
 const _OFP_REMARKS_SHOWN = ['pcf', 'extraFuel', 'route', 'adhocPenalty'];   // O-127
+// The OFP remark records the group shows, as the parser groups them: the O-127 ones, then (Q110 A) the ones the
+// advisory rules name in otherRemarks (what "OTHER REMARK IN THE OFP" is about).
+function _ofpShownRemarks(result) {
+  const all = Array.isArray(result.ofpRemarks) ? result.ofpRemarks : [];
+  return all.filter(r => r && _OFP_REMARKS_SHOWN.includes(r.category))
+    .concat(AdvisoryRules.evaluateAlerts(result).otherRemarks.map(i => all[i])).filter(r => r && r.text);
+}
 
-// Item 6 PR 2 (D-TBD-6-7): what parseOFP() reads from the parser result and the advisory rules for the findings
-// (S.ofpFindings, as OFP Alerts shows them: _ofpShownFindings), the Dispatch contact and RAIM flags and the OFP
-// Remarks open state, read with the same expressions (parseOFP() itself is unchanged).
+// Item 6 PR 2 (D-TBD-6-7): what parseOFP() reads from the parser result and the advisory rules for OFP Alerts
+// (item 5 PR 3: S.ofpAlerts, _ofpAlertList()), the Dispatch contact and RAIM flags and the OFP Remarks open state,
+// read with the same expressions.
 function _ofpRevisionReads(result) {
   const adv = _ofpAdvisories(result);
-  const found = (Array.isArray(result.findings) ? result.findings : []).concat(adv && Array.isArray(adv.findings) ? adv.findings : []);
   const fk = Array.isArray(result.firRaw), t = fk ? _ofpRemarkTexts(result, adv) : null;
-  return { shown: _ofpShownFindings(found), dispatchPrinted: !!(t && t.dispatch), raimAttention: !!(t && t.raim.length),
+  return { alerts: _ofpAlertList(result) || [], dispatchPrinted: !!(t && t.dispatch), raimAttention: !!(t && t.raim.length),
            ofpRemarksOpen: fk && !!adv && adv.openOfpRemarks === true };
+}
+
+// Item 5 PR 3: the alerts of one OFP by what they are, for the change list: code and about, without a PDF page number
+// (F-143: a page shift alone is no change); an alert shown in its own words (order 999) by its lines. Two alerts that
+// are the same but for the page are told apart by number, so one more or one fewer is still a change. No text kept.
+function _ofpAlertKeys(alerts, hash) {
+  const m = {}, seen = {};
+  alerts.forEach(a => {
+    const about = Object.keys(a.about || {}).filter(k => k !== 'page').sort().map(k => [k, a.about[k]]);
+    const id = a.order === 999 ? hash(a.lines.join('\n')) : a.code + (about.length ? ' ' + hash(JSON.stringify(about)) : '');
+    seen[id] = (seen[id] || 0) + 1;
+    m[id + (seen[id] > 1 ? ' #' + seen[id] : '')] = a.group;
+  });
+  return m;
 }
 
 // ── Item 6 PR 2: the revised OFP's change list (data with codes; PR 3 gives them words) ──────────────────
 // Parse result against parse result, never S against S (scoping §5): the old OFP as its PDF reads, the revision as
-// read aside. The OFP's fields are compared as the import maps them (_ofpStateFrom); the findings, the Dispatch
+// read aside. The OFP's fields are compared as the import maps them (_ofpStateFrom); the OFP Alerts, the Dispatch
 // contact and RAIM flags and the OFP Remarks open state as parseOFP() reads them from the parser result and the
 // advisory rules (D-TBD-6-7); the airports from the parser's airportData. Natural keys (NOTAM ID, D43; airport;
 // role + airport; ETP name; MEL code). A row: { group, field, key?, code, old?, new?, delta? }, code added /
@@ -14941,7 +15449,7 @@ function _ofpRevisionDiff(prev, next, aptBefore) {
   val('Crew', 'roles', (A.crewMembers || []).map(c => c.role), (B.crewMembers || []).map(c => c.role));
   // Remarks: as parseOFP() reads them from the parser result and the advisory rules (D-TBD-6-7)
   const ra = _ofpRevisionReads(prev), rb = _ofpRevisionReads(next);
-  keyed('Remarks', 'ofpFindings', map(ra.shown, f => hash(f.message), f => f.level), map(rb.shown, f => hash(f.message), f => f.level));
+  keyed('Remarks', 'ofpAlerts', _ofpAlertKeys(ra.alerts, hash), _ofpAlertKeys(rb.alerts, hash));
   keyed('Remarks', 'ofpRemarks', map(A.ofpRemarks, x => x.category + ' ' + hash(x.text), x => x.category),
                                  map(B.ofpRemarks, x => x.category + ' ' + hash(x.text), x => x.category));
   keyed('Remarks', 'securityMessages', map(A.securityMessages, hash, () => true), map(B.securityMessages, hash, () => true));
@@ -15024,8 +15532,8 @@ function parseOFP() {
   window._flightDateISO = result.flightDateISO || '';
 
   // Parser findings (FlightKeys only; the NavBlue call returns none), then the advisory rules' WARNs
-  // (O-177 / O-178: on OFP Alerts as every other WARN, D92 / D125, texts as the module returns them;
-  // NavBlue: none). Saved with S; a flight saved without them has no list (O-76).
+  // (O-177 / O-178; NavBlue: none). Saved with S; a flight saved without them has no list (O-76). Item 5 PR 3: the
+  // OFP Alerts list is S.ofpAlerts, below; these stay for what else reads them (_ofpIsFlightKeys(), old saves).
   const _advFindings = _adv && Array.isArray(_adv.findings) ? _adv.findings : [];
   if (Array.isArray(result.findings) || _advFindings.length)
     S.ofpFindings = (Array.isArray(result.findings) ? result.findings : []).concat(_advFindings);
@@ -15040,6 +15548,9 @@ function parseOFP() {
     enrouteScratch:'', oeiVal:'', stabTrim:'', gaFuel:'',
     userNotes:'', fcirAsap:false, fcirNarrative:'',
   });
+  // Item 5 PR 3: the OFP Alerts list, made once, here, and saved with the flight, also when empty. NavBlue: no key.
+  const _alerts = _ofpAlertList(result, S.natMessages);
+  if (_alerts) S.ofpAlerts = _alerts;
   // Step 5e-2 display PR 2 (FlightKeys only; the NavBlue call returns none of these, D47).
   if (Array.isArray(result.firRaw)) {
     // Step 5f display: the Dispatch contact and RAIM texts (not saved, D107); O-184: with the flight, flags
@@ -15154,9 +15665,9 @@ function _ofpStateFrom(result) {
       text: String(c.text || ''), source: String(c.source || '') }));
     // O-127 (Exec, C): the OFP remark records shown in "OFP Remarks" on the Preflight card, as the parser
     // groups them (D63 / D63a, line breaks kept), in release order: PCF reasons, extra-fuel reasons, route,
-    // ADHOC penalty. Every other record without a NavBlue slot stays on the OFP tab.
-    o.ofpRemarks = (result.ofpRemarks || []).filter(r => r && _OFP_REMARKS_SHOWN.includes(r.category) && r.text)
-      .map(r => ({ category: String(r.category), text: String(r.text) }));
+    // ADHOC penalty; then (Q110 A) the remarks the app does not recognise. Every other record without a NavBlue slot
+    // stays on the OFP tab.
+    o.ofpRemarks = _ofpShownRemarks(result).map(r => ({ category: String(r.category), text: String(r.text) }));
     // Item 6 PR 2: the revision as printed ("Revision: n.n", or "-.-" on an unreleased plan); no line, no key.
     if (result.revision && typeof result.revision.revision === 'string') o.ofpRevision = result.revision.revision;
   }
@@ -15507,13 +16018,14 @@ function _revWeatherLines(list) {
 // Remarks: counts for the texts (never shown), "updated" where only the remarks' open state changed.
 function _revRemarkLines(list) {
   const lines = [];
-  [['ofpFindings', 'OFP Alerts'], ['ofpRemarks', 'OFP Remarks'], ['securityMessages', 'Security']].forEach(([f, label]) => {
+  // ofpFindings: the OFP Alerts of a change list saved before item 5 PR 3
+  [['ofpAlerts', 'OFP Alerts'], ['ofpFindings', 'OFP Alerts'], ['ofpRemarks', 'OFP Remarks'], ['securityMessages', 'Security']].forEach(([f, label]) => {
     const rows = list.filter(r => r.field === f);
     if (rows.length) lines.push({ label, old: '', now: _REV_WORDS.map(([c, w]) => [rows.filter(r => r.code === c).length, w])
       .filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · ') });
     else if (f === 'ofpRemarks' && list.some(r => r.field === 'ofpRemarksOpen')) lines.push({ label, old: '', now: 'updated' });
   });
-  return lines.concat(list.filter(r => !['ofpFindings', 'ofpRemarks', 'securityMessages', 'ofpRemarksOpen'].includes(r.field)).map(r => _revLine(r)));
+  return lines.concat(list.filter(r => !['ofpAlerts', 'ofpFindings', 'ofpRemarks', 'securityMessages', 'ofpRemarksOpen'].includes(r.field)).map(r => _revLine(r)));
 }
 
 // ── Set active phase (called by tab buttons) ──────────────────────────────
@@ -15535,8 +16047,16 @@ function renderOfpAlerts() {
   h += `</div></div>`;
   return h;
 }
-// The sheet's body: one general list, message text only, one per line. '' when there is none.
+// The sheet's body (item 5 PR 3, the approved Sketch 2): S.ofpAlerts as the advisory rules made it, in its order; a
+// heading over each group that has an alert, line 1 and the action under it. '' when there is none. A flight saved
+// before has no S.ofpAlerts: its old lines, one list, one per line, until its OFP is imported again.
+const _OFP_ALERT_GROUPS = [['ACTION', 'Action'], ['CHECK', 'Check the OFP']];
 function renderOfpAlertsList() {
+  if (Array.isArray(S.ofpAlerts)) return _OFP_ALERT_GROUPS.map(([group, name]) => {
+    const rows = S.ofpAlerts.filter(a => a && a.group === group).map(a =>
+      `<div class="data-row" style="padding:var(--sp2) 0"><span class="notes-sub-body" style="line-height:1.55">${a.lines.map(esc).join('<br>')}</span></div>`);
+    return rows.length ? `<span class="notes-sub-header">${name}</span><div class="data-table">${rows.join('')}</div>` : '';
+  }).join('');
   return _ofpShownFindings(_ofpAlertFindings()).map(f => esc(f.message)).join('<br>');   // F-3: with the card's own NAT parses
 }
 // The open sheet's flight (its _loadSeq); null: closed.
@@ -15574,9 +16094,9 @@ function _remarkText(text) {
 }
 // ── OFP Remarks group (FlightKeys; O-152 / O-153: shown in NOTES, directly below DDG) ──
 // One collapsed group (the existing .notam-group). Its body: the Dispatch contact row (DEF-013, Exec rulings: one
-// label/value row, the value the Dispatch remark exactly as the parser gives it (_ofpTexts.dispatch); no dispatchContact
-// → no row; a flight whose stored PDF is missing, the remark not at hand → "Review OFP Remarks"), then the O-127 records
-// (PCF, extra fuel, route, ADHOC penalty: as printed), the RAIM attention records (O-171, D115: as printed), then, last,
+// label/value row; Q116: the value is the advisory rules' text for the category and nothing else, never the OFP's
+// sentence; no category known → no row), then the O-127 records (PCF, extra fuel, route, ADHOC penalty) and the
+// remarks the app does not recognise (Q110 A), all as printed, the RAIM attention records (O-171, D115: as printed), then, last,
 // the OFP Remarks security message(s) (D45, O-110: as printed, line breaks kept; Exec DEF-014 option b). None of these → no
 // group. DEF-014 (Exec rulings): each record and each Security message is NOTES text (span.notes-sub-body; Security under a span.notes-sub-header), as the permit lines;
 // no status ball, no monospace. The spans are inline, so a body that follows a body gets a <br> first. The RAIM
@@ -15588,12 +16108,11 @@ function _remarkText(text) {
 function renderOfpRemarksGroup() {
   let rows = '';
   const _tx = _ofpTexts || {};
-  // DEF-013: the remark exactly as the parser gives it; null → no row. The remark is re-read from the stored PDF
-  // (D107, not saved): until then no row; a flagged flight whose PDF cannot be read says "Review OFP Remarks".
-  const _dispText = typeof _tx.dispatch === 'string' && _tx.dispatch.trim() ? _tx.dispatch : '';
-  const _dispValue = _dispText || (_tx.missing === true && _dispatchFlagged() ? 'Review OFP Remarks' : '');
-  if (_dispValue) {
-    rows += `<div class="data-row"><span class="data-label">Dispatch contact</span><span class="data-value">${esc(_dispValue)}</span></div>`;
+  // The category: the one just read (_tx.dispatchCategory), else the saved one; a flight saved under 1.10.0 has none
+  // saved, so it has no row, and the Dispatch contact does not open its group, until its PDF is read again.
+  const _dispCategory = _tx.dispatchCategory || (S.dispatchContact && S.dispatchContact.category) || '';
+  if (_OFP_DISPATCH_CATEGORIES.includes(_dispCategory)) {
+    rows += `<div class="data-row"><span class="data-label">Dispatch contact</span><span class="data-value">${esc(AdvisoryRules.DISPATCH_CONTACT_TEXT[_dispCategory])}</span></div>`;
   }
   const _ofpRem = Array.isArray(S.ofpRemarks) ? S.ofpRemarks.filter(r => r && r.text) : [];
   const _raim = Array.isArray(_tx.raim) ? _tx.raim.filter(t => typeof t === 'string' && t) : [];
@@ -15608,9 +16127,6 @@ function renderOfpRemarksGroup() {
   (Array.isArray(S.securityMessages) ? S.securityMessages : []).forEach(m => {
     if (m) { body += `<span class="notes-sub-header">Security</span>`; _afterBody = false; _addBody(_remarkText(m)); }
   });
-  // The category: the one just read (_tx.dispatchCategory), else the saved one; a flight saved under 1.10.0 has none
-  // saved, so its group is not opened by the Dispatch contact until its PDF is read again.
-  const _dispCategory = _tx.dispatchCategory || (S.dispatchContact && S.dispatchContact.category) || '';
   const open = _dispCategory === 'REQUIRED' || (Array.isArray(S.securityMessages) && S.securityMessages.some(Boolean))
     || S.ofpRemarksOpen === true;
   return body ? `<div class="notam-groups">${renderRawGroup('OFP Remarks', body, open)}</div>` : '';
@@ -16352,11 +16868,13 @@ function renderEnroutePhase() {
 // direction, the chosen message first; it shows under that message's TMI and the
 // chosen message's direction comes first (F-2, O-69). Each direction's comments come
 // from its message. "Tracks not readable – see OFP Alerts" only for a direction whose
-// message has no readable track AND a WARN of its own on OFP Alerts (O-122, F-3); a
-// message whose direction is unreadable counts under the flight's direction (F-6).
+// message has no readable track AND when S.ofpAlerts holds "NAT TRACK MESSAGE NOT
+// FULLY READ" (item 5 PR 3; a message with no readable track always raises it), or, for a
+// flight saved before S.ofpAlerts, a WARN of its own (O-122, F-3); a message whose direction is unreadable counts under the flight's direction (F-6).
 // A published message with no tracks keeps the card (published). The filed track is
 // marked in the chosen message's direction only (assignedDir). NavBlue and flights
 // saved without natMessages: S.natTrack as before.
+const _NAT_UNREAD_CODES = AdvisoryRules.ALERT_TABLE.find(r => r.row === '35').keys;
 function _natCardTrack() {
   const nt = S.natTrack;
   const msgs = (Array.isArray(S.natMessages) ? S.natMessages : []).filter(m => m && m.track);
@@ -16364,8 +16882,10 @@ function _natCardTrack() {
   const ordered = msgs.filter(m => m.selected).concat(msgs.filter(m => !m.selected));
   const dirOf = m => m.direction || m.track.flightDir || nt.flightDir || null;
   const hasTracks = m => (m.track.blocks || []).some(b => b.tracks && b.tracks.length);
-  // its own OFP Alerts WARN: the chosen message's are the parser's NAT findings, the others' their own parse
-  const hasAlert = m => (m.selected ? (S.ofpFindings || []).filter(f => f && f.field === 'natTrack') : (m.findings || []))
+  const list = Array.isArray(S.ofpAlerts) ? S.ofpAlerts : null;
+  const unread = !!list && list.some(a => a && _NAT_UNREAD_CODES.includes(a.code));
+  // a flight saved before: its own WARN, the chosen message's are the parser's NAT findings, the others' their own parse
+  const hasAlert = m => list ? unread : (m.selected ? (S.ofpFindings || []).filter(f => f && f.field === 'natTrack') : (m.findings || []))
     .some(f => f && f.level === 'WARN' && f.message);
   const blocks = [], dirTmi = {}, unreadableDirs = [];
   const cmt = { EAST: '', WEST: '' };
@@ -16384,14 +16904,18 @@ function _natCardTrack() {
     if (m.tmi && !dirTmi[d]) dirTmi[d] = m.tmi;
   }
   // O-159 (D79): the "FILED NAT x NOT IN TRACK MESSAGE TMI nnn (DIR)" warning is also shown on the row of the
-  // TMI it names (that direction's NAT Tracks row), same text; it stays on OFP Alerts too (D92). Only the
-  // parser's own findings (the chosen message's, O-59); a warning naming no TMI row on the card is not placed.
+  // TMI it names (that direction's NAT Tracks row), same text; it stays on OFP Alerts too (D92). Item 5 PR 3: it is
+  // the list's alert (about: filed, tmi, direction) and its line 1; no alert, no warning. A flight saved before: the
+  // parser's own findings (the chosen message's, O-59). A warning naming no TMI row on the card is not placed.
   const dirWarn = {};
-  (Array.isArray(S.ofpFindings) ? S.ofpFindings : []).forEach(f => {
+  const place = (tmi, dir, text) => {
+    const d = dirTmi[dir] === tmi ? dir : ['EAST', 'WEST'].find(x => dirTmi[x] === tmi);
+    if (d && !(dirWarn[d] || []).includes(text)) (dirWarn[d] = dirWarn[d] || []).push(text);
+  };
+  if (list) list.forEach(a => { if (a && a.code === 'NAT-FILED-NOT-IN-MESSAGE' && a.about && a.about.tmi) place(a.about.tmi, a.about.direction, a.lines[0]); });
+  else (Array.isArray(S.ofpFindings) ? S.ofpFindings : []).forEach(f => {
     const w = f && f.code === 'NAT-FILED-NOT-IN-MESSAGE' && typeof f.message === 'string' ? /TMI (\S+) \((EAST|WEST|\?)\)/.exec(f.message) : null;
-    if (!w) return;
-    const d = dirTmi[w[2]] === w[1] ? w[2] : ['EAST', 'WEST'].find(x => dirTmi[x] === w[1]);
-    if (d && !(dirWarn[d] || []).includes(f.message)) (dirWarn[d] = dirWarn[d] || []).push(f.message);
+    if (w) place(w[1], w[2], f.message);
   });
   const chosen = ordered[0].selected ? ordered[0] : null;
   return Object.assign({}, nt, {

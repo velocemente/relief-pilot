@@ -5,7 +5,7 @@
  * from rules/advisory-rules-next to rules/advisory-rules (bytes unchanged) and built in; read on the contract of
  * ofp-flightkeys v1.1.0 (moved to ofp-flightkeys, built in). The display is TC-182.
  *
- *   TC-181-001  identity: v1.0.0, key advisory-rules (file, SHA-256; was advisory-rules-next), no *-next key
+ *   TC-181-001  identity: v1.1.0, key advisory-rules (item 5 PR 3; v1.0.0 frozen in test/oracle), no *-next key
  *               declared; the other modules' bytes as pinned; a changed byte is caught (negative)
  *   TC-181-002  built in (step 5f display): index.html carries it once, byte for byte, before src/ofp-parse.html;
  *               build = index.html; no -next module built; labels 1.11.0-hf1; the module reads no window, DOM,
@@ -71,6 +71,7 @@ const OPTS     = {
   parseNatTrack:   require(path.join(RULES, MANIFEST['nat-rules'].file)).parseNatTrack,
 };
 const HTML     = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const V100_SHA = '8373fb54866a19fbedd7f0547d237046987146e24f9e821cb03863a7f523ebff';   // v1.0.0, the module the pinned results were made with
 const EXPECTED_FILE = path.join('expected', 'advisory-rules-v1.0.0', 'results.json');
 const sha      = s => crypto.createHash('sha256').update(s).digest('hex');
 const ADVISORY = 'VOLCANIC ASH ADVISORY FOR THIS FLIGHT – SEE OFP REMARKS AND THE VA PAGE ON THE OFP TAB';
@@ -83,18 +84,19 @@ const vaa = (list = ONE, o) => [S5.vaPage(S5.vaAdvisory(list, o))];
 
 // ══ TC-181-001 … 005 module ══════════════════════════════════════════════════════════════════════
 
-test('TC-181-001 identity: v1.0.0 under advisory-rules (was advisory-rules-next); no *-next key; other modules as pinned; a changed byte is caught', () => {
-  assert.deepEqual([adv.RULESET_TYPE, adv.RULESET_VERSION, adv.SCHEMA_VERSION], ['advisory-rules', '1.0.0', 1]);
+test('TC-181-001 identity: v1.1.0 under advisory-rules (item 5 PR 3; v1.0.0 frozen in test/oracle); no *-next key; other modules as pinned; a changed byte is caught', () => {
+  assert.deepEqual([adv.RULESET_TYPE, adv.RULESET_VERSION, adv.SCHEMA_VERSION], ['advisory-rules', '1.1.0', 1]);
   const e = MANIFEST['advisory-rules'];
-  assert.deepEqual([e.version, e.file], ['1.0.0', 'advisory-rules/advisory-rules-v1.0.0.js']);
+  assert.deepEqual([e.version, e.file], ['1.1.0', 'advisory-rules/advisory-rules-v1.1.0.js']);
   assert.equal(sha(fs.readFileSync(FILE)), e.sha256);
-  assert.equal(e.sha256, '8373fb54866a19fbedd7f0547d237046987146e24f9e821cb03863a7f523ebff', 'the bytes of the module PR (#78) = the Drive master, moved unchanged');
-  assert.deepEqual(fs.readdirSync(path.join(RULES, 'advisory-rules')).filter(f => f.endsWith('.js')), ['advisory-rules-v1.0.0.js']);
+  assert.equal(e.sha256, 'bf6b11ed65c9600e2d4f0ded8614dd2c7944bb17ad60efc50e38268c415ecef2', 'the bytes of the item 5 PR 2 module PR = the Drive master, moved unchanged');
+  assert.equal(sha(fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'advisory-rules-v1.0.0.js'))), V100_SHA, 'v1.0.0 frozen, byte for byte');
+  assert.deepEqual(fs.readdirSync(path.join(RULES, 'advisory-rules')).filter(f => f.endsWith('.js')), ['advisory-rules-v1.1.0.js']);
   assert.equal(fs.existsSync(path.join(RULES, 'advisory-rules-next')), NOT_BUILT_IN.includes('advisory-rules-next'), 'rules/advisory-rules-next only while its key is declared (item 5 PR 2: v1.1.0)');
-  assert.deepEqual(NOT_BUILT_IN, ['advisory-rules-next', 'ofp-flightkeys-next'], 'item 5 PR 1 and PR 2 module PRs: the two declared *-next keys (D96): ofp-flightkeys v1.3.0, advisory-rules v1.1.0');
+  assert.deepEqual(NOT_BUILT_IN, [], 'item 5 PR 3 integration: no *-next key declared (D96)');
   assert.deepEqual(Object.keys(MANIFEST).filter(k => !/-next$/.test(k)).slice(-2), ['nat-rules', 'advisory-rules']);
   const pinned = {
-    'ofp-flightkeys':   ['1.2.0',  'a15332969581ceefebef34eccf65fe8b8c08a86a23780cd9488f4628b1e40feb'],
+    'ofp-flightkeys':   ['1.3.0',  '5562d44c145387379c588df27b3ac6b25ee98656f1f96e35b9efee7212f56676'],
     'ofp-navblue':      ['2.0.1',  'f7dd7b28f2c61555a1cdfd9a21d601bd6c10ddc0af3d3df890d53541079c6025'],
     'nat-rules':        ['1.2.0',  'a0ed2a31a344680424e96fd31d3046ac8cd65244e58cebd553fe5021fa2ca80d'],
     'notam-rules':      ['1.14.0', '139ce1691574a440a2c371296aea82985bfe26904d77114fa81969c8e86621cb'],
@@ -242,17 +244,17 @@ fixtureTest('TC-181-011 the 26: 24 volcanic FIR items in 10 packages; L06 "no as
   assert.deepEqual(l15.hazardFirs, ['WAAF']);
 });
 
-fixtureTest('TC-181-015 pinned results on all 26 (expected/advisory-rules-v1.0.0/results.json), made with this module and ofp-flightkeys v1.1.0 (frozen); with the built-in v1.2.0 the results are the same', () => {
+fixtureTest('TC-181-015 pinned results on all 26 (expected/advisory-rules-v1.0.0/results.json), made with v1.0.0 and ofp-flightkeys v1.1.0 (frozen); with the built-in v1.1.0 and v1.3.0 the results are the same', () => {
   const pin = JSON.parse(fs.readFileSync(path.join(FIX, EXPECTED_FILE), 'utf8'));
-  assert.deepEqual(pin.module, { version: '1.0.0', sha256: MANIFEST['advisory-rules'].sha256 });
+  assert.deepEqual(pin.module, { version: '1.0.0', sha256: V100_SHA });
   assert.deepEqual(pin.parser, { version: '1.1.0', sha256: crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.1.0.js'))).digest('hex') });
   assert.deepEqual(Object.keys(pin.packages).sort(), pk().map(p => p.fx.id).sort());
   for (const p of pk()) {
     assert.equal(pin.packages[p.fx.id].label, p.lbl);
     assert.deepEqual(JSON.parse(JSON.stringify(p.e110)), pin.packages[p.fx.id].result, `${p.lbl}: result`);
-    // DEF-013 integration: v1.1.1 changes the Dispatch contact only; Sprint 1b PR-2: v1.2.0 changes sections[] only;
+    // DEF-013 integration: v1.1.1 changes the Dispatch contact only; Sprint 1b PR-2: v1.2.0 changes sections[] only; item 5: v1.3.0 adds finding keys and NAT facts;
     // no advisory result depends on either
-    assert.deepEqual(JSON.parse(JSON.stringify(p.e)), pin.packages[p.fx.id].result, `${p.lbl}: result with ofp-flightkeys v1.2.0`);
+    assert.deepEqual(JSON.parse(JSON.stringify(p.e)), pin.packages[p.fx.id].result, `${p.lbl}: result with ofp-flightkeys v1.3.0`);
   }
 });
 

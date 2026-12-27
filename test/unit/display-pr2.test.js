@@ -271,7 +271,7 @@ fixtureTest('TC-177-004 D71/O-131: 3 FIR-keyed Company items, each in its own "C
   assert.deepEqual([n, groupsN], [3, 3]);
 });
 
-fixtureTest('TC-177-027 O-127: "OFP Remarks" on the Preflight card — PCF 17, extra fuel 3, route 5, ADHOC penalty 6; nothing else', async () => {
+fixtureTest('TC-177-027 O-127: "OFP Remarks" on the Preflight card — PCF 17, extra fuel 3, route 5, ADHOC penalty 6, then (Q110 A) the one other remark; nothing else', async () => {
   const SHOWN = ['pcf', 'extraFuel', 'route', 'adhocPenalty'];
   const per = {}, hidden = {};
   let pk = 0, noGroup = 0;
@@ -279,13 +279,16 @@ fixtureTest('TC-177-027 O-127: "OFP Remarks" on the Preflight card — PCF 17, e
     const imp = await imported(fx), r = parsed(imp);
     const h = imp.app.renderPreflightPhase();
     const g = groups(h).filter(x => x.label === 'OFP Remarks');
-    const want = r.ofpRemarks.filter(x => SHOWN.includes(x.category));
+    // Item 5 PR 3 (Q110 A): after them the remarks the app does not recognise, one on the 26 (T3)
+    const other = ADV.evaluateAlerts(plain(r)).otherRemarks.map(i => r.ofpRemarks[i]);
+    assert.deepEqual(plain(other.map(x => x.category)), /RDA|rda-etp/.test(fx.id) ? ['other'] : [], `${fx.id}: Q110 A`);
+    const want = r.ofpRemarks.filter(x => SHOWN.includes(x.category)).concat(other);
     // O-152 / DEF-013: the group holds the Dispatch contact row (23 of the 26 packages: the remark; the other 3 none), the
     // Security messages and the records (DEF-014: standard remark items, the same text as before): one group when any
     // of them is there, none when none is (the one package with no row and nothing else)
     const inGroup = !!r.dispatchContact || want.length > 0 || (imp.S.securityMessages || []).some(Boolean);
     assert.equal(g.length, inGroup ? 1 : 0, `${fx.id}: the group is there when it has a row, a Security message or a record`);
-    r.ofpRemarks.filter(x => !SHOWN.includes(x.category)).forEach(x => { hidden[x.category] = (hidden[x.category] || 0) + 1; });
+    r.ofpRemarks.filter(x => !want.includes(x)).forEach(x => { hidden[x.category] = (hidden[x.category] || 0) + 1; });
     if (!g.length) { noGroup++; continue; }
     // O-164 / D123: open with a Security message or a REQUIRED Dispatch contact (SUGGESTION does not open it); O-179 (step 5f):
     // or a positive VA remark / a RAIM attention record; otherwise collapsed
@@ -295,14 +298,14 @@ fixtureTest('TC-177-027 O-127: "OFP Remarks" on the Preflight card — PCF 17, e
     pk++;
     want.forEach(x => { per[x.category] = (per[x.category] || 0) + 1; });
     // NEGATIVE: no other record of the package is in the group (the slotted ones and those left on the OFP tab)
-    r.ofpRemarks.filter(x => !SHOWN.includes(x.category)).forEach(x => {
+    r.ofpRemarks.filter(x => !want.includes(x)).forEach(x => {
       if (!want.some(w => w.text === x.text)) assert.ok(!remItems(g[0].body).includes(x.text), `${fx.id}: a ${x.category} record`);
     });
     // a wrapped record keeps its printed line breaks
     want.filter(x => x.text.includes('\n')).forEach(x => assert.ok(remItems(g[0].body).includes(x.text)));
   }
-  assert.deepEqual(per, { pcf: 17, extraFuel: 3, route: 5, adhocPenalty: 6 });
-  assert.equal(Object.values(hidden).reduce((a, b) => a + b, 0), 292 - 31, 'every other record stays out');
+  assert.deepEqual(per, { pcf: 17, extraFuel: 3, route: 5, adhocPenalty: 6, other: 1 });
+  assert.equal(Object.values(hidden).reduce((a, b) => a + b, 0), 292 - 32, 'every other record stays out');
   assert.equal(pk, 21, 'packages with records in the group');
   assert.equal(noGroup, 1, 'DEF-013: the one package with no Dispatch row, no Security message and no record has no group');
   // NEGATIVE: NavBlue none; a flight saved before (no S.ofpRemarks) none
@@ -312,9 +315,12 @@ fixtureTest('TC-177-027 O-127: "OFP Remarks" on the Preflight card — PCF 17, e
   run(imp.app, 'delete S.ofpRemarks');
   assert.ok(labels(imp.app.renderPreflightPhase()).includes('OFP Remarks'), 'O-152: the Dispatch contact row alone keeps the group');
   run(imp.app, 'delete S.dispatchContact; delete S.securityMessages');
-  assert.ok(labels(imp.app.renderPreflightPhase()).includes('OFP Remarks'), 'DEF-013: the remark alone keeps the group (what is saved is not read for it)');
+  assert.ok(labels(imp.app.renderPreflightPhase()).includes('OFP Remarks'), 'DEF-013: the category just read alone keeps the group (what is saved is not needed for it)');
   imp.app._setOfpTexts({ missing: true });
-  assert.ok(labels(imp.app.renderPreflightPhase()).includes('OFP Remarks'), 'the saved flag alone (the stored PDF missing, remark not rebuilt) still says "Review OFP Remarks"');
+  run(imp.app, "S.dispatchContact = { category: 'SUGGESTION' }");
+  assert.ok(labels(imp.app.renderPreflightPhase()).includes('OFP Remarks'), 'Q116: the saved category alone (the stored PDF missing) keeps the group');
+  run(imp.app, 'delete S.dispatchContact');
+  assert.ok(run(imp.app, 'S.dispatchPrinted') === true && !labels(imp.app.renderPreflightPhase()).includes('OFP Remarks'), 'Q116: the flag alone is no category: no row, no group');
   run(imp.app, 'delete S.dispatchPrinted');
   assert.ok(!labels(imp.app.renderPreflightPhase()).includes('OFP Remarks'), 'nothing to show: no group');
 });
@@ -781,12 +787,15 @@ fixtureTest('TC-177-040 NavBlue screens (30) byte-identical to main; OFP Alerts 
     }
     assert.deepEqual(got, want, `${fx.id}: every screen as main`);
   }
-  // D92: the OFP Alerts list is the parser's, unchanged by this PR (FlightKeys)
+  // D92: the OFP Alerts list of a flight saved before item 5 PR 3 (no S.ofpAlerts) is the parser's, unchanged (FlightKeys)
   for (const fx of fkFixtures()) {
-    const imp = await imported(fx);
+    const imp = await imported(fx), list = imp.S.ofpAlerts;
+    assert.ok(Array.isArray(list), `${fx.id}: a new import has the new list`);
+    delete imp.S.ofpAlerts;
     const shown = imp.app._ofpShownFindings(run(imp.app, '_ofpAlertFindings()')).map(f => f.message);
     // Item 5a (Q99): the list is in the sheet the card opens
     assert.equal(alertsHtml(imp.app), shown.map(m => run(imp.app, `esc(${J(m)})`)).join('<br>'), fx.id);
+    imp.S.ofpAlerts = list;
   }
 });
 
@@ -798,8 +807,8 @@ test('TC-177-041 labels are 1.11.0-hf1 (release); no rule module or module text 
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'rules', 'manifest.json'), 'utf8'));
   // Step 5f: the declared *-next keys (not built in, D90) are not this PR's modules
   assert.deepEqual(Object.fromEntries(Object.entries(man).filter(([k]) => !NOT_BUILT_IN.includes(k)).map(([k, v]) => [k, v.version])),
-    { 'notam-rules': '1.14.0', 'ofp-navblue': '2.0.1', 'aircraft-profile': '1.0.0', 'icao-fpl': '1.0.0', 'ofp-flightkeys': '1.2.0', 'nat-rules': '1.2.0', 'advisory-rules': '1.0.0' });
-  // DEF-013 integration: the module PR bytes (#81), moved unchanged; Sprint 1b PR-2: the module PR bytes (#91), moved unchanged
-  assert.equal(man['ofp-flightkeys'].sha256, 'a15332969581ceefebef34eccf65fe8b8c08a86a23780cd9488f4628b1e40feb');
-  assert.equal(man['advisory-rules'].sha256, '8373fb54866a19fbedd7f0547d237046987146e24f9e821cb03863a7f523ebff');
+    { 'notam-rules': '1.14.0', 'ofp-navblue': '2.0.1', 'aircraft-profile': '1.0.0', 'icao-fpl': '1.0.0', 'ofp-flightkeys': '1.3.0', 'nat-rules': '1.2.0', 'advisory-rules': '1.1.0' });
+  // DEF-013 integration: the module PR bytes (#81), moved unchanged; Sprint 1b PR-2: #91; item 5 PR 3: the module PR bytes, moved unchanged
+  assert.equal(man['ofp-flightkeys'].sha256, '5562d44c145387379c588df27b3ac6b25ee98656f1f96e35b9efee7212f56676');
+  assert.equal(man['advisory-rules'].sha256, 'bf6b11ed65c9600e2d4f0ded8614dd2c7944bb17ad60efc50e38268c415ecef2');
 });

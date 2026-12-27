@@ -5,7 +5,7 @@
  * here, no fixture is read, no app change is needed: the tests pass on a plain checkout.
  *
  *   TC-178-001  both files are labelled SYNTHETIC (file name and first line); invented identifiers only
- *   TC-178-010  O-68 / D79: the filed NAT track Z is not in the track message → the WARN with the D79 text is
+ *   TC-178-010  O-68 / D79: the filed NAT track Z is not in the track message → the WARN (D79) is stored and its alert is
  *               stored with the flight and is a line of OFP Alerts (the sheet the Preflight card opens).
  *               NEGATIVE: the same text with NATB printed in the route → no D79, track B marked
  *   TC-178-020  D57: no readable flight date → "Operating date needed", the date pop-up open, and a later time
@@ -32,6 +32,7 @@ const F_D57B = 'SYNTHETIC-d57-no-date-line.txt';
 const read = f => fs.readFileSync(path.join(DIR, f), 'utf8');
 const plain = x => JSON.parse(JSON.stringify(x));   // a value made in the app's vm realm, as a plain value here
 const D79 = (l, tmi, dir) => `FILED NAT ${l} NOT IN TRACK MESSAGE TMI ${tmi} (${dir}) – CHECK OCEANIC CLEARANCE`;
+const D79_ALERT = (l, tmi, dir) => `FILED NAT ${l} NOT IN TRACK MESSAGE TMI ${tmi} (${dir})`;   // Item 5 PR 3: its text on OFP Alerts (row 7)
 
 // The import screen's text box (#manualText) holds the pasted text; every other element stays as it was.
 function pasteInto(app, text) {
@@ -58,14 +59,14 @@ test('TC-178-001 the synthetic inputs are labelled SYNTHETIC in the file name an
   }
 });
 
-test('TC-178-010 O-68 / D79 (synthetic paste): the filed NAT track is not in the message → the D79 text on OFP Alerts; NEGATIVE: the letter printed → none', () => {
+test('TC-178-010 O-68 / D79 (synthetic paste): the filed NAT track is not in the message → its alert on OFP Alerts; NEGATIVE: the letter printed → none', () => {
   const app = pasted(read(F_O68));
   assert.equal(peek(app, '_ofpDetectFormat(pdfRawText)'), 'flightkeys');
   assert.equal(peek(app, 'pdfPages'), null, 'the paste route: text only, no positions');
   assert.ok(app.S.fltNum, 'the release is read from the pasted text');
   const d79 = app.S.ofpFindings.filter(f => f.code === 'NAT-FILED-NOT-IN-MESSAGE');
   assert.deepEqual(plain(d79), [{ level: 'WARN', field: 'natTrack', code: 'NAT-FILED-NOT-IN-MESSAGE', message: D79('Z', '361', 'WEST') }], 'stored with the flight');
-  assert.ok(alertLines(app).includes(D79('Z', '361', 'WEST')), 'the D79 text exactly, as one line of OFP Alerts');
+  assert.ok(alertLines(app).includes(D79_ALERT('Z', '361', 'WEST')), 'the alert\'s text exactly, as one line of OFP Alerts');
   assert.equal(app.S.natTrack.assignedId, 'Z');
   // NEGATIVE: the track letter is printed in the filed route
   const ok = pasted(read(F_O68).replace('NATZ', 'NATB'));

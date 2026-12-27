@@ -43,7 +43,7 @@
  *               screen, nothing saved; NEGATIVE a FlightKeys package goes to the flight screen
  *   TC-176-060  D72 dispatchContact: 26 FK (saved: the category only; SUGGESTION 23, none 3, REQUIRED 0), row label
  *               "Dispatch contact" (O-123) in the OFP Remarks group (O-152); DEF-013 (Exec rulings): the row shows the
- *               remark exactly as the parser gives it; none → no row; the stored PDF missing → "Review OFP Remarks"; NavBlue none
+ *               text of its category (Q116), never the remark; none → no row; the stored PDF missing → the saved category's; NavBlue none
  *   TC-176-070  D67b / O-105 rows on the app path, per card and group: FK 5 + NavBlue 11 departure, 21 + 37
  *               destination / alternate; KMIA A3054/26, KSFO A5323/26; every row by NOTAM ID against change
  *               list v1.2; card colour and issues unchanged
@@ -106,14 +106,16 @@ function itemsDoc(lines) {
 
 // ══ TC-176-001 O-116 ════════════════════════════════════════════════════════════
 
-test('TC-176-001 O-116: ofp-flightkeys built in once (Sprint 1b PR-2: v1.2.0), v1.0.0, v1.0.1, v1.1.0 and v1.1.1 not; no *-next key or folder; a *-next key is refused', () => {
+test('TC-176-001 O-116: ofp-flightkeys built in once (item 5 PR 3: v1.3.0), v1.0.0, v1.0.1, v1.1.0, v1.1.1 and v1.2.0 not; no *-next key or folder; a *-next key is refused', () => {
   const built = fs.readFileSync(path.join(RULES, MANIFEST['ofp-flightkeys'].file), 'utf8');
   const v100 = fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.0.0.js'), 'utf8');
   const v101 = fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.0.1.js'), 'utf8');
   const v110 = fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.1.0.js'), 'utf8');
   const v111 = fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.1.1.js'), 'utf8');
-  assert.equal(MANIFEST['ofp-flightkeys'].version, '1.2.0');
-  assert.equal(HTML.split(built).length, 2, 'v1.2.0 once, byte for byte');
+  const v120 = fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.2.0.js'), 'utf8');
+  assert.equal(MANIFEST['ofp-flightkeys'].version, '1.3.0');
+  assert.equal(HTML.split(built).length, 2, 'v1.3.0 once, byte for byte');
+  assert.ok(!HTML.includes(v120), 'v1.2.0 not in index.html (item 5 PR 3)');
   assert.ok(!HTML.includes(v111), 'v1.1.1 not in index.html (Sprint 1b PR-2)');
   assert.ok(!HTML.includes(v110), 'v1.1.0 not in index.html (DEF-013 integration)');
   assert.ok(!HTML.includes(v100), 'v1.0.0 not in index.html');
@@ -595,7 +597,7 @@ fixtureTest('TC-176-051 D89 NEGATIVE: a FlightKeys and a NavBlue package open th
 
 // ══ TC-176-060 dispatchContact ═════════════════════════════════════════════════
 
-fixtureTest('TC-176-060 D72 dispatchContact: 26 FK in the OFP Remarks group below DDG (O-152; DEF-013: the remark as printed, SUGGESTION 23, none 3, REQUIRED 0); NavBlue none; escaped', async () => {
+fixtureTest('TC-176-060 D72 dispatchContact: 26 FK in the OFP Remarks group below DDG (O-152; DEF-013; Q116: the text of the category, SUGGESTION 23, none 3, REQUIRED 0); NavBlue none; escaped', async () => {
   const n = { REQUIRED: 0, SUGGESTION: 0, none: 0 }, forms = {};
   const escH = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   for (const fx of fkFixtures()) {
@@ -618,7 +620,8 @@ fixtureTest('TC-176-060 D72 dispatchContact: 26 FK in the OFP Remarks group belo
     forms[d.remark] = (forms[d.remark] || 0) + 1;
     assert.deepEqual(plain(imp.S.dispatchContact), { category: d.category }, `${fx.id}: the category only is saved`);
     assert.equal(imp.app._getOfpTexts().dispatch, d.remark, `${fx.id}: the remark is held outside the save (D107)`);
-    assert.deepEqual(rows, [`<span class="data-label">Dispatch contact</span><span class="data-value">${escH(d.remark)}</span>`], `${fx.id}: ruling 2: one row, the remark exactly as the parser gives it`);
+    assert.deepEqual(rows, [`<span class="data-label">Dispatch contact</span><span class="data-value">CONTACT DISPATCH WITH ANY QUESTIONS</span>`], `${fx.id}: Q116: one row, the text of the category`);
+    assert.ok(!h.includes(escH(d.remark)), `${fx.id}: Q116: the OFP's sentence is nowhere on the card`);
     const grp = h.indexOf('<span class="notam-group-label">OFP Remarks</span>');
     assert.ok(grp > h.indexOf('>DDG</span>') && h.slice(grp).includes(rows[0]), `${fx.id}: in the OFP Remarks group (O-123 label)`);
   }
@@ -629,13 +632,13 @@ fixtureTest('TC-176-060 D72 dispatchContact: 26 FK in the OFP Remarks group belo
     assert.ok(!/<span class="data-label">Dispatch contact<\/span>/.test(imp.app.renderPreflightPhase()), `${fx.id}: NavBlue: no row`);
     assert.equal(imp.S.dispatchContact, null, fx.id);
   }
-  // SYNTHETIC: the remark is escaped, nothing else is shown with it; the stored PDF missing → "Review OFP Remarks"; a value that is not a category shows no row
-  const app = loadApp();
+  // SYNTHETIC (Q116): the category's text and never the remark; the stored PDF missing → the saved category's text; no category → no row
+  const app = loadApp(), TXT = '<span class="data-value">CONTACT DISPATCH WITH ANY QUESTIONS</span>';
   app.S.dispatchContact = { category: 'SUGGESTION' };
   app._setOfpTexts({ dispatch: '<b>\n&', dispatchCategory: 'SUGGESTION', raim: [] });
-  assert.ok(app.renderPreflightPhase().includes('<span class="data-value">&lt;b&gt;\n&amp;</span>') && !app.renderPreflightPhase().includes('<b>'), 'POSITIVE: the remark, escaped');
+  assert.ok(app.renderPreflightPhase().includes(TXT) && !/<b>|&lt;b&gt;/.test(app.renderPreflightPhase()), 'POSITIVE: the category\'s text, not the remark');
   app._setOfpTexts({ missing: true });
-  assert.ok(app.renderPreflightPhase().includes('<span class="data-value">Review OFP Remarks</span>'), 'POSITIVE: flagged, the stored PDF missing → "Review OFP Remarks"');
+  assert.ok(app.renderPreflightPhase().includes(TXT) && !app.renderPreflightPhase().includes('Review OFP Remarks'), 'POSITIVE: the stored PDF missing → the saved category\'s text');
   app.S.dispatchContact = null; app._setOfpTexts({ missing: true });
   assert.ok(!app.renderPreflightPhase().includes('Dispatch contact'), 'NEGATIVE: not flagged → no row');
   app._setOfpTexts({ dispatch: null, dispatchCategory: null, raim: [] });
@@ -786,11 +789,12 @@ test('TC-176-072 D67b synthetic: "RWY 09 GLIDESLOPE U/S" unchanged; take-off / c
 const alertsTitle = h => { const m = h.match(/<span class="callout-title( nt-red)?">OFP Alerts<\/span>/); return m ? (m[1] ? 'red' : 'normal') : null; };
 
 fixtureTest('TC-176-080 D92 OFP Alerts: order unchanged; red until tapped, per flight; the new items do not reset it; a new import starts red', async () => {
-  const fx = fkFixtures().find(f => /EBLG-KORD/.test(f.id));
+  const fx = fkFixtures().find(f => /EPPW-KPSM/.test(f.id));   // L22: two alerts on a NAT package (item 5 PR 3: L12 has none now)
   const imp = await importFixture(fx, FIX), app = imp.app, S = imp.S;
-  const shown = app._ofpShownFindings(S.ofpFindings);
-  const lv = plain(shown.map(f => f.level));
-  assert.deepEqual(lv, [...lv].sort((a, b) => (a === 'WARN' ? 0 : 1) - (b === 'WARN' ? 0 : 1)), 'every WARN first, then the NAT INFOs');
+  const at = plain(S.ofpAlerts).map(a => (a.group === 'ACTION' ? 0 : 1000) + a.order);
+  assert.ok(at.length >= 2);
+  assert.deepEqual(at, [...at].sort((a, b) => a - b), 'item 5 PR 3: the "Action" alerts first, then "Check the OFP", each in the module\'s order');
+  assert.deepEqual(alertsOf(app), plain(S.ofpAlerts).flatMap(a => a.lines), 'the sheet in that order');
   assert.equal(alertsTitle(app.renderPreflightPhase()), 'red');
   app.openOfpAlerts();
   assert.equal(alertsTitle(app.renderPreflightPhase()), 'normal');

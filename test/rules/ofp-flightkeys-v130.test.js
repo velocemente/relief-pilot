@@ -1,9 +1,10 @@
 'use strict';
 /**
- * Tests for rules/ofp-flightkeys-next v1.3.0 (item 5 PR 1, OFP Alerts inputs; module PR, NOT built into index.html,
- * D90 / D96; Exec E-27, O-TBD-5-6 = A). Compared with v1.2.0 (rules/ofp-flightkeys, built in).
+ * Tests for rules/ofp-flightkeys v1.3.0 (item 5 PR 1, OFP Alerts inputs; Exec E-27, O-TBD-5-6 = A). Built into
+ * index.html by item 5 PR 3: moved from rules/ofp-flightkeys-next (bytes unchanged). Compared with v1.2.0 (frozen copy
+ * test/oracle/ofp-flightkeys-v1.2.0.js).
  *
- *   TC-199-001  identity: v1.3.0, contract 2.7, key ofp-flightkeys-next (file, SHA-256); v1.2.0 untouched; not built in
+ *   TC-199-001  identity: v1.3.0, contract 2.7, key ofp-flightkeys (file, SHA-256); v1.2.0 frozen in test/oracle; built in once
  *   TC-199-002  validateSchema: the exports, 22 extensions in order, FINDING_CODES frozen; negatives
  *   TC-199-003  every WARN site in the source has a listed code and its about keys; level, field and message text as
  *               v1.2.0's site; each code belongs to one row; no code of nat-rules or advisory-rules; no format name
@@ -37,11 +38,12 @@ const ROOT     = path.resolve(__dirname, '..', '..');
 const RULES    = path.join(ROOT, 'rules');
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(RULES, 'manifest.json'), 'utf8'));
 const req      = k => require(path.join(RULES, MANIFEST[k].file));
-const NEW_FILE = path.join(RULES, MANIFEST['ofp-flightkeys-next'].file);
+const NEW_FILE = path.join(RULES, MANIFEST['ofp-flightkeys'].file);
 const NEW_SRC  = fs.readFileSync(NEW_FILE, 'utf8');
-const OLD_SRC  = fs.readFileSync(path.join(RULES, MANIFEST['ofp-flightkeys'].file), 'utf8');
+const OLD_FILE = path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.2.0.js');
+const OLD_SRC  = fs.readFileSync(OLD_FILE, 'utf8');
 const mod      = require(NEW_FILE);           // v1.3.0
-const v120     = req('ofp-flightkeys');       // v1.2.0, built in
+const v120     = require(OLD_FILE);           // v1.2.0, frozen
 const OPTS     = { icaoFpl: req('icao-fpl'), aircraftProfile: req('aircraft-profile'), notamRules: req('notam-rules'), parseNatTrack: req('nat-rules').parseNatTrack };
 const HTML     = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const sha      = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -69,17 +71,17 @@ const OCEANIC = ['KZWY', 'LPPO', 'CZQX', 'EGGX', 'BIRD'];
 
 // ══ TC-199-001 … 003 module ═════════════════════════════════════════════════════════════════════════
 
-test('TC-199-001 identity: v1.3.0, contract 2.7, under ofp-flightkeys-next (file, SHA-256); v1.2.0 untouched; not built in', () => {
+test('TC-199-001 identity: v1.3.0, contract 2.7, under ofp-flightkeys (was ofp-flightkeys-next; file, SHA-256); v1.2.0 frozen; built in once', () => {
   assert.deepEqual([mod.RULESET_TYPE, mod.OFP_FORMAT, mod.RULESET_VERSION, mod.SCHEMA_VERSION, mod.CONTRACT_VERSION], ['ofp', 'flightkeys', '1.3.0', 2, '2.7']);
-  const e = MANIFEST['ofp-flightkeys-next'];
-  assert.deepEqual([e.version, e.file, e.sha256], ['1.3.0', 'ofp-flightkeys-next/ofp-flightkeys-v1.3.0.js', '5562d44c145387379c588df27b3ac6b25ee98656f1f96e35b9efee7212f56676']);
+  const e = MANIFEST['ofp-flightkeys'];
+  assert.deepEqual([e.version, e.file, e.sha256], ['1.3.0', 'ofp-flightkeys/ofp-flightkeys-v1.3.0.js', '5562d44c145387379c588df27b3ac6b25ee98656f1f96e35b9efee7212f56676']);
   assert.equal(sha(fs.readFileSync(NEW_FILE)), e.sha256, 'the module file = the manifest SHA-256');
-  assert.ok(NOT_BUILT_IN.includes('ofp-flightkeys-next'), 'declared (D96)');
+  assert.ok(!NOT_BUILT_IN.includes('ofp-flightkeys-next') && !fs.existsSync(path.join(RULES, 'ofp-flightkeys-next')), 'no longer declared, no *-next folder (D96)');
   assert.equal(checkRules(ROOT).ok, true);
-  assert.deepEqual([MANIFEST['ofp-flightkeys'].version, sha(OLD_SRC)], ['1.2.0', 'a15332969581ceefebef34eccf65fe8b8c08a86a23780cd9488f4628b1e40feb'], 'v1.2.0 byte for byte');
+  assert.deepEqual([v120.RULESET_VERSION, sha(OLD_SRC)], ['1.2.0', 'a15332969581ceefebef34eccf65fe8b8c08a86a23780cd9488f4628b1e40feb'], 'v1.2.0 byte for byte');
   assert.equal(MODULES.filter(m => m && /-next$/.test(m.rule)).length, 0, 'build/build.js builds no -next module');
-  assert.equal(HTML.split(OLD_SRC).length, 2, 'index.html carries v1.2.0 once');
-  assert.ok(!HTML.includes("const RULESET_VERSION  = '1.3.0';") && !HTML.includes('AIRPORT-NOTAMS-MISSING'), 'nothing of v1.3.0 in index.html');
+  assert.equal(HTML.split(NEW_SRC).length, 2, 'index.html carries v1.3.0 once, byte for byte');
+  assert.ok(!HTML.includes(OLD_SRC) && !HTML.includes("const RULESET_VERSION  = '1.2.0';"), 'nothing of v1.2.0 in index.html');
 });
 
 test('TC-199-002 validateSchema: valid; 22 extensions, the two new ones before findings; FINDING_CODES frozen; negatives', () => {

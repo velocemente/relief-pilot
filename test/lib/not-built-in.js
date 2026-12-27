@@ -16,5 +16,6 @@
  * ofp-flightkeys-next until its integration PR (PR 3).
  * Item 5 PR 2 (module PR): advisory-rules v1.1.0 (the OFP Alerts list) waits under advisory-rules-next until the
  * same integration PR (PR 3).
+ * Item 5 PR 3 (integration PR): ofp-flightkeys v1.3.0 and advisory-rules v1.1.0 moved to their own keys, built in.
  */
-module.exports = { NOT_BUILT_IN: Object.freeze(['advisory-rules-next', 'ofp-flightkeys-next']) };
+module.exports = { NOT_BUILT_IN: Object.freeze([]) };

@@ -339,10 +339,14 @@ const _ofpRevisionReadable = r => !!(r && r.revision && typeof r.revision.revisi
 // The revision as the crew's Yes reads it. A copy; the parser result is not changed. 'flight-id': with the open
 // flight's Flight ID (so its callsign and saved record), and (Q106 B) with the revision "-.-" when the open flight
 // has a revision and this OFP none readable, as after 'revision': "-.-", as an unreleased plan prints it.
-// 'same-revision': as printed.
+// 'same-revision': as printed. F-132: 'flight-id' marks the copy (flightIdConfirmed): the crew has answered for the
+// Flight ID, so OFP Alerts no longer says that it is not certain (_ofpAlertList()).
 function _ofpReviseAs(result, ask, openId, openRev) {
   const dash = r => ({ ...r, revision: { ...(r.revision || {}), revision: '-.-' } });
-  if (ask === 'flight-id') return openRev && !_ofpRevisionReadable(result) ? dash({ ...result, fltNum: openId }) : { ...result, fltNum: openId };
+  if (ask === 'flight-id') {
+    const r = { ...result, fltNum: openId, flightIdConfirmed: true };
+    return openRev && !_ofpRevisionReadable(result) ? dash(r) : r;
+  }
   if (ask === 'revision') return dash(result);
   return result;
 }
@@ -374,7 +378,10 @@ function _ofpRevise(next, prev, read, answered) {
   const undo = _ofpReviseUndo();
   try {
     // Question 1 Yes: both OFPs compared under the open Flight ID (the stored PDF may print the other form)
-    const nx = as ? as(next) : next, pv = prev && ask === 'flight-id' ? { ...prev, fltNum: openId } : prev;
+    // F-132: a stored PDF that reads another Flight ID than the open flight's was itself loaded with that Yes (nothing
+    // else gives a flight an ID its OFP does not print): its FLIGHT-NUMBER-UNCERTAIN is not compared either.
+    const nx = as ? as(next) : next, yes = prev && prev.fltNum !== openId ? { ...prev, flightIdConfirmed: true } : prev;
+    const pv = yes && ask === 'flight-id' ? { ...yes, fltNum: openId } : yes;
     const rows = pv ? _ofpRevisionDiff(pv, nx, airportData) : [];
     const before = _aptAlertSnapSafe();
     const kept = { userNotes: S.userNotes, preParkingNotes: S.preParkingNotes, descParkingNotes: S.descParkingNotes,
