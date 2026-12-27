@@ -185,3 +185,13 @@ test('S2b: white text and white icons sit on --tint-fill, never on --tint (the l
   assert.deepEqual(bad, []);
   assert.ok((HTML.match(/background:\s*var\(--tint-fill\)/g) || []).length >= 9, 'the fills use the new name');
 });
+
+test('S2b D-TBD-2b-1: the texts the first table did not cover use an approved colour', () => {
+  assert.equal(css('.apt-input-ta::placeholder', 'color'), 'var(--label3)');                 // the paste boxes' hints
+  assert.equal(css('#dragOverlay .drag-sub', 'color'), 'var(--label)');                      // Release to import
+  assert.equal(css('#sw-update-banner .swub-reload', 'background'), 'rgba(255,255,255,0.10)');
+  assert.equal(css('#sw-update-banner .swub-dismiss', 'color'), '#fff');
+  assert.match(HTML, /<mark style="background:rgba\(255,204,0,\.3\);color:var\(--label\);/);   // a highlighted waypoint name
+  assert.match(HTML, /<span style="color:var\(--label3\)">→<\/span>/);                       // the rest planner's arrow
+  assert.match(HTML, /aria-label="Remove manual crew"[^>]*;color:var\(--label\);[^>]*>×</);
+});

@@ -129,7 +129,7 @@ function renderEnroutePhase() {
       let safe = esc(text);
       navLog.forEach(({ wpt }) => {
         const re = new RegExp(`\\b(${wpt})\\b`, 'g');
-        safe = safe.replace(re, `<mark style="background:rgba(255,204,0,.3);border-radius:2px;padding:0 2px">$1</mark>`);
+        safe = safe.replace(re, `<mark style="background:rgba(255,204,0,.3);color:var(--label);border-radius:2px;padding:0 2px">$1</mark>`);
       });
       return safe;
     };

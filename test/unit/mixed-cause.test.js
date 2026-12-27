@@ -698,7 +698,7 @@ const LF_CASES = [
 ];
 
 // Digests taken on main (8a59eaa) with this runner: every card whose shown cause the change leaves as it is.
-// Re-recorded for the Sprint 2b colours: with the new colour names mapped back, every digest was the one before.
+// Re-recorded for the Sprint 2b colours: with the new colour settings mapped back, every digest was the one before.
 const PIN_014 = {
   "syn H_WX single DEST #1 pending": "e238474eb29228b4c828b34e7aedcf179041ef9b7f7ce575d7a9bf73aee7f47a",
   "syn H_WX single DEST #1 after tap 1": "3b1fd2eefd8c5bd59c65dd15f2cc94ce367cdd7f59e47339512380b9caabd2b6",

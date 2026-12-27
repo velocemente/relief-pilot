@@ -566,7 +566,7 @@ body {
   line-height: 1.3;
 }
 #dragOverlay .drag-sub {
-  font-size: 14px; color: var(--label2); text-align: center;
+  font-size: 14px; color: var(--label); text-align: center;
 }
 .dz-icon-wrap {
   width: 56px; height: 56px; border-radius: var(--r-md);
@@ -637,7 +637,7 @@ body {
 }
 #sw-update-banner.visible { display: flex; }
 #sw-update-banner .swub-reload {
-  background: rgba(255,255,255,0.22);
+  background: rgba(255,255,255,0.10);
   border: none;
   color: #fff;
   font: 600 13px -apple-system, BlinkMacSystemFont, sans-serif;
@@ -649,7 +649,7 @@ body {
 #sw-update-banner .swub-dismiss {
   background: none;
   border: none;
-  color: rgba(255,255,255,0.75);
+  color: #fff;
   font: 600 16px -apple-system, BlinkMacSystemFont, sans-serif;
   padding: 4px 6px;
   cursor: pointer;
@@ -1363,6 +1363,7 @@ body {
 
 
 .apt-input-ta.ta-wx    { min-height: 80px; }
+.apt-input-ta::placeholder { color: var(--label3); }
 .apt-input-ta:focus { border-color: var(--tint); }
 
 /* ── Alternates screen ────────────────────────────────── */

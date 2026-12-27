@@ -332,10 +332,10 @@ function loadOFPPanel() {
                 pendingPage = scrollToPage(pill.pageNum, pill.headingTop) ? null : { n: pill.pageNum, headingTop: pill.headingTop };
                 // Highlight active pill
                 row.querySelectorAll('button').forEach(function(b) {
-                  b.style.background = 'transparent';
+                  b.style.background = 'transparent'; b.style.borderColor = 'var(--tint)';
                   b.style.color = 'var(--tint)';
                 });
-                btn.style.background = 'var(--tint-fill)';
+                btn.style.background = 'var(--tint-fill)'; btn.style.borderColor = 'var(--tint-fill)';
                 btn.style.color = '#fff';
               });
               row.appendChild(btn);

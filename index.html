@@ -566,7 +566,7 @@ body {
   line-height: 1.3;
 }
 #dragOverlay .drag-sub {
-  font-size: 14px; color: var(--label2); text-align: center;
+  font-size: 14px; color: var(--label); text-align: center;
 }
 .dz-icon-wrap {
   width: 56px; height: 56px; border-radius: var(--r-md);
@@ -637,7 +637,7 @@ body {
 }
 #sw-update-banner.visible { display: flex; }
 #sw-update-banner .swub-reload {
-  background: rgba(255,255,255,0.22);
+  background: rgba(255,255,255,0.10);
   border: none;
   color: #fff;
   font: 600 13px -apple-system, BlinkMacSystemFont, sans-serif;
@@ -649,7 +649,7 @@ body {
 #sw-update-banner .swub-dismiss {
   background: none;
   border: none;
-  color: rgba(255,255,255,0.75);
+  color: #fff;
   font: 600 16px -apple-system, BlinkMacSystemFont, sans-serif;
   padding: 4px 6px;
   cursor: pointer;
@@ -1363,6 +1363,7 @@ body {
 
 
 .apt-input-ta.ta-wx    { min-height: 80px; }
+.apt-input-ta::placeholder { color: var(--label3); }
 .apt-input-ta:focus { border-color: var(--tint); }
 
 /* ── Alternates screen ────────────────────────────────── */
@@ -7477,10 +7478,10 @@ function loadOFPPanel() {
                 pendingPage = scrollToPage(pill.pageNum, pill.headingTop) ? null : { n: pill.pageNum, headingTop: pill.headingTop };
                 // Highlight active pill
                 row.querySelectorAll('button').forEach(function(b) {
-                  b.style.background = 'transparent';
+                  b.style.background = 'transparent'; b.style.borderColor = 'var(--tint)';
                   b.style.color = 'var(--tint)';
                 });
-                btn.style.background = 'var(--tint-fill)';
+                btn.style.background = 'var(--tint-fill)'; btn.style.borderColor = 'var(--tint-fill)';
                 btn.style.color = '#fff';
               });
               row.appendChild(btn);
@@ -16751,7 +16752,7 @@ function renderEnroutePhase() {
       let safe = esc(text);
       navLog.forEach(({ wpt }) => {
         const re = new RegExp(`\\b(${wpt})\\b`, 'g');
-        safe = safe.replace(re, `<mark style="background:rgba(255,204,0,.3);border-radius:2px;padding:0 2px">$1</mark>`);
+        safe = safe.replace(re, `<mark style="background:rgba(255,204,0,.3);color:var(--label);border-radius:2px;padding:0 2px">$1</mark>`);
       });
       return safe;
     };
@@ -17177,7 +17178,7 @@ function renderInflightRestModule() {
                 <span>${esc(c.displayName)}</span>
                 <button onclick="removeManualCrew(${idx})" aria-label="Remove manual crew"
                   style="width:20px;height:20px;border-radius:50%;background:var(--fill);
-                    border:0.5px solid var(--sep);color:var(--label3);font-size:13px;
+                    border:0.5px solid var(--sep);color:var(--label);font-size:13px;
                     cursor:pointer;display:flex;align-items:center;justify-content:center;
                     flex-shrink:0;margin-left:2px;line-height:1">×</button>
               </div>`;
@@ -17273,7 +17274,7 @@ function renderInflightRestModule() {
               style="font-weight:700;color:${data.tocBasis === 'manual' ? 'var(--tint)' : 'var(--label)'};
                      text-decoration:${data.tocBasis === 'manual' ? 'underline dotted' : 'none'}">
               ${data.tocZ.slice(0,2)}:${data.tocZ.slice(2,4)}Z</span>`;
-      h += `<span style="color:var(--label4)">→</span>`;
+      h += `<span style="color:var(--label3)">→</span>`;
       h += `<span style="font-weight:700;color:var(--label)">${fmtZ(data.restEndZ)}</span>`;
       h += `<span style="margin-left:auto;font-size:14px;color:var(--label2)">
               ${fmtDur(data.totalMins)} total</span>`;

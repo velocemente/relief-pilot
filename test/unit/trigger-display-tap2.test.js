@@ -499,7 +499,7 @@ test('TC-194-037 R4: tap 3 opens the groups and sub-groups and leaves the alert\
 
 // ══ TC-194-038 ════════════════════════════════════════════════════════════════
 // Digests of the whole card after each of taps 1–4, taken on 631c257 (the build before this change).
-// Re-recorded for the Sprint 2b colours: with the new colour names mapped back, every digest was the one before.
+// Re-recorded for the Sprint 2b colours: with the new colour settings mapped back, every digest was the one before.
 const PIN_038 = {
   "sketch-noalert XXXA": [
     '8bfd897c7eaef6da3598ec4e4e3087cfbf6db0d4a422a827519fb879872de74d',
@@ -639,7 +639,7 @@ test('TC-194-040 two pending cards: tap 2 on one closes only that card\'s alert 
 // ══ TC-194-041 ════════════════════════════════════════════════════════════════
 // Digests taken on 631c257: per pending card, the card as buildAirportCards() wrote it (pending draw) and the
 // whole card after tap 1. Keys: case, then the card (synthetic code, or the fixture airport's role).
-// Re-recorded for the Sprint 2b colours: with the new colour names mapped back, every digest was the one before.
+// Re-recorded for the Sprint 2b colours: with the new colour settings mapped back, every digest was the one before.
 const PIN_041 = {
   "group XXXA pending": '5122a8f15a1831954fc9c6752daa2ac88b2076f8be0826ad14c6f4d74923f3e7',
   "group XXXA after tap 1": 'f35e249f6dc3788b30a31c8d7d1a0c3c2b30e16d362df31052fa253dec418922',

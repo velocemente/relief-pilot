@@ -201,7 +201,7 @@ function renderInflightRestModule() {
                 <span>${esc(c.displayName)}</span>
                 <button onclick="removeManualCrew(${idx})" aria-label="Remove manual crew"
                   style="width:20px;height:20px;border-radius:50%;background:var(--fill);
-                    border:0.5px solid var(--sep);color:var(--label3);font-size:13px;
+                    border:0.5px solid var(--sep);color:var(--label);font-size:13px;
                     cursor:pointer;display:flex;align-items:center;justify-content:center;
                     flex-shrink:0;margin-left:2px;line-height:1">×</button>
               </div>`;
@@ -297,7 +297,7 @@ function renderInflightRestModule() {
               style="font-weight:700;color:${data.tocBasis === 'manual' ? 'var(--tint)' : 'var(--label)'};
                      text-decoration:${data.tocBasis === 'manual' ? 'underline dotted' : 'none'}">
               ${data.tocZ.slice(0,2)}:${data.tocZ.slice(2,4)}Z</span>`;
-      h += `<span style="color:var(--label4)">→</span>`;
+      h += `<span style="color:var(--label3)">→</span>`;
       h += `<span style="font-weight:700;color:var(--label)">${fmtZ(data.restEndZ)}</span>`;
       h += `<span style="margin-left:auto;font-size:14px;color:var(--label2)">
               ${fmtDur(data.totalMins)} total</span>`;
