@@ -209,7 +209,11 @@ test('S2b PR 4 point 4: the text size is the largest at which the longest line i
   for (const [w, s] of Object.entries(want)) assert.deepEqual([79, 80, 99].map(n => size(+w, 'A\n' + line(n) + '\nB')), s, `at ${w}`);
   assert.equal(size(375, line(53)), 10.85, 'a NOTAM of 53 characters a line'); assert.equal(size(375, line(20)), 15, 'never above 15');
   // the window changes while it is open
-  size(375, line(80)); p.resize(820); assert.equal(p.px(), 15); p.resize(320); assert.equal(p.px(), 6.05); assert.ok(p.open());
+  const box = p.els.rawTextBox;
+  Object.defineProperty(box, 'scrollHeight', { get: () => p.px() * 100 });   // as high as the text is large
+  size(375, line(80)); assert.equal(box.scrollTop, 0); box.scrollTop = 360;
+  p.resize(820); assert.equal(p.px(), 15); assert.equal(Math.round(box.scrollTop), 750, 'still halfway down');
+  p.resize(320); assert.equal(p.px(), 6.05); assert.ok(p.open());
   run(app, 'closeRawText()'); p.els.rawTextBody.style.fontSize = 'x'; p.resize(375); assert.equal(p.els.rawTextBody.style.fontSize, 'x', 'negative: closed, nothing to fit');
   // it cannot be worked out: the tap still opens it, at 15 px, and it wraps
   p.broken = true; const el = p.texts('airportGrid')[0]; p.tap(el);
@@ -267,6 +271,8 @@ test('S2b PR 4 point 8: positive Done, a tap outside, another flight and an impo
   assert.equal(p.open(), false, 'another flight'); assert.equal(p.els.rawTextBody.textContent, ''); app.renderNote(); assert.equal(p.open(), false);
   // an import
   const b = start(); b.p.els.manualText = { value: SYN }; b.app.importManual(); assert.equal(b.p.open(), false, 'an import');
+  // an import that is then refused or cannot be read: closed at its first step, before any redraw
+  const c = start(); run(c.app, 'resetStateForNewFlight()'); assert.equal(c.p.open(), false, 'a refused import'); assert.equal(c.p.els.rawTextBody.textContent, '');
 });
 
 test('S2b PR 4 criteria 5 and 7: the look: the OFP Alerts sheet with a title, the grey box and Done; 8 px beside the sheet, 6 px in the box; the text in place has 6 px', () => {

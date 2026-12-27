@@ -900,7 +900,8 @@ function closeRawText(e) {
   _rawTextSeq = null;
 }
 // Called by renderNote(), as _ofpAlertsSheetSync(): another flight opened or imported, or a revised OFP loaded,
-// closes the sheet; the same flight redrawn leaves it as it is.
+// closes the sheet; the same flight redrawn leaves it as it is. An import closes it at its first step already
+// (resetStateForNewFlight()).
 function _rawTextSheetSync() {
   if (_rawTextSeq !== null && _rawTextSeq !== _loadSeq) closeRawText();
 }
@@ -928,5 +929,10 @@ document.addEventListener('click', e => {
   if (!el.textContent.trim() || el.textContent === _RAW_MISSING || _rawTextFitsInPlace(el)) return;
   openRawText(_rawTextTitle(el), el);
 });
-window.addEventListener('resize', () => { if (_rawTextSeq !== null) _rawTextFit(); });
+window.addEventListener('resize', () => {   // the size is worked out again; the crew's place in the text stays
+  if (_rawTextSeq === null) return;
+  const box = document.getElementById('rawTextBox'), at = box.scrollTop / box.scrollHeight;
+  _rawTextFit();
+  box.scrollTop = at * box.scrollHeight;
+});
 
