@@ -3,7 +3,7 @@ name: Test
 # Runs on every pull request. No build step exists for the app, so this checks:
 #   0. every file in rules/ matches rules/manifest.json (SHA-256 of each module file)
 #   1. the inline scripts of index.html (and sw.js) parse
-#   2. unit tests (test/unit)
+#   2. unit tests (test/unit) and the rules module tests (test/rules)
 #   3. the extractor still reproduces the fixtures' text byte-for-byte
 #   4. golden compare: _ofpRulesetParse on every fixture package vs. its snapshot
 #   5. golden compare, NOTAM evaluation: evalNotams() per release airport at the OFP ETA
@@ -129,6 +129,12 @@ jobs:
         env:
           PB_FIXTURES: fixtures
         run: npm test
+
+      - name: Rules module tests (test/rules)
+        if: github.event.pull_request.head.repo.fork != true
+        env:
+          PB_FIXTURES: fixtures
+        run: node --test "test/rules/*.test.js"
 
       - name: Extractor reproduces fixtures text/ and items/
         run: node tools/extract/verify.js fixtures
