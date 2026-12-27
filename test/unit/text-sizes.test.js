@@ -261,12 +261,13 @@ test('S2b PR 2, D-TBD-2b-8 points 6 and 7: the lines of DEST ALT / EN ROUTE ALT 
   assert.match(fs.readFileSync(path.join(SRC, 'render-descent.html'), 'utf8'), /class="desc-apt-role"[\s\S]{0,700}?<svg viewBox="0 0 24 24" width="14" height="14"/);
 });
 
-test('S2b PR 2, D-TBD-2b-10: crew rest rows of a 3-pilot flight: up to 374 px the label on its own line above, from 375 px a 52 px label column; no break in the label (S2-F18, S2-F19)', () => {
+// D-TBD-2b-12 (S2b PR 3, S2-F21): 400 px instead of 374, and 6 px between times and length: in the iPad's Menlo the length ran out of its block at 375 px
+test('S2b PR 2 and 3, D-TBD-2b-10 and -12: crew rest rows of a 3-pilot flight: up to 400 px the label on its own line above, from 401 px a 52 px label column; no break in the label (S2-F18, S2-F19)', () => {
   const row = '.rest-row', label = '.rest-row > :first-child';
-  each(320, 1180, w => {
-    const r = css(row, w), l = css(label, w), narrow = w <= 374;
+  [...WIDTHS, 400, 401].forEach(w => {
+    const r = css(row, w), l = css(label, w), narrow = w <= 400;
     assert.equal(r['grid-template-columns'], narrow ? '1fr auto' : '52px 1fr auto', `${w}`);
-    assert.deepEqual([r.gap, r['row-gap']], ['var(--sp3)', narrow ? '3px' : undefined], `${w}`);
+    assert.equal(r.gap, narrow ? '3px 6px' : 'var(--sp3)', `${w}`);
     assert.deepEqual([l['grid-column'], l['white-space']], [narrow ? '1 / -1' : undefined, 'nowrap'], `${w}`);
   });
   const app = loadApp();
