@@ -1,10 +1,10 @@
 'use strict';
 /**
- * Tests for rules/advisory-rules-next v1.1.0 (item 5 PR 2, the OFP Alerts list; module PR, NOT built into index.html,
- * D90 / D96; Exec E-27 and the Exec's alert table v1.1, whose copy is §7.2 of the SPEC). Compared with v1.0.0
- * (rules/advisory-rules, built in). The tests of evaluateAdvisories() itself are TC-181.
+ * Tests for rules/advisory-rules v1.1.0 (item 5 PR 2, the OFP Alerts list; Exec E-27 and the Exec's alert table v1.1,
+ * whose copy is §7.2 of the SPEC). Built into index.html by item 5 PR 3: moved from rules/advisory-rules-next (bytes
+ * unchanged). Compared with v1.0.0 (frozen copy test/oracle/advisory-rules-v1.0.0.js). The tests of evaluateAdvisories() itself are TC-181.
  *
- *   TC-199-091  identity: v1.1.0, key advisory-rules-next (file, SHA-256); v1.0.0 untouched; not built in; static purity
+ *   TC-199-091  identity: v1.1.0, key advisory-rules (file, SHA-256); v1.0.0 frozen; built in once; static purity
  *   TC-199-092  validateSchema: valid, the table frozen; negatives
  *   TC-199-093  the module's table = the SPEC's; every key of the parser and the NAT rules has a row; negatives
  *   TC-199-094  SYNTHETIC every row: its finding → its lines, group, order; every "Not shown" key → nothing
@@ -35,18 +35,19 @@ const ROOT     = path.resolve(__dirname, '..', '..');
 const RULES    = path.join(ROOT, 'rules');
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(RULES, 'manifest.json'), 'utf8'));
 const req      = k => require(path.join(RULES, MANIFEST[k].file));
-const KEY      = 'advisory-rules-next';
+const KEY      = 'advisory-rules';
 const FILE     = path.join(RULES, MANIFEST[KEY].file);
 const SRC      = fs.readFileSync(FILE, 'utf8');
 const adv      = require(FILE);                    // v1.1.0
-const v100     = req('advisory-rules');            // v1.0.0, built in
-const fk       = req('ofp-flightkeys-next');       // v1.3.0, contract 2.7
+const OLD_FILE = path.join(ROOT, 'test', 'oracle', 'advisory-rules-v1.0.0.js');
+const v100     = require(OLD_FILE);                // v1.0.0, frozen
+const fk       = req('ofp-flightkeys');            // v1.3.0, contract 2.7
 const nat      = req('nat-rules');
 const OPTS     = { icaoFpl: req('icao-fpl'), aircraftProfile: req('aircraft-profile'), notamRules: req('notam-rules'), parseNatTrack: nat.parseNatTrack };
 const sha      = s => crypto.createHash('sha256').update(s).digest('hex');
 
 // The table as the SPEC prints it (§7.2): the Exec's texts with his own <…> placeholders.
-const SPEC  = fs.readFileSync(path.join(RULES, 'advisory-rules-next', 'SPEC-AdvisoryRules-UPD-20261226-v1.1.0.md'), 'utf8');
+const SPEC  = fs.readFileSync(path.join(RULES, 'advisory-rules', 'SPEC-AdvisoryRules-UPD-20261226-v1.1.0.md'), 'utf8');
 const ticks = s => [...s.matchAll(/`([^`]+)`/g)].map(m => m[1]);
 const ROWS  = SPEC.slice(SPEC.indexOf('### 7.2'), SPEC.indexOf('### 7.3')).split('\n').filter(l => /^\| \d+[a-z]? \|/.test(l)).map(l => {
   const [row, code, group, order, , line1, line2, values] = l.slice(2, -2).split(' | ');
@@ -65,17 +66,18 @@ const rowsOf = list => list.map(a => (ROWS.find(r => r.group && r.keys.includes(
 
 // ══ TC-199-091 … 093 module and table ═══════════════════════════════════════════════════════════════
 
-test('TC-199-091 identity: v1.1.0 under advisory-rules-next (file, SHA-256); v1.0.0 untouched; not built in; no window, DOM, storage, clock or network', () => {
+test('TC-199-091 identity: v1.1.0 under advisory-rules (was advisory-rules-next; file, SHA-256); v1.0.0 frozen; built in once; no window, DOM, storage, clock or network', () => {
   assert.deepEqual([adv.RULESET_TYPE, adv.RULESET_VERSION, adv.SCHEMA_VERSION], ['advisory-rules', '1.1.0', 1]);
   const e = MANIFEST[KEY];
-  assert.deepEqual([e.version, e.file], ['1.1.0', 'advisory-rules-next/advisory-rules-v1.1.0.js']);
+  assert.deepEqual([e.version, e.file], ['1.1.0', 'advisory-rules/advisory-rules-v1.1.0.js']);
   assert.equal(sha(fs.readFileSync(FILE)), e.sha256, 'the module file = the manifest SHA-256');
-  assert.ok(NOT_BUILT_IN.includes(KEY), 'declared (D96)');
+  assert.equal(e.sha256, 'bf6b11ed65c9600e2d4f0ded8614dd2c7944bb17ad60efc50e38268c415ecef2', 'the bytes of the module PR = the Drive master, moved unchanged');
+  assert.ok(!NOT_BUILT_IN.includes('advisory-rules-next') && !fs.existsSync(path.join(RULES, 'advisory-rules-next')), 'no longer declared, no *-next folder (D96)');
   assert.equal(checkRules(ROOT).ok, true);
-  const old = fs.readFileSync(path.join(RULES, MANIFEST['advisory-rules'].file), 'utf8'), html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.deepEqual([MANIFEST['advisory-rules'].version, sha(old)], ['1.0.0', '8373fb54866a19fbedd7f0547d237046987146e24f9e821cb03863a7f523ebff'], 'v1.0.0 byte for byte');
-  assert.equal(html.split(old).length, 2, 'index.html carries v1.0.0 once');
-  assert.ok(!html.includes('evaluateAlerts') && !html.includes('ALERT_TABLE'), 'nothing of v1.1.0 in index.html');
+  const old = fs.readFileSync(OLD_FILE, 'utf8'), html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.deepEqual([v100.RULESET_VERSION, sha(old)], ['1.0.0', '8373fb54866a19fbedd7f0547d237046987146e24f9e821cb03863a7f523ebff'], 'v1.0.0 byte for byte');
+  assert.equal(html.split(SRC).length, 2, 'index.html carries v1.1.0 once, byte for byte');
+  assert.ok(!html.includes(old), 'v1.0.0 is not in index.html');
   assert.equal(MODULES.filter(m => m && /-next$/.test(m.rule)).length, 0, 'build/build.js builds no -next module');
   const code = SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   for (const re of [/\bwindow\b/, /\bdocument\b/, /localStorage|sessionStorage|indexedDB/, /\bDate\b/, /\bfetch\b|XMLHttpRequest|WebSocket/, /\brequire\(/, /['"](?:flightkeys|navblue)['"]/i, /\.format\b/]) assert.doesNotMatch(code, re);

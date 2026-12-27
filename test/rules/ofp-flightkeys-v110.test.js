@@ -89,7 +89,7 @@ const RULES    = path.join(ROOT, 'rules');
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(RULES, 'manifest.json'), 'utf8'));
 // DEF-013 integration: v1.1.1 replaced v1.1.0 under the key ofp-flightkeys; v1.1.0 is frozen in test/oracle.
 const NEW_FILE = path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.1.0.js');
-const BUILT_FILE = path.join(RULES, MANIFEST['ofp-flightkeys'].file);   // v1.2.0, built in (Sprint 1b PR-2; v1.1.1 at DEF-013 integration)
+const BUILT_FILE = path.join(RULES, MANIFEST['ofp-flightkeys'].file);   // v1.3.0, built in (item 5 PR 3; v1.2.0 at Sprint 1b PR-2; v1.1.1 at DEF-013 integration)
 const BUILT_SRC  = fs.readFileSync(BUILT_FILE, 'utf8');
 const OLD_FILE = path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.0.1.js');
 const NEW_SRC  = fs.readFileSync(NEW_FILE, 'utf8');
@@ -114,15 +114,15 @@ const warnsOf  = r => r.findings.filter(x => x.level === 'WARN');
 
 // ══ TC-180-001 … 005 module ══════════════════════════════════════════════════════════════════════
 
-test('TC-180-001 identity: v1.1.0, contract 2.5, frozen in test/oracle (replaced by v1.1.1, then v1.2.0, under ofp-flightkeys); v1.0.1 frozen; others as pinned; a changed byte is caught', () => {
+test('TC-180-001 identity: v1.1.0, contract 2.5, frozen in test/oracle (replaced by v1.1.1, v1.2.0, then v1.3.0, under ofp-flightkeys); v1.0.1 frozen; others as pinned; a changed byte is caught', () => {
   assert.deepEqual([mod.RULESET_TYPE, mod.OFP_FORMAT, mod.RULESET_VERSION, mod.SCHEMA_VERSION, mod.CONTRACT_VERSION], ['ofp', 'flightkeys', '1.1.0', 2, '2.5']);
   const e = MANIFEST['ofp-flightkeys'];
   assert.deepEqual(Object.keys(e), ['version', 'file', 'sha256']);
   assert.equal(sha(fs.readFileSync(NEW_FILE)), 'd2e1d7a17eea2badec40c599cd2ee5d459e9172e0b54b76b841fb6fad0691ff9', 'test/oracle/ofp-flightkeys-v1.1.0.js = the v1.1.0 bytes of the module PR (#77) = the Drive master');
-  assert.deepEqual([e.version, e.file], ['1.2.0', 'ofp-flightkeys/ofp-flightkeys-v1.2.0.js'], 'DEF-013 integration: v1.1.1 replaced v1.1.0 under ofp-flightkeys; Sprint 1b PR-2: v1.2.0 replaced v1.1.1');
+  assert.deepEqual([e.version, e.file], ['1.3.0', 'ofp-flightkeys/ofp-flightkeys-v1.3.0.js'], 'DEF-013 integration: v1.1.1 replaced v1.1.0 under ofp-flightkeys; Sprint 1b PR-2: v1.2.0 replaced v1.1.1; item 5 PR 3: v1.3.0 replaced v1.2.0');
   assert.equal(sha(fs.readFileSync(BUILT_FILE)), e.sha256, 'the module file = the manifest SHA-256');
-  assert.deepEqual(fs.readdirSync(path.join(RULES, 'ofp-flightkeys')).filter(f => f.endsWith('.js')), ['ofp-flightkeys-v1.2.0.js'], 'one module file in rules/ofp-flightkeys (v1.1.1, v1.1.0 and v1.0.1 out)');
-  assert.deepEqual(NOT_BUILT_IN, ['advisory-rules-next', 'ofp-flightkeys-next'], 'item 5 PR 1 and PR 2 module PRs: the two declared *-next keys (D96): ofp-flightkeys v1.3.0, advisory-rules v1.1.0');
+  assert.deepEqual(fs.readdirSync(path.join(RULES, 'ofp-flightkeys')).filter(f => f.endsWith('.js')), ['ofp-flightkeys-v1.3.0.js'], 'one module file in rules/ofp-flightkeys (v1.1.1, v1.1.0 and v1.0.1 out)');
+  assert.deepEqual(NOT_BUILT_IN, [], 'item 5 PR 3 integration: no *-next key declared (D96)');
   assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), NOT_BUILT_IN, 'no *-next key but the declared ones');
   assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)), NOT_BUILT_IN, 'no *-next folder but the declared ones');
   // v1.0.1: out of rules/, its frozen copy byte for byte
@@ -149,7 +149,7 @@ test('TC-180-001 identity: v1.1.0, contract 2.5, frozen in test/oracle (replaced
 });
 
 test('TC-180-002 replaced (DEF-013 integration): index.html carries v1.1.1 once, no v1.1.0, no v1.0.1; build = index.html; labels 1.11.0-hf1', () => {
-  assert.equal(HTML.split(BUILT_SRC).length, 2, 'index.html carries v1.1.1 once, byte for byte');
+  assert.equal(HTML.split(BUILT_SRC).length, 2, 'index.html carries the built-in module once, byte for byte');
   assert.ok(!HTML.includes(NEW_SRC), 'v1.1.0 not in index.html');
   assert.ok(!HTML.includes("const RULESET_VERSION  = '1.1.0';"), 'no v1.1.0 version line');
   assert.ok(!HTML.includes(OLD_SRC.slice(0, 600)), 'v1.0.1 header not in index.html');
@@ -644,6 +644,12 @@ fixtureTest('TC-180-061 the app with v1.1.0 put back against v1.0.1 put back (in
     const own = s => JSON.parse(JSON.stringify(s.ofpFindings)).filter(f => !advW.has(f.code));   // the advisory WARNs follow (TC-182)
     assert.deepEqual(own(after.S), p.b.findings, `${p.lbl}: findings = v1.1.0's`);
     assert.deepEqual(own(before.S), p.a.findings, `${p.lbl}: NEGATIVE control: with v1.0.1 put back = v1.0.1's`);
+    // Item 5 PR 3: the new list is equal but for L02, whose VA page v1.0.1 did not read (row 55); these two versions had the
+    // findings only, so the cards are compared as a flight saved then draws them
+    const codes = s => JSON.parse(JSON.stringify(s.ofpAlerts)).filter(a => a.code !== 'VA-ADVISORY-NO-REMARK');
+    assert.deepEqual(codes(after.S), codes(before.S), `${p.lbl}: S.ofpAlerts`);
+    assert.deepEqual([before.S.ofpAlerts.length - codes(before.S).length, after.S.ofpAlerts.length - codes(after.S).length], [0, p.lbl === 'L02' ? 1 : 0], `${p.lbl}: row 55 on L02 only, with v1.1.0 only`);
+    delete before.S.ofpAlerts; delete after.S.ofpAlerts;
     if (PERISHABLES_BARE.includes(p.lbl)) {
       assert.deepEqual([before.S.hasPerishables, after.S.hasPerishables], [true, false], `${p.lbl}: perishables no longer shown (O-182, declared)`);
       assert.match(before.app.renderNotesSection(), /PERISHABLES — SEE SP/, `${p.lbl}: with v1.0.1 the banner is shown`);

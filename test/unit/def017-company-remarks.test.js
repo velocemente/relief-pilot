@@ -206,17 +206,28 @@ test('TC-186-040 R5 (curfew): a take-off / landing restriction for a time window
 // Item 5a (Q99): the OFP Alerts messages moved from the card to its sheet. Put back in the card, with main's handler,
 // the screen must give main's hash: nothing else on it changed, and the sheet lists exactly what the card listed.
 const cardAsMain = (app, h) => h.replace(CARD, c => c.replace('openOfpAlerts()', 'ofpAlertsSelect()')
-  .replace('</span></span></div></div>', () => '</span>' + alertsHtml(app) + '</span></div></div>'));
+  .replace('</span></span></div></div>', () => '</span>' + alertsHtml(app) + '</span></div></div>'))
+  .replace('<span class="data-value">CONTACT DISPATCH WITH ANY QUESTIONS</span>', () => `<span class="data-value">${run(app, 'esc(_ofpTexts.dispatch)')}</span>`);
+// Item 5 PR 3: the alerts of a FlightKeys flight are a new list, its Dispatch contact row has the category's text (Q116) and
+// one package shows a remark more (Q110 A). With the old list (a flight saved before has no S.ofpAlerts), the OFP's own
+// sentence and without that remark, the screen must again give main's hash: nothing else on it changed. Put back after.
+function asBefore(app, read) {
+  const S = app.S, list = S.ofpAlerts, rem = S.ofpRemarks;
+  delete S.ofpAlerts;
+  if (Array.isArray(rem)) S.ofpRemarks = rem.filter(r => r.category !== 'other');
+  try { return read(); } finally { if (list !== undefined) S.ofpAlerts = list; if (rem !== undefined) S.ofpRemarks = rem; }
+}
 fixtureTest('TC-186-050 every screen except the Company Remarks subsection is as main (all 56 fixtures); R2 / R5 / header counts', async () => {
   const PIN = Object.assign({},
     require('./data/display-pr2-navblue-screens.json').screens, require('./data/def017-flightkeys-screens.json').screens);
   const noCard = [];
-  let screens = 0, withAlerts = 0, etopsLines = 0, etopsItems = 0, yellow = [], headers = 0, cards = 0;
+  let screens = 0, withAlerts = 0, withNew = 0, etopsLines = 0, etopsItems = 0, yellow = [], headers = 0, cards = 0;
   for (const fx of manifest().fixtures) {
     const { app } = await importFixture(fx, FIX);
-    const pre = app.renderPreflightPhase();
+    if (CARD.test(app.renderPreflightPhase())) withNew++;
+    const pre = asBefore(app, () => app.renderPreflightPhase());
     if (CARD.test(pre)) { withAlerts++; assert.notEqual(sha16(pre), PIN[fx.id].pre, `${fx.id}: NEGATIVE: without the messages put back the hash differs`); }
-    const got = { pre: sha16(cardAsMain(app, pre)), enr: sha16(app.renderEnroutePhase()), des: sha16(run(app, 'renderDescentPhase()')), notes: sha16(cardAsMain(app, run(app, 'renderNotesSection()'))) };
+    const got = { pre: sha16(asBefore(app, () => cardAsMain(app, app.renderPreflightPhase()))), enr: sha16(app.renderEnroutePhase()), des: sha16(run(app, 'renderDescentPhase()')), notes: sha16(asBefore(app, () => cardAsMain(app, run(app, 'renderNotesSection()')))) };
     for (const a of app.getAllAirports()) {
       const iss = run(app, `(function(){const d=airportData[${J(a.icao)}]||{notams:'',weather:''};const a=getAllAirports().find(x=>x.icao===${J(a.icao)});return renderAptIssues(evalAirport(a.icao,a.eta,d.notams,d.weather,a.wxWindow,a.role,S.acftType))})()`);
       const ops = run(app, `renderAptOpsNotes(${J(a.icao)})`), raw = run(app, `renderAptRaw(${J(a.icao)})`);
@@ -242,7 +253,8 @@ fixtureTest('TC-186-050 every screen except the Company Remarks subsection is as
     screens += Object.keys(got).length;
   }
   assert.equal(screens, 746);
-  assert.equal(withAlerts, 7, 'the packages with an OFP Alerts card');
+  assert.equal(withAlerts, 7, 'the packages with an OFP Alerts card before item 5 PR 3');
+  assert.equal(withNew, 8, 'the packages with an OFP Alerts card');
   assert.equal(headers, cards, 'every Company Remarks subsection has the blue header');
   assert.equal(etopsLines, 17, 'the 17 ETOPS items that sit on an airport card (14 with and 3 without the CHECK OPSPEC line) are one line each');
   assert.equal(etopsItems, 17, 'every "<ICAO>-ETOPS" item on a card is one of them');
@@ -253,5 +265,5 @@ fixtureTest('TC-186-050 every screen except the Company Remarks subsection is as
   // NEGATIVE: a changed screen is caught
   const fx = fkFixtures()[0], { app } = await importFixture(fx, FIX);
   run(app, 'S.stabTrim = "1.5/2.5"');
-  assert.notEqual(sha16(cardAsMain(app, app.renderPreflightPhase())), PIN[fx.id].pre);
+  assert.notEqual(sha16(asBefore(app, () => cardAsMain(app, app.renderPreflightPhase()))), PIN[fx.id].pre);
 });

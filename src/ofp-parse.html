@@ -55,7 +55,21 @@ function _ofpAdvisories(result) {
   return (result && typeof result === 'object' && AdvisoryRules.evaluateAdvisories(result)) || null;
 }
 
+// ── The OFP Alerts list (item 5 PR 3; rules/advisory-rules v1.1.0, AdvisoryRules.evaluateAlerts) ──
+// The module decides which alerts there are, their group, order and text; the app only saves and draws them. The
+// findings of the track messages the parser did not choose go in beside the parser's own (natMessages: the list
+// _ofpNatMessages() made of this result). FlightKeys only: null for a NavBlue result (D118).
+// F-132: a result whose Flight ID the crew has confirmed (flightIdConfirmed: Yes to "Different Flight ID",
+// _ofpReviseAs()) raises no FLIGHT-NUMBER-UNCERTAIN.
+function _ofpAlertList(result, natMessages) {
+  if (!result || !Array.isArray(result.firRaw)) return null;
+  const findings = (natMessages || _ofpNatMessages(result)).flatMap(m => m.findings || []);
+  const { alerts } = AdvisoryRules.evaluateAlerts(result, { findings });
+  return result.flightIdConfirmed === true ? alerts.filter(a => a.code !== 'FLIGHT-NUMBER-UNCERTAIN') : alerts;
+}
+
 // ── Findings shown to the crew (O-76, O-87, O-88) ────────────────────
+// Item 5 PR 3: only for a flight saved before S.ofpAlerts; its OFP Alerts stay these lines until a new import.
 // Every WARN; the NAT ruleset's INFOs (a finding with a NAT code, O-68);
 // no other INFO. WARNs first, then INFOs, each in parser order. The list
 // shows the message only; level, field and code stay for logic and tests.
@@ -125,7 +139,7 @@ function _ofpDispatchContact(result) {
 // D85: every NAT track message, parsed once here with the NAT ruleset; the parsed track is
 // kept, never the message text. The message the parser chose keeps its natTrack (filed track
 // marked; its NAT findings are the parser's). The others are parsed without a filed letter;
-// their findings go to OFP Alerts (F-3, D92), except the filed-letter ones, which are about
+// their findings go to OFP Alerts (F-3, D92; _ofpAlertList()), except the filed-letter ones, which are about
 // the chosen message only (O-57, O-59: no other-direction search). NavBlue: none.
 const _NAT_FILED_CODES = ['NAT-RANDOM-ROUTE', 'NAT-FILED-NOT-IN-MESSAGE', 'NAT-FILED-IGNORED'];
 function _ofpNatMessages(result) {
@@ -141,7 +155,8 @@ function _ofpNatMessages(result) {
     return { ...base, track, findings };
   });
 }
-// OFP Alerts input (D92): the parser's findings, then those of the card's own NAT message parses.
+// OFP Alerts input of a flight saved before S.ofpAlerts (D92): the parser's findings, then those of the card's own
+// NAT message parses.
 function _ofpAlertFindings() {
   const extra = (Array.isArray(S.natMessages) ? S.natMessages : []).flatMap(m => (m && Array.isArray(m.findings)) ? m.findings : []);
   return (Array.isArray(S.ofpFindings) ? S.ofpFindings : []).concat(extra);
@@ -200,11 +215,12 @@ function _ofpVolcanicOpen(adv) {
 }
 
 // ── Step 5f display: the printed texts of the OFP Remarks group that are not saved (D107) ──
-// dispatch: the Dispatch contact remark exactly as the parser gives it (DEF-013: dispatchContact.remark, the
-// sentence of the OFP Remarks as printed; none → null, no row), dispatchCategory its category (REQUIRED /
-// SUGGESTION; REQUIRED opens the group, D123). raim: the RAIM attention records
+// dispatch: the Dispatch contact remark as the parser gives it (DEF-013; none → null), read for the flag
+// S.dispatchPrinted only, never shown (Q116); dispatchCategory its category (REQUIRED / SUGGESTION: the row's text,
+// Q116; REQUIRED opens the group, D123). raim: the RAIM attention records
 // (O-171, D115: none when a PASSED form is printed), the remark as printed, except a remark the group
-// shows already (an O-127 record or a security message of the same text, QA F-01: it keeps its category).
+// shows already (an O-127 record, a Q110 other remark or a security message of the same text, QA F-01: it keeps its
+// category).
 // Built at import, re-derived from the stored PDF when a flight is opened (_ofpRederive).
 function _ofpRemarkTexts(result, adv) {
   const d = result.dispatchContact;
@@ -212,7 +228,7 @@ function _ofpRemarkTexts(result, adv) {
   const dispatch = hasRemark ? d.remark : null;
   const dispatchCategory = hasRemark ? d.category : null;
   const shown = new Set((Array.isArray(result.ofpRemarks) ? result.ofpRemarks : [])
-    .filter(r => r && (_OFP_REMARKS_SHOWN.includes(r.category) || r.category === 'security') && r.text).map(r => String(r.text))
+    .filter(r => r && r.category === 'security' && r.text).concat(_ofpShownRemarks(result)).map(r => String(r.text))
     .concat((Array.isArray(result.securityMessages) ? result.securityMessages : []).map(m => String((m && m.text) || ''))));
   const att = adv && adv.raim && Array.isArray(adv.raim.attention) ? adv.raim.attention : [];
   const raim = att.map(a => String((a && a.text) || '')).filter(t => t && !shown.has(t));
@@ -220,21 +236,41 @@ function _ofpRemarkTexts(result, adv) {
 }
 
 const _OFP_REMARKS_SHOWN = ['pcf', 'extraFuel', 'route', 'adhocPenalty'];   // O-127
+// The OFP remark records the group shows, as the parser groups them: the O-127 ones, then (Q110 A) the ones the
+// advisory rules name in otherRemarks (what "OTHER REMARK IN THE OFP" is about).
+function _ofpShownRemarks(result) {
+  const all = Array.isArray(result.ofpRemarks) ? result.ofpRemarks : [];
+  return all.filter(r => r && _OFP_REMARKS_SHOWN.includes(r.category))
+    .concat(AdvisoryRules.evaluateAlerts(result).otherRemarks.map(i => all[i])).filter(r => r && r.text);
+}
 
-// Item 6 PR 2 (D-TBD-6-7): what parseOFP() reads from the parser result and the advisory rules for the findings
-// (S.ofpFindings, as OFP Alerts shows them: _ofpShownFindings), the Dispatch contact and RAIM flags and the OFP
-// Remarks open state, read with the same expressions (parseOFP() itself is unchanged).
+// Item 6 PR 2 (D-TBD-6-7): what parseOFP() reads from the parser result and the advisory rules for OFP Alerts
+// (item 5 PR 3: S.ofpAlerts, _ofpAlertList()), the Dispatch contact and RAIM flags and the OFP Remarks open state,
+// read with the same expressions.
 function _ofpRevisionReads(result) {
   const adv = _ofpAdvisories(result);
-  const found = (Array.isArray(result.findings) ? result.findings : []).concat(adv && Array.isArray(adv.findings) ? adv.findings : []);
   const fk = Array.isArray(result.firRaw), t = fk ? _ofpRemarkTexts(result, adv) : null;
-  return { shown: _ofpShownFindings(found), dispatchPrinted: !!(t && t.dispatch), raimAttention: !!(t && t.raim.length),
+  return { alerts: _ofpAlertList(result) || [], dispatchPrinted: !!(t && t.dispatch), raimAttention: !!(t && t.raim.length),
            ofpRemarksOpen: fk && !!adv && adv.openOfpRemarks === true };
+}
+
+// Item 5 PR 3: the alerts of one OFP by what they are, for the change list: code and about, without a PDF page number
+// (F-143: a page shift alone is no change); an alert shown in its own words (order 999) by its lines. Two alerts that
+// are the same but for the page are told apart by number, so one more or one fewer is still a change. No text kept.
+function _ofpAlertKeys(alerts, hash) {
+  const m = {}, seen = {};
+  alerts.forEach(a => {
+    const about = Object.keys(a.about || {}).filter(k => k !== 'page').sort().map(k => [k, a.about[k]]);
+    const id = a.order === 999 ? hash(a.lines.join('\n')) : a.code + (about.length ? ' ' + hash(JSON.stringify(about)) : '');
+    seen[id] = (seen[id] || 0) + 1;
+    m[id + (seen[id] > 1 ? ' #' + seen[id] : '')] = a.group;
+  });
+  return m;
 }
 
 // ── Item 6 PR 2: the revised OFP's change list (data with codes; PR 3 gives them words) ──────────────────
 // Parse result against parse result, never S against S (scoping §5): the old OFP as its PDF reads, the revision as
-// read aside. The OFP's fields are compared as the import maps them (_ofpStateFrom); the findings, the Dispatch
+// read aside. The OFP's fields are compared as the import maps them (_ofpStateFrom); the OFP Alerts, the Dispatch
 // contact and RAIM flags and the OFP Remarks open state as parseOFP() reads them from the parser result and the
 // advisory rules (D-TBD-6-7); the airports from the parser's airportData. Natural keys (NOTAM ID, D43; airport;
 // role + airport; ETP name; MEL code). A row: { group, field, key?, code, old?, new?, delta? }, code added /
@@ -338,7 +374,7 @@ function _ofpRevisionDiff(prev, next, aptBefore) {
   val('Crew', 'roles', (A.crewMembers || []).map(c => c.role), (B.crewMembers || []).map(c => c.role));
   // Remarks: as parseOFP() reads them from the parser result and the advisory rules (D-TBD-6-7)
   const ra = _ofpRevisionReads(prev), rb = _ofpRevisionReads(next);
-  keyed('Remarks', 'ofpFindings', map(ra.shown, f => hash(f.message), f => f.level), map(rb.shown, f => hash(f.message), f => f.level));
+  keyed('Remarks', 'ofpAlerts', _ofpAlertKeys(ra.alerts, hash), _ofpAlertKeys(rb.alerts, hash));
   keyed('Remarks', 'ofpRemarks', map(A.ofpRemarks, x => x.category + ' ' + hash(x.text), x => x.category),
                                  map(B.ofpRemarks, x => x.category + ' ' + hash(x.text), x => x.category));
   keyed('Remarks', 'securityMessages', map(A.securityMessages, hash, () => true), map(B.securityMessages, hash, () => true));
@@ -421,8 +457,8 @@ function parseOFP() {
   window._flightDateISO = result.flightDateISO || '';
 
   // Parser findings (FlightKeys only; the NavBlue call returns none), then the advisory rules' WARNs
-  // (O-177 / O-178: on OFP Alerts as every other WARN, D92 / D125, texts as the module returns them;
-  // NavBlue: none). Saved with S; a flight saved without them has no list (O-76).
+  // (O-177 / O-178; NavBlue: none). Saved with S; a flight saved without them has no list (O-76). Item 5 PR 3: the
+  // OFP Alerts list is S.ofpAlerts, below; these stay for what else reads them (_ofpIsFlightKeys(), old saves).
   const _advFindings = _adv && Array.isArray(_adv.findings) ? _adv.findings : [];
   if (Array.isArray(result.findings) || _advFindings.length)
     S.ofpFindings = (Array.isArray(result.findings) ? result.findings : []).concat(_advFindings);
@@ -437,6 +473,9 @@ function parseOFP() {
     enrouteScratch:'', oeiVal:'', stabTrim:'', gaFuel:'',
     userNotes:'', fcirAsap:false, fcirNarrative:'',
   });
+  // Item 5 PR 3: the OFP Alerts list, made once, here, and saved with the flight, also when empty. NavBlue: no key.
+  const _alerts = _ofpAlertList(result, S.natMessages);
+  if (_alerts) S.ofpAlerts = _alerts;
   // Step 5e-2 display PR 2 (FlightKeys only; the NavBlue call returns none of these, D47).
   if (Array.isArray(result.firRaw)) {
     // Step 5f display: the Dispatch contact and RAIM texts (not saved, D107); O-184: with the flight, flags
@@ -551,9 +590,9 @@ function _ofpStateFrom(result) {
       text: String(c.text || ''), source: String(c.source || '') }));
     // O-127 (Exec, C): the OFP remark records shown in "OFP Remarks" on the Preflight card, as the parser
     // groups them (D63 / D63a, line breaks kept), in release order: PCF reasons, extra-fuel reasons, route,
-    // ADHOC penalty. Every other record without a NavBlue slot stays on the OFP tab.
-    o.ofpRemarks = (result.ofpRemarks || []).filter(r => r && _OFP_REMARKS_SHOWN.includes(r.category) && r.text)
-      .map(r => ({ category: String(r.category), text: String(r.text) }));
+    // ADHOC penalty; then (Q110 A) the remarks the app does not recognise. Every other record without a NavBlue slot
+    // stays on the OFP tab.
+    o.ofpRemarks = _ofpShownRemarks(result).map(r => ({ category: String(r.category), text: String(r.text) }));
     // Item 6 PR 2: the revision as printed ("Revision: n.n", or "-.-" on an unreleased plan); no line, no key.
     if (result.revision && typeof result.revision.revision === 'string') o.ofpRevision = result.revision.revision;
   }

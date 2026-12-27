@@ -22,29 +22,29 @@
  *   TC-182-013  O-180: the volcanic FIR NOTAMs groups open on exactly the 10 packages (12 groups) and the L15 WAAF
  *               hazard group; every other FIR / hazard group collapsed; the crew can collapse one; the flags survive
  *               a reload; NEGATIVE: a save without the flags (1.10.0) → collapsed
- *   TC-182-020  DEF-013 (Exec rulings): the Dispatch contact row on all 26 shows the remark exactly as the parser gives it
+ *   TC-182-020  DEF-013, Q116: the Dispatch contact row on all 26 shows the text of its category, never the remark
  *               (23 packages; the 3 with no Dispatch sentence in the OFP Remarks no row); the category (REQUIRED /
- *               SUGGESTION) on no screen; the open state from the category REQUIRED (D123); SYNTHETIC none → no row
+ *               SUGGESTION) as a word on no screen; the open state from the category REQUIRED (D123); SYNTHETIC none → no row
  *   TC-182-021  D107: the save holds no Dispatch contact remark or RAIM text (the 26 and synthetic), the category only;
- *               reopened with its stored PDF the row and the RAIM records are re-derived; without it, "Review OFP
- *               Remarks" (O-184), nothing breaks; a failed save shows the toast; a flight saved under 1.10.0 (old
- *               shape) re-reads its PDF and gets the new row, without the PDF the fallback, never opened by Dispatch
+ *               reopened with its stored PDF or without it the row is the saved category's (Q116) and nothing breaks;
+ *               a failed save shows the toast; a flight saved under 1.10.0 (old shape) re-reads its PDF and gets the
+ *               row, without the PDF no row, never opened by Dispatch
  *   TC-182-022  O-184 (Exec, before QA): never silent. The save holds flags only (dispatchPrinted, raimAttention:
- *               true or absent, no text). Flag set + no stored PDF (PDF missing, pasted text) → "Review OFP
- *               Remarks" in the Dispatch contact row and the existing "RAW not available – re-import the package"
- *               line for the RAIM record; NEGATIVE: flag not set → nothing; with the PDF → the texts, no such
+ *               true or absent, no text). RAIM flag set + no stored PDF (PDF missing, pasted text) → the
+ *               existing "RAW not available – re-import the package" line for the RAIM record; the Dispatch contact
+ *               row from the saved category (Q116); NEGATIVE: flag not set → nothing; with the PDF → the texts, no such
  *               line; a save with neither flag nor dispatchContact opens with no error and no line
- *   TC-182-023  QA F-01 / DEF-013 ruling 5: a flight saved under 1.10.0 carries the Dispatch contact in the old shape
- *               ({ label }) and no O-184 flag: that counts as "a Dispatch contact printed". Reopened with the stored PDF
+ *   TC-182-023  QA F-01 / Q116: a flight saved under 1.10.0 carries the Dispatch contact in the old shape
+ *               ({ label }) and no category. Reopened with the stored PDF
  *               → rulings 1-3 applied to what the PDF prints (the new row, none for T1; REQUIRED never read from the
- *               label); with no stored PDF (PDF missing, pasted text) → the row "Review OFP Remarks", the group not
+ *               label); with no stored PDF (PDF missing, pasted text) → no category known, no row (Q116), the group not
  *               opened by Dispatch (L01: the row is its only content), never a RAW-missing line; NEGATIVE: no
  *               dispatchContact and no flag → nothing
  *   TC-182-030  SYNTHETIC RAIM (O-171, D115): an attention record → the remark as printed in the OFP Remarks group,
  *               the group open (O-179), no OFP Alerts line; NEGATIVE: a PASSED form → nothing, the group by
  *               O-181 only; a flagged remark the group shows already is not shown twice
- *   TC-182-031  SYNTHETIC volcanic ash (O-170, O-177, O-178, O-179): advisory + linked remark → the advisory WARN,
- *               group open; advisory, no remark → nothing; positive remark, no advisory → the routing WARN; the
+ *   TC-182-031  SYNTHETIC volcanic ash (O-170, O-177, O-178, O-179): advisory + linked remark → the advisory alert,
+ *               group open; advisory, no remark → its own alert (row 55), no WARN; positive remark, no advisory → the routing alert; the
  *               WARNs after the parser's own, WARNs first (D92 / D125); esc() on the remark text
  *   TC-182-032  SYNTHETIC volcanic FIR items (the TC-181-040 object, O-180): FIR NOTAMs, Company NOTAMs (a flagged
  *               Company item, O-131) and FIR Hazards groups open; the others collapsed; saved as flags only
@@ -88,6 +88,12 @@ const NB_PIN   = require('./data/display-5f-navblue-screens.json').screens;
 const LBL      = Object.fromEntries(Object.entries(require('../rules/data/ofp-flightkeys-v0.3.0-baseline.json').fixtures).map(([id, b]) => [id, b.label]));
 const ADVISORY = 'VOLCANIC ASH ADVISORY FOR THIS FLIGHT – SEE OFP REMARKS AND THE VA PAGE ON THE OFP TAB';
 const ROUTING  = 'VOLCANIC ASH ROUTING IN OFP REMARKS – CHECK ROUTE';
+// Item 5 PR 3: the same on OFP Alerts, in the Exec's words (rows 4, 5 and 55: line 1, line 2)
+const A_ADVISORY = ['VOLCANIC ASH ADVISORY FOR THIS FLIGHT', 'SEE OFP REMARKS AND THE VA PAGE ON THE OFP TAB'];
+const A_ROUTING  = ['VOLCANIC ASH ROUTING IN OFP REMARKS', 'CHECK ROUTE'];
+const A_NOREMARK = ['VOLCANIC ASH ADVISORY FOR THIS FLIGHT', 'SEE THE VA PAGE ON THE OFP TAB'];
+const vaAlerts   = app => alertGroups(app).flatMap(g => g.alerts).filter(a => /VOLCANIC/.test(a[0]));
+const D_ROW      = { REQUIRED: 'CONTACT DISPATCH', SUGGESTION: 'CONTACT DISPATCH WITH ANY QUESTIONS' };   // Q116: the Dispatch contact row's text by category
 const PERISHABLES_BARE = ['L03', 'L08', 'L10', 'L12', 'L13', 'L16', 'L17'];   // O-182: PERISHABLES ONBOARD bare
 const FIR_OPEN = { L02: ['PAZA'], L03: ['PAZA'], L06: ['LIRR', 'LIBB'], L09: ['PAZA'], L14: ['PAZA'], L15: ['WAAF', 'WIIF'],
   L16: ['PAZA'], L18: ['PAZA'], L19: ['PAZA'], L20: ['PAZA'] };   // TC-181-011: the 24 volcanic items, by FIR
@@ -111,7 +117,7 @@ function groups(h) {
   while ((m = re.exec(h))) starts.push({ label: unesc(m[1]), hidden: !!m[2], at: re.lastIndex, from: m.index });
   return starts.map((s, k) => ({ label: s.label, hidden: s.hidden, body: h.slice(s.at, k + 1 < starts.length ? starts[k + 1].from : h.length) }));
 }
-const { CARD, alertLines, assertReads } = require('../lib/ofp-alerts');   // Item 5a (Q99): the messages are in the sheet, not on the card
+const { CARD, alertGroups, alertLines, assertReads } = require('../lib/ofp-alerts');   // Item 5a (Q99): the messages are in the sheet, not on the card
 const alertsTitle = h => { const m = h.match(/<span class="callout-title( nt-red)?">OFP Alerts<\/span>/); return m ? (m[1] ? 'red' : 'normal') : null; };
 const remarksGroup = app => groups(app.renderPreflightPhase()).find(g => g.label === 'OFP Remarks') || null;
 const dispatchRow = h => { const m = h.match(/<div class="data-row"><span class="data-label">Dispatch contact<\/span><span class="data-value">([\s\S]*?)<\/span><\/div>/); return m ? unesc(m[1].replace(/<br>/g, '\n')) : null; };
@@ -168,7 +174,7 @@ function as110(json, label) {
   const f = JSON.parse(json);
   for (const e of f) {
     const st = e.state;
-    delete st.ofpRemarksOpen; delete st.dispatchPrinted; delete st.raimAttention;
+    delete st.ofpRemarksOpen; delete st.dispatchPrinted; delete st.raimAttention; delete st.ofpAlerts;
     st.dispatchContact = label ? { label } : null;
     if (Array.isArray(st.ofpFindings)) st.ofpFindings = st.ofpFindings.filter(x => !(x.field === 'volcanicAsh' && x.level === 'WARN'));
     if (st.rawIndex) { (st.rawIndex.fir || []).forEach(b => { delete b.open; delete b.companyOpen; }); (st.rawIndex.haz || []).forEach(z => delete z.open); }
@@ -190,7 +196,7 @@ test('TC-182-001 AdvisoryRules built in once; parseOFP() calls it right after th
   assert.equal(HTML.split(src).length, 2, 'advisory-rules once, byte for byte');
   assert.deepEqual(MODULES.filter(m => m && /advisory/.test(m.rule)).map(m => m.rule), ['advisory-rules']);
   const app = loadApp();
-  assert.equal(app.sandbox.AdvisoryRules.RULESET_VERSION, '1.0.0', 'the global the module publishes');
+  assert.equal(app.sandbox.AdvisoryRules.RULESET_VERSION, '1.1.0', 'the global the module publishes');
   const po = fs.readFileSync(path.join(ROOT, 'src', 'ofp-parse.html'), 'utf8');
   const body = po.slice(po.indexOf('function parseOFP()'));
   const call = body.indexOf('_ofpParse(pdfRawText, pdfPages)'), adv = body.indexOf('const _adv = _ofpAdvisories(result);');
@@ -213,10 +219,10 @@ fixtureTest('TC-182-010 the 26: where each advisory output is shown (OFP Alerts,
   for (const fx of fkFixtures()) {
     const lbl = LBL[fx.id], imp = await imported(fx), { r, e } = ref(fx);
     const h = imp.app.renderPreflightPhase();
-    const alerts = alertLines(imp.app), va = alerts.filter(l => /VOLCANIC/.test(l));
+    const alerts = alertLines(imp.app), va = vaAlerts(imp.app);
     if (va.length) vaLines[lbl] = va;
     // Item 5a (Q99): the card (title only) on the packages that have alerts, none on the others
-    if (alerts.length) counts[lbl] = alerts.length;
+    if (alerts.length) counts[lbl] = alertGroups(imp.app).flatMap(g => g.alerts).length;
     assert.equal(CARD.test(h), alerts.length > 0, `${lbl}: the OFP Alerts card`);
     assert.equal(h.includes('OFP Alerts'), alerts.length > 0, `${lbl}: no card without alerts`);
     for (const l of alerts) assert.ok(!h.includes(escH(l)), `${lbl}: no message on the card`);
@@ -237,8 +243,8 @@ fixtureTest('TC-182-010 the 26: where each advisory output is shown (OFP Alerts,
     table.push(`${lbl} | alerts ${va.length ? 'VA routing' : '-'} | OFP Remarks ${!g ? 'none' : g.hidden ? 'collapsed' : 'open'} | RAIM - | FIR open ${firs.join('/') || '-'} | hazards open ${haz.join('/') || '-'}`);
   }
   console.log('TC-182-010 placement on the 26:\n  ' + table.join('\n  '));
-  assert.deepEqual(counts, { T1: 2, L03: 1, L08: 2, L12: 1, L21: 1, L22: 2, L23: 2 }, 'the messages in the sheet, per package');
-  assert.deepEqual(vaLines, { L03: [ROUTING] }, 'one VA line on the 26: L03, the routing WARN (O-177); L02 none (O-170), L14 none');
+  assert.deepEqual(counts, { T3: 1, L02: 1, L03: 1, L06: 1, L08: 1, L21: 3, L22: 2, L23: 2 }, 'item 5 PR 3: the alerts in the sheet, per package (their rows: TC-199-123)');
+  assert.deepEqual(vaLines, { L02: [A_NOREMARK], L03: [A_ROUTING] }, 'the VA alerts on the 26: L03 the routing one (O-177), L02 the advisory with no remark (item 5 PR 3, row 55; none before, O-170), L14 none');
   assert.equal(raimShown, 0, 'no RAIM attention record on the 26 (O-171)');
   // D123 / O-179: open = security, the Dispatch category REQUIRED (none of the 26) or the advisory flag (L03 only)
   const want = fkFixtures().filter(fx => { const i = _imp.get(fx.id); return (i.S.securityMessages || []).some(Boolean) || (!!i.S.dispatchContact && i.S.dispatchContact.category === 'REQUIRED') || ref(fx).e.openOfpRemarks; }).map(fx => LBL[fx.id]);
@@ -252,8 +258,9 @@ fixtureTest('TC-182-011 L03: the routing WARN on OFP Alerts as returned, red unt
   assert.deepEqual(plain(e.findings).map(f => f.message), [ROUTING]);
   let h = imp.app.renderPreflightPhase();
   const lines = alertLines(imp.app);
-  assert.equal(lines.filter(l => l === e.findings[0].message).length, 1, 'the module text exactly, once (O-178)');
-  assert.ok(!lines.includes(ADVISORY) && !h.includes(escH(ADVISORY)), 'NEGATIVE: not the advisory text (no advisory page on L03)');
+  assert.deepEqual(vaAlerts(imp.app), [A_ROUTING], 'item 5 PR 3: the Exec\'s text exactly, once');
+  assert.ok(!lines.includes(e.findings[0].message), 'not the finding\'s own text');
+  assert.ok(!lines.includes(ADVISORY) && !lines.includes(A_ADVISORY[0]) && !h.includes(escH(A_ADVISORY[0])), 'NEGATIVE: not the advisory text (no advisory page on L03)');
   assert.deepEqual(plain(imp.S.ofpFindings).slice(-1), plain(e.findings), 'stored with the flight after the parser\'s findings (D92 / D125)');
   assert.equal(alertsTitle(h), 'red', 'red until tapped (D92)');
   // the VA remark (a route record, O-127) is shown in the group, which is open (O-179)
@@ -261,7 +268,8 @@ fixtureTest('TC-182-011 L03: the routing WARN on OFP Alerts as returned, red unt
   assert.equal(g.hidden, false);
   assert.ok(raws(g.body).includes(vaRem.text), 'the VA remark in the OFP Remarks group, as printed');
   // NEGATIVE: the same import without the advisory outputs (in memory) → no VA line; the group open by D123 alone
-  const b = await importFixture(fx, FIX, { html: HTML.replace('const _adv = _ofpAdvisories(result);', 'const _adv = null;') });
+  // (and, item 5 PR 3, without the rules' alert list: as a flight saved before it, whose list is the findings)
+  const b = await importFixture(fx, FIX, { html: HTML.replace('const _adv = _ofpAdvisories(result);', 'const _adv = null;').replace('if (_alerts) S.ofpAlerts = _alerts;', '') });
   assert.ok(!alertLines(b.app).some(l => /VOLCANIC/.test(l)), 'NEGATIVE control: no VA line without the rules');
   assertReads(b.app);
   assert.equal(b.S.ofpRemarksOpen, undefined);
@@ -270,12 +278,14 @@ fixtureTest('TC-182-011 L03: the routing WARN on OFP Alerts as returned, red unt
   assert.equal(alertsTitle(imp.app.renderPreflightPhase()), 'normal', 'tapped → the normal title colour');
 });
 
-fixtureTest('TC-182-012 L02 (O-170) and L14 (negative remark): nothing from the VA page; their volcanic FIR group open (O-180)', async () => {
+fixtureTest('TC-182-012 L02 (advisory, no remark: item 5 PR 3 row 55, no WARN) and L14 (negative remark: nothing): the VA page not on the card; their volcanic FIR group open (O-180)', async () => {
   for (const lbl of ['L02', 'L14']) {
     const fx = fkByLbl(lbl), imp = await imported(fx), { r, e } = ref(fx);
     const h = imp.app.renderPreflightPhase();
     assert.deepEqual(plain(e.findings), [], `${lbl}: the rules return no WARN`);
-    assert.ok(!alertLines(imp.app).some(l => /VOLCANIC|\bVA\b/.test(l)), `${lbl}: no VA line on OFP Alerts`);
+    // Item 5 PR 3 (row 55): an advisory with no remark is an alert now (L02); L14 has none
+    assert.deepEqual(vaAlerts(imp.app), lbl === 'L02' ? [A_NOREMARK] : [], `${lbl}: the VA alert`);
+    if (lbl === 'L14') assert.ok(!alertLines(imp.app).some(l => /VOLCANIC|\bVA\b/.test(l)), `${lbl}: no VA line on OFP Alerts`);
     assertReads(imp.app);
     assert.ok(!(imp.S.ofpFindings || []).some(f => f.field === 'volcanicAsh' && f.level === 'WARN'), `${lbl}: no VA WARN stored`);
     assert.equal(imp.S.ofpRemarksOpen, undefined, `${lbl}: no O-179 flag`);
@@ -284,7 +294,7 @@ fixtureTest('TC-182-012 L02 (O-170) and L14 (negative remark): nothing from the 
     for (const l of vaText.split('\n').map(x => x.trim()).filter(x => x.length > 20)) assert.ok(!h.includes(escH(l)), `${lbl}: the VA page is not shown on the Preflight card`);
     assert.deepEqual(openFirs(imp.app, /^FIR \S+ NOTAMs$/), ['PAZA'], `${lbl}: the PAZA group open (O-180)`);
   }
-  assert.equal(ref(fkByLbl('L02')).e.volcanicAsh.state, 'ADVISORY', 'L02 prints an advisory (positive control: hidden by O-170)');
+  assert.equal(ref(fkByLbl('L02')).e.volcanicAsh.state, 'ADVISORY', 'L02 prints an advisory (positive control)');
   assert.equal(ref(fkByLbl('L14')).e.volcanicAsh.remarks[0].polarity, 'NEGATIVE');
 });
 
@@ -317,7 +327,7 @@ fixtureTest('TC-182-013 O-180: volcanic groups open on the 10 packages (12 FIR g
 
 // ══ TC-182-020 / 021 Dispatch contact, saves ═════════════════════════════════════════════════════
 
-fixtureTest('TC-182-020 DEF-013: the Dispatch contact row as the parser gives it on all 26 (3 with no row); no category on screen; D123 the open state', async () => {
+fixtureTest('TC-182-020 DEF-013: the Dispatch contact row on all 26 (3 with no row): Q116 the text of its category, never the sentence of the OFP; no category word on screen; D123 the open state', async () => {
   const forms = {}, cats = {};
   for (const fx of fkFixtures()) {
     const lbl = LBL[fx.id], imp = await imported(fx), d = ref(fx).r.dispatchContact;
@@ -329,7 +339,8 @@ fixtureTest('TC-182-020 DEF-013: the Dispatch contact row as the parser gives it
       assert.equal(/^T/.test(lbl), true, `${lbl}: the packages with no row are T1–T3 (the Company line only)`);
     } else {
       forms[d.remark] = (forms[d.remark] || 0) + 1; cats[d.category] = (cats[d.category] || 0) + 1;
-      assert.equal(dispatchRow(h), d.remark, `${lbl}: ruling 2: the remark exactly as the parser gives it`);
+      assert.equal(dispatchRow(h), D_ROW[d.category], `${lbl}: Q116: the text of the category`);
+      assert.ok(!h.includes(escH(d.remark)), `${lbl}: Q116: the OFP's sentence is not on the card`);
       assert.deepEqual(plain(imp.S.dispatchContact), { category: d.category }, `${lbl}: the category only is saved`);
     }
     // the category only in the save and decides the open state: on no screen
@@ -342,38 +353,41 @@ fixtureTest('TC-182-020 DEF-013: the Dispatch contact row as the parser gives it
   }
   assert.deepEqual(forms, { 'Contact Dispatch with questions': 18, 'Contact Dispatch if you have any questions': 5, none: 3 });
   assert.deepEqual(cats, { SUGGESTION: 23 }, 'none of the 26 is REQUIRED, so Dispatch opens no group');
-  // SYNTHETIC: nothing printed → no row (ruling 1); the remark printed → that remark; the boilerplate around it is not shown
+  // SYNTHETIC: nothing printed → no row (ruling 1); the remark printed → its category's text (Q116); the boilerplate around it is not shown
   const none = await synth({ boiler: [] });
   assert.equal(none.S.dispatchContact, null);
   assert.equal(dispatchRow(none.app.renderPreflightPhase()), null, 'no Contact Dispatch printed → no row');
   const rem = await synth({});
   assert.deepEqual(plain(rem.S.dispatchContact), { category: 'SUGGESTION' });
-  assert.equal(dispatchRow(rem.app.renderPreflightPhase()), 'Contact Dispatch with questions', 'the sentence only, as printed');
+  assert.equal(dispatchRow(rem.app.renderPreflightPhase()), D_ROW.SUGGESTION);
+  assert.ok(!rem.app.renderPreflightPhase().includes('Contact Dispatch with questions'), 'NEGATIVE: not the sentence as printed');
   assert.ok(!rem.app.renderPreflightPhase().includes(escH(S5.BOILER[0])) && !alertLines(rem.app).some(l => l.includes(S5.BOILER[0])), 'NEGATIVE: the boilerplate line is nowhere on the card or its alerts sheet');
   assertReads(rem.app);
   // SYNTHETIC REQUIRED: the sentence, and the group open
   const req = await synth({ boiler: ['Contact Dispatch before departure.'] });
   assert.deepEqual(plain(req.S.dispatchContact), { category: 'REQUIRED' });
-  assert.equal(dispatchRow(req.app.renderPreflightPhase()), 'Contact Dispatch before departure');
+  assert.equal(dispatchRow(req.app.renderPreflightPhase()), D_ROW.REQUIRED);
+  // Q110 A: the sentence stands alone here, a remark the app does not recognise, so it is one of the records, as printed; it is not the row's
+  assert.deepEqual(raws(remarksGroup(req.app).body), ['Contact Dispatch before departure.']);
   assert.equal(remarksGroup(req.app).hidden, false, 'ruling 3: REQUIRED opens the group');
   assert.ok(!CATEGORY_SHOWN(req.app.renderPreflightPhase()), 'the category word is not shown');
 });
 
-fixtureTest('TC-182-021 D107: no Dispatch contact remark or RAIM text in the save; re-derived from the stored PDF; "Review OFP Remarks" without it (O-184); failed save → toast; a 1.10.0 save re-reads its PDF', async () => {
+fixtureTest('TC-182-021 D107: no Dispatch contact remark or RAIM text in the save; the Dispatch row from the saved category, with the stored PDF or without it (Q116); failed save → toast; a 1.10.0 save re-reads its PDF', async () => {
   for (const fx of fkFixtures()) {
     const imp = await imported(fx), d = ref(fx).r.dispatchContact;
     const st = JSON.stringify(JSON.parse(savedJson(imp.app))[0].state);
     if (d) assert.ok(!st.includes(J(d.remark).slice(1, -1)) && !savedJson(imp.app).includes(d.remark), `${LBL[fx.id]}: the remark text is not saved`);
     assert.ok(!('dispatch' in JSON.parse(st)) && !/"_ofpTexts"/.test(st));
   }
-  // reopened with its stored PDF: re-derived; without it: "Review OFP Remarks" (O-184), the rest as saved
-  const fx = fkByLbl('L03'), imp = await imported(fx), want = ref(fx).r.dispatchContact.remark;
+  // reopened with its stored PDF or without it: the row from the category (Q116), the rest as saved
+  const fx = fkByLbl('L03'), imp = await imported(fx), want = D_ROW[ref(fx).r.dispatchContact.category];
   const a = await reopened(imp.app, readItems(fx));
-  assert.equal(dispatchRow(a.renderPreflightPhase()), want, 'with the PDF: the remark row');
+  assert.equal(dispatchRow(a.renderPreflightPhase()), want, 'with the PDF: the row');
   assert.equal(remarksGroup(a).hidden, false);
-  assert.deepEqual(alertLines(a).filter(l => /VOLCANIC/.test(l)), [ROUTING], 'the WARN is saved with the flight');
+  assert.deepEqual(vaAlerts(a), [A_ROUTING], 'the alert is saved with the flight');
   const n = await reopened(imp.app, readItems(fx), { pdf: false });
-  assert.equal(dispatchRow(n.renderPreflightPhase()), 'Review OFP Remarks', 'ruling 5: without the PDF the remark cannot be rebuilt');
+  assert.equal(dispatchRow(n.renderPreflightPhase()), want, 'Q116: without the PDF the saved category gives the same row');
   assert.ok(!n.renderPreflightPhase().includes(escH(RAW_MISSING)), 'NEGATIVE: no RAW-missing line for the Dispatch contact');
   assert.equal(remarksGroup(n).hidden, false, 'the open flag is saved');
   // a failed save shows the existing toast (O-107)
@@ -389,10 +403,10 @@ fixtureTest('TC-182-021 D107: no Dispatch contact remark or RAIM text in the sav
     assert.doesNotThrow(() => { o.renderPreflightPhase(); o.renderEnroutePhase(); run(o, 'renderDescentPhase()'); });
     assert.ok(!alertLines(o).some(l => /VOLCANIC/.test(l)), '1.10.0 save: its own alerts');
     assertReads(o);
-    assert.equal(dispatchRow(o.renderPreflightPhase()), pdf ? want : 'Review OFP Remarks', `1.10.0 save, PDF ${pdf}: the new row, or the fallback without the PDF (ruling 5)`);
+    assert.equal(dispatchRow(o.renderPreflightPhase()), pdf ? want : null, `1.10.0 save, PDF ${pdf}: the row once the PDF is read; no category known, no row (Q116)`);
     assert.ok(!o.renderPreflightPhase().includes(escH(RAW_MISSING)), 'NEGATIVE: no RAW-missing line for the Dispatch contact');
     // a REQUIRED label of 1.10.0 is never read: the group is not opened by Dispatch (the PDF says SUGGESTION)
-    assert.equal(remarksGroup(o).hidden, !(old[0].state.securityMessages || []).some(Boolean), `1.10.0 save, PDF ${pdf}: not opened by Dispatch`);
+    assert.equal((remarksGroup(o) || { hidden: true }).hidden, !(old[0].state.securityMessages || []).some(Boolean), `1.10.0 save, PDF ${pdf}: not opened by Dispatch`);
   }
 });
 
@@ -404,36 +418,36 @@ function pasted(text) {
   return app;
 }
 
-fixtureTest('TC-182-022 O-184: flags only in the save; flag set + no stored PDF (or pasted text) → the RAW-missing line in place of the row; flag not set → nothing', async () => {
+fixtureTest('TC-182-022 O-184: flags only in the save; RAIM flag set + no stored PDF (or pasted text) → the RAW-missing line in its place; flag not set → nothing; the Dispatch row from the saved category (Q116)', async () => {
   const MISS_PRE = `<span class="notes-sub-body">${escH(RAW_MISSING)}</span>`;   // DEF-014: NOTES text
   // the 26: dispatchPrinted on the 23 with a Dispatch remark, raimAttention on none (PASSED)
   for (const fx of fkFixtures()) {
     const st = JSON.parse(savedJson((await imported(fx)).app))[0].state;
     assert.deepEqual([st.dispatchPrinted, st.raimAttention], [ref(fx).r.dispatchContact ? true : undefined, undefined], LBL[fx.id]);
   }
-  // fixture, flag set, stored PDF missing → DEF-013 ruling 5: the row "Review OFP Remarks" (the remark is not saved), no RAW line
+  // fixture, stored PDF missing → Q116: the row from the saved category, no RAW line
   const fx = fkByLbl('L05'), imp = await imported(fx);
   const miss = await reopened(imp.app, readItems(fx), { pdf: false });
   let h = miss.renderPreflightPhase();
-  assert.equal(dispatchRow(h), 'Review OFP Remarks', 'DEF-013: the fallback row, no line');
+  assert.equal(dispatchRow(h), D_ROW.SUGGESTION, 'Q116: the row, no line');
   assert.ok(!h.includes(escH(RAW_MISSING)), 'no RAW-missing line (the 26 have no RAIM flag)');
   // NEGATIVE: with the PDF → the remark row, no line
   const ok = await reopened(imp.app, readItems(fx));
-  assert.equal(dispatchRow(ok.renderPreflightPhase()), ref(fx).r.dispatchContact.remark);
+  assert.equal(dispatchRow(ok.renderPreflightPhase()), D_ROW.SUGGESTION);
   assert.ok(!ok.renderPreflightPhase().includes(escH(RAW_MISSING)));
-  // NEGATIVE: no flag and no dispatchContact (QA F-01: a saved dispatchContact counts as the flag), PDF missing → nothing (no row, no line)
+  // NEGATIVE: no category saved, PDF missing → nothing (no row, no line)
   const noFlag = JSON.parse(savedJson(imp.app)); delete noFlag[0].state.dispatchPrinted; noFlag[0].state.dispatchContact = null;
   const nf = await reopened(imp.app, readItems(fx), { pdf: false, saves: JSON.stringify(noFlag) });
   assert.equal(dispatchRow(nf.renderPreflightPhase()), null);
   assert.ok(!nf.renderPreflightPhase().includes(escH(RAW_MISSING)));
-  // SYNTHETIC: a RAIM attention record + a Dispatch remark, PDF missing → the line in both places, the group open
+  // SYNTHETIC: a RAIM attention record + a Dispatch remark, PDF missing → the line in the RAIM record's place, the Dispatch row, the group open
   const a = await synth({ raim: OUTAGE });
   const sa = JSON.parse(savedJson(a.app))[0].state;
   assert.deepEqual([sa.dispatchPrinted, sa.raimAttention, sa.ofpRemarksOpen], [true, true, true]);
   assert.ok(!JSON.stringify(sa).includes('PRN 12') && !JSON.stringify(sa).includes('Contact Dispatch with'), 'D107: flags, no text');
   const am = await reopened(a.app, synthDoc({ raim: OUTAGE }), { pdf: false });
   const g = remarksGroup(am);
-  assert.equal(dispatchRow(am.renderPreflightPhase()), 'Review OFP Remarks', 'the remark flagged as printed (PDF missing): "Review OFP Remarks"');
+  assert.equal(dispatchRow(am.renderPreflightPhase()), D_ROW.SUGGESTION, 'Q116: from the saved category (PDF missing)');
   assert.ok(g.body.includes(MISS_PRE) && !g.body.includes('PRN 12'), 'the RAIM record\'s place');
   assert.equal(g.hidden, false, 'open (O-179, saved flag)');
   // NEGATIVE: the RAIM flag not set → no line for it; with the PDF → the RAIM record, no line
@@ -441,13 +455,13 @@ fixtureTest('TC-182-022 O-184: flags only in the save; flag set + no stored PDF 
   assert.ok(!(remarksGroup(await reopened(a.app, synthDoc({ raim: OUTAGE }), { pdf: false, saves: JSON.stringify(nr) })) || { body: '' }).body.includes(MISS_PRE));
   const ap = await reopened(a.app, synthDoc({ raim: OUTAGE }));
   assert.ok(raws(remarksGroup(ap).body).includes(OUTAGE.join('\n')) && !remarksGroup(ap).body.includes(escH(RAW_MISSING)));
-  // pasted text (no PDF is stored): flags saved; reopened → the line in both places
+  // pasted text (no PDF is stored): flags saved; reopened → the row and the line
   const p = pasted(S5.input(S5.release({ raim: OUTAGE })).text);
   const sp = JSON.parse(savedJson(p))[0].state;
   assert.deepEqual([sp.dispatchPrinted, sp.raimAttention, 'rawIndex' in sp], [true, true, false], 'pasted: flags, no RAW index');
   assert.ok(raws(remarksGroup(p).body).includes(OUTAGE.join('\n')), 'at import: the record as printed');
   const pr = await reopened(p, synthDoc({}), { pdf: false });
-  assert.equal(dispatchRow(pr.renderPreflightPhase()), 'Review OFP Remarks');
+  assert.equal(dispatchRow(pr.renderPreflightPhase()), D_ROW.SUGGESTION);
   assert.ok(remarksGroup(pr).body.includes(MISS_PRE));
   // NEGATIVE: nothing printed (no Contact Dispatch, PASSED) → no flag, no line, no group text
   const z = await synth({ boiler: [] });
@@ -467,7 +481,7 @@ fixtureTest('TC-182-022 O-184: flags only in the save; flag set + no stored PDF 
   assert.ok(!('dispatchPrinted' in nb.S) && !('raimAttention' in nb.S));
 });
 
-fixtureTest('TC-182-023 QA F-01 / DEF-013 ruling 5: a 1.10.0 save (old shape, no flag) reopened with the stored PDF gets rulings 1–3; without it "Review OFP Remarks", never opened by Dispatch, never a RAW-missing line; nothing saved → nothing', async () => {
+fixtureTest('TC-182-023 QA F-01 / Q116: a 1.10.0 save (old shape, no category) reopened with the stored PDF gets the row; without it no row, never opened by Dispatch, never a RAW-missing line; nothing saved → nothing', async () => {
   const ROW = l => `<div class="data-row"><span class="data-label">Dispatch contact</span><span class="data-value">${l}</span></div>`;
   const OLD = { L01: 'REQUIRED', L05: 'REQUIRED', L20: 'IF QUESTIONS', T1: 'REQUIRED' };   // the labels 1.10.0 saved for these four
   for (const [lbl, label] of Object.entries(OLD)) {
@@ -475,17 +489,17 @@ fixtureTest('TC-182-023 QA F-01 / DEF-013 ruling 5: a 1.10.0 save (old shape, no
     const saves = as110(savedJson(imp.app), label), st = JSON.parse(saves)[0].state;
     assert.deepEqual([plain(st.dispatchContact), 'dispatchPrinted' in st], [{ label }, false], `${lbl}: the 1.10.0 shape (old label, no flag)`);
     const sec = (st.securityMessages || []).some(Boolean);
-    // no stored PDF → the group is shown with "Review OFP Remarks" (the old shape counts as the flag), not opened by Dispatch, no RAW-missing line
+    // no stored PDF → no category is known: no row (Q116), the group only when it has something else, not opened by Dispatch, no RAW-missing line
     const o = await reopened(imp.app, readItems(fx), { pdf: false, saves });
     const h = o.renderPreflightPhase(), g = remarksGroup(o);
-    assert.ok(g, `${lbl}: the OFP Remarks group is shown`);
-    assert.ok(g.body.includes(ROW('Review OFP Remarks')), `${lbl}: the fallback row`);
-    assert.equal(g.hidden, !sec, `${lbl}: ruling 5: the group is not opened by Dispatch (an old REQUIRED label is not read)`);
+    assert.equal(!!g, sec || (st.ofpRemarks || []).some(r => r && r.text), `${lbl}: the OFP Remarks group only when it has something else to show`);
+    assert.equal(dispatchRow(h), null, `${lbl}: no category known: no row`);
+    if (g) assert.equal(g.hidden, !sec, `${lbl}: the group is not opened by Dispatch (an old REQUIRED label is not read)`);
     assert.ok(!h.includes(escH(RAW_MISSING)), `${lbl}: NEGATIVE: no RAW-missing line`);
-    if (lbl === 'L01') assert.deepEqual(raws(g.body), [], 'L01: the row is the group\'s only content and the group still renders');
-    // with the PDF → rulings 1–3 on what the PDF prints: the remark row (T1 prints none: no row), opened by REQUIRED only (none here)
+    if (lbl === 'L01') assert.equal(g, null, 'L01: the row was the group\'s only content: no group');
+    // with the PDF → what the PDF prints: the row of its category (T1 prints none: no row), opened by REQUIRED only (none here)
     const p = await reopened(imp.app, readItems(fx), { saves });
-    assert.equal(dispatchRow(p.renderPreflightPhase()), d ? d.remark : null, `${lbl}: with the PDF, the new row (or none)`);
+    assert.equal(dispatchRow(p.renderPreflightPhase()), d ? D_ROW[d.category] : null, `${lbl}: with the PDF, the new row (or none)`);
     assert.ok(!p.renderPreflightPhase().includes(escH(RAW_MISSING)));
     assert.equal((remarksGroup(p) || { hidden: true }).hidden, !sec, `${lbl}: with the PDF: not opened by Dispatch (SUGGESTION)`);
     // NEGATIVE: nothing saved (no dispatchContact, no flag), no PDF → nothing (L01: no group at all)
@@ -493,18 +507,19 @@ fixtureTest('TC-182-023 QA F-01 / DEF-013 ruling 5: a 1.10.0 save (old shape, no
     const n = await reopened(imp.app, readItems(fx), { pdf: false, saves: JSON.stringify(none) });
     assert.equal(dispatchRow(n.renderPreflightPhase()), null, `${lbl}: nothing saved → no row`);
     assert.ok(!n.renderPreflightPhase().includes(escH(RAW_MISSING)), `${lbl}: no line`);
+    if (lbl === 'L01') assert.ok(remarksGroup(p).body.includes(ROW(D_ROW.SUGGESTION)), 'L01: with the PDF the row is the group\'s only content and the group renders');
     if (lbl === 'L01') assert.equal(remarksGroup(n), null, 'L01: nothing to show → no group');
   }
-  // pasted text saved under 1.10.0 (no PDF is ever stored): the old shape counts the same way
+  // pasted text saved under 1.10.0 (no PDF is ever stored): no category known, no row
   const p = pasted(S5.input(S5.release({})).text);
   const ps = JSON.parse(as110(savedJson(p), 'IF QUESTIONS'));
   const pr = await reopened(p, synthDoc({}), { pdf: false, saves: JSON.stringify(ps) });
-  assert.ok(remarksGroup(pr).body.includes(ROW('Review OFP Remarks')), 'pasted 1.10.0 save: the fallback row');
+  assert.equal(dispatchRow(pr.renderPreflightPhase()), null, 'pasted 1.10.0 save: no row');
   assert.ok(!pr.renderPreflightPhase().includes(escH(RAW_MISSING)), 'no RAW-missing line');
-  assert.equal(remarksGroup(pr).hidden, true, 'not opened by Dispatch');
+  assert.equal((remarksGroup(pr) || { hidden: true }).hidden, true, 'not opened by Dispatch');
   // the open state: the old REQUIRED label opens nothing (ruling 5); a new-shape REQUIRED category saved with the flight does
   const l01 = await imported(fkByLbl('L01'));
-  assert.equal(remarksGroup(await reopened(l01.app, readItems(fkByLbl('L01')), { pdf: false, saves: as110(savedJson(l01.app), 'REQUIRED') })).hidden, true, 'an old REQUIRED label: collapsed');
+  assert.equal(remarksGroup(await reopened(l01.app, readItems(fkByLbl('L01')), { pdf: false, saves: as110(savedJson(l01.app), 'REQUIRED') })), null, 'an old REQUIRED label: no row, no group');
   const reqNew = JSON.parse(savedJson(l01.app)); reqNew[0].state.dispatchContact = { category: 'REQUIRED' };
   assert.equal(remarksGroup(await reopened(l01.app, readItems(fkByLbl('L01')), { pdf: false, saves: JSON.stringify(reqNew) })).hidden, false, 'POSITIVE: a saved category REQUIRED opens it, the remark not at hand');
 });
@@ -515,7 +530,7 @@ test('TC-182-030 SYNTHETIC RAIM (O-171, D115): attention record in the OFP Remar
   // an outage, no PASSED form: the remark as printed, in the group, which opens (O-179); no OFP Alerts line
   const a = await synth({ raim: OUTAGE });
   assert.deepEqual(plain(a.S.dispatchContact), { category: 'SUGGESTION' }, 'a SUGGESTION: D123 does not open the group');
-  assert.equal(dispatchRow(a.app.renderPreflightPhase()), 'Contact Dispatch with questions', 'the remark as printed');
+  assert.equal(dispatchRow(a.app.renderPreflightPhase()), D_ROW.SUGGESTION, 'Q116: the text of the category');
   assert.ok(!a.app.renderPreflightPhase().includes(escH(S5.BOILER[0])) && !alertLines(a.app).some(l => l.includes(S5.BOILER[0])), 'NEGATIVE: the boilerplate around the Contact Dispatch remark is nowhere on the card or its alerts sheet');
   let g = remarksGroup(a.app);
   assert.ok(raws(g.body).includes(OUTAGE.join('\n')), 'the RAIM remark as printed, line breaks kept');
@@ -548,25 +563,25 @@ test('TC-182-030 SYNTHETIC RAIM (O-171, D115): attention record in the OFP Remar
   }
 });
 
-test('TC-182-031 SYNTHETIC volcanic ash (O-170, O-177, O-178, O-179): the WARNs on OFP Alerts; advisory, no remark → nothing', async () => {
+test('TC-182-031 SYNTHETIC volcanic ash (O-170, O-177, O-178, O-179): the alerts on OFP Alerts; advisory, no remark → its own alert (item 5 PR 3, row 55), no WARN', async () => {
   // advisory + linked positive remark → the advisory WARN, the group open, the remark in it (escaped)
   const a = await synth({ remarks: [S5.BL, POS + ' <A&B>', S5.BL] }, vaa());
   let h = a.app.renderPreflightPhase();
-  assert.deepEqual(alertLines(a.app).filter(l => /VOLCANIC/.test(l)), [ADVISORY]);
+  assert.deepEqual(vaAlerts(a.app), [A_ADVISORY]);
   assert.equal(remarksGroup(a.app).hidden, false);
   assert.ok(h.includes(escH(POS + ' <A&B>')) && !h.includes('<A&B>'), 'esc() on the remark text (rule 2)');
   // WARNs first, the module's after the parser's own WARNs (D92 / D125)
   const shown = a.app._ofpShownFindings(plain(a.S.ofpFindings));
   assert.ok(shown.findIndex(f => f.message === ADVISORY) === shown.filter(f => f.level === 'WARN').length - 1, 'the last WARN, before any INFO');
-  // advisory, no remark → nothing (O-170); the group not opened by it
+  // advisory, no remark → no WARN (O-170), the row 55 alert (item 5 PR 3); the group not opened by it
   const b = await synth({}, vaa());
-  assert.ok(!alertLines(b.app).some(l => /VOLCANIC/.test(l)), 'NEGATIVE: no VA line (O-170, Exec-decided hide)');
-  assertReads(b.app);
+  assert.deepEqual(vaAlerts(b.app), [A_NOREMARK]);
+  assert.ok(!(b.S.ofpFindings || []).some(f => /VOLCANIC/.test(f.message)), 'NEGATIVE: no VA WARN (O-170)');
   assert.equal(b.S.ofpRemarksOpen, undefined);
   assert.equal(remarksGroup(b.app).hidden, true);
   // positive remark, no advisory (no VA page) → the routing WARN
   const c = await synth({ remarks: [S5.BL, POS, S5.BL] });
-  assert.deepEqual(alertLines(c.app).filter(l => /VOLCANIC/.test(l)), [ROUTING]);
+  assert.deepEqual(vaAlerts(c.app), [A_ROUTING]);
   assert.equal(remarksGroup(c.app).hidden, false);
   // NEGATIVE: the negative form → nothing
   const d = await synth({ remarks: [S5.BL, 'NO VA ACTIVITY AFFECTING FLIGHT', S5.BL] });
@@ -661,12 +676,12 @@ test('TC-182-060 labels are 1.11.0-hf1 (release); no *-next key; rules/ holds on
   assert.match(HTML, /const APP_VERSION = '1\.11\.0-hf1';/);
   assert.match(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), /const CACHE_NAME\s*=\s*'pb-v1\.11\.0-hf1';/);
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8')).version, '1.11.0-hf1');
-  assert.deepEqual(NOT_BUILT_IN, ['advisory-rules-next', 'ofp-flightkeys-next'], 'item 5 PR 1 and PR 2 module PRs: the two declared *-next keys (D96): ofp-flightkeys v1.3.0, advisory-rules v1.1.0');
+  assert.deepEqual(NOT_BUILT_IN, [], 'item 5 PR 3 integration: no *-next key declared (D96)');
   assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), NOT_BUILT_IN, 'no *-next key but the declared ones');
   assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)), NOT_BUILT_IN, 'no *-next folder but the declared ones');
   const js = d => fs.readdirSync(path.join(RULES, d)).filter(f => f.endsWith('.js'));
-  assert.deepEqual(js('ofp-flightkeys'), ['ofp-flightkeys-v1.2.0.js'], 'the v1.1.1, v1.1.0 and v1.0.1 copies are out of rules/');
-  assert.deepEqual(js('advisory-rules'), ['advisory-rules-v1.0.0.js']);
+  assert.deepEqual(js('ofp-flightkeys'), ['ofp-flightkeys-v1.3.0.js'], 'the v1.2.0, v1.1.1, v1.1.0 and v1.0.1 copies are out of rules/');
+  assert.deepEqual(js('advisory-rules'), ['advisory-rules-v1.1.0.js']);
   assert.ok(fs.existsSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.0.1.js')) && fs.existsSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.1.0.js'))
     && fs.existsSync(path.join(ROOT, 'test', 'oracle', 'ofp-flightkeys-v1.1.1.js')), 'the frozen oracles stay in test/oracle');
 });

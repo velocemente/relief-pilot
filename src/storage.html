@@ -153,7 +153,7 @@ function loadFlight(entry) {
 
 // O-107 / O-118: the opened flight's OFP text and RAW views, read again from its stored PDF exactly as
 // processPDF() reads it (_pdfReadText) and, for a FlightKeys flight (S.rawIndex), parsed again for the
-// RAW views and (step 5f display, D107) the OFP Remarks group's Dispatch contact and RAIM texts only:
+// RAW views and (step 5f display, D107) the OFP Remarks group's Dispatch contact category and RAIM texts only:
 // nothing else in S or airportData is changed. The screens are redrawn when done.
 // _loadSeq: who owns the open flight's globals. loadFlight(), processPDF() (first step, before any wait) and a
 // non-empty importManual() each take the next number; every later step of a restore, a re-read or an import
@@ -184,8 +184,8 @@ function _ofpRederive(buf, seq) {
     })
     .catch(() => _rawMissing(seq));
 }
-// The stored PDF is missing or cannot be read: a FlightKeys flight's RAW groups say so (O-107); so do the
-// flagged Dispatch contact and RAIM rows of the OFP Remarks group (O-184; pasted text included).
+// The stored PDF is missing or cannot be read: a FlightKeys flight's RAW groups say so (O-107); so does the
+// flagged RAIM row of the OFP Remarks group (O-184; pasted text included).
 // Sprint 1b PR-2: the stored text is a FlightKeys package (a mixed one, which no import keeps, is not).
 function _ofpTextIsFlightKeys(text) {
   try { return _ofpDetectFormat(text) === 'flightkeys'; } catch (e) { return false; }
@@ -197,11 +197,9 @@ function _rawMissing(seq) {
   if (S.rawIndex) _rawViews = { missing: true };
   if (S.rawIndex || flagged) _rerenderOpen();
 }
-// O-184: the saved flags of the texts the OFP Remarks group shows but the save does not hold (D107).
-// QA F-01 / DEF-013: a flight saved under 1.10.0 has no dispatchPrinted but its saved dispatchContact (old shape,
-// no text): that counts as "a Dispatch contact printed". The shape of the saved object is not read.
-const _dispatchFlagged = () => S.dispatchPrinted === true || !!S.dispatchContact;
-const _ofpTextsFlagged = () => _dispatchFlagged() || S.raimAttention === true;
+// O-184: the saved flag of the texts the OFP Remarks group shows but the save does not hold (D107): RAIM only. The
+// Dispatch contact row needs no PDF (Q116: its text is the saved category's).
+const _ofpTextsFlagged = () => S.raimAttention === true;
 function _rerenderOpen() {
   renderNote();
   if (_activeFlightTab === 'airports') buildAirportCards();
