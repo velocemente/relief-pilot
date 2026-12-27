@@ -292,7 +292,7 @@ test('T6 A3c positive: a tap on the owning render\'s pill scrolls and highlights
   const btn = r.rows()[0].children[0];
   btn.listeners.click();
   assert.deepEqual(r.since(0).filter(w => w[0] === 'scroll').map(w => w[1]), [47 + 2 * 1016 - 47]);
-  assert.equal(btn.style.background, 'var(--tint)');
+  assert.equal(btn.style.background, 'var(--tint-fill)');
 });
 
 test('T6 A6 negative: A\'s document fails after the switch: no error message, counter and document untouched', async () => {

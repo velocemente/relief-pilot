@@ -698,6 +698,7 @@ const LF_CASES = [
 ];
 
 // Digests taken on main (8a59eaa) with this runner: every card whose shown cause the change leaves as it is.
+// Re-recorded for the Sprint 2b colours: with the new colour settings mapped back, every digest was the one before.
 const PIN_014 = {
   "syn H_WX single DEST #1 pending": "e238474eb29228b4c828b34e7aedcf179041ef9b7f7ce575d7a9bf73aee7f47a",
   "syn H_WX single DEST #1 after tap 1": "3b1fd2eefd8c5bd59c65dd15f2cc94ce367cdd7f59e47339512380b9caabd2b6",
@@ -717,8 +718,8 @@ const PIN_014 = {
   "L20 single EN ROUTE ALT #1 after tap 1": "0b979592286bc9c8ae0fda2b82be1a616fceebf986d52c195e21d757da130b22",
   "L20 single EN ROUTE ALT #2 pending": "54666d8d12645acf8084dea884ab7a183e881c533f59ffb7a52692ac3aa0c49d",
   "L20 single EN ROUTE ALT #2 after tap 1": "9fa1f454ade855058ccfb9dc155c1e4b48009df24fa3a5147c1cbfed1995eaa1",
-  "L23 single ORIG #1 pending": "98ecd1da010b945711665d8433ebdedbd73489c138de3e634362472b9e65302c",
-  "L23 single ORIG #1 after tap 1": "2652377e5a660eb8b29e32e821fdc15ae571d00ef0c5c801ca27dcd321b0344f",
+  "L23 single ORIG #1 pending": "3acd5999003c02467dd9eb9c3260bdc5a111e84237bf5d92f464700b338beba5",
+  "L23 single ORIG #1 after tap 1": "5b444475351b3d8e991015cc6cb076a960e4311e290282d487c9993e4f9522bf",
   "L02 single DEST ALT #1 pending": "fc3d13b1ab375e96576a1498286981227e2428b1468e5472bd10a3be30d18e77",
   "L02 single DEST ALT #1 after tap 1": "27c57e4c97fe0d9ce05d3a5bc9e0dfbc0938c87a049131f4d266617a48005eba",
   "L02 single EN ROUTE ALT #2 pending": "a99bcb373c70a0e762447ce1bdc04a0ac56713fd5125c00a2989eb31a938adb0",

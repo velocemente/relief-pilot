@@ -177,7 +177,7 @@ function renderInflightRestModule() {
         h += `</div>`;
       } else {
         h += `<button onclick="openCrewBulkPicker()"
-                style="display:flex;align-items:center;gap:5px;background:var(--tint);
+                style="display:flex;align-items:center;gap:5px;background:var(--tint-fill);
                   border:none;border-radius:var(--r-sm);padding:6px 16px;
                   font-size:13px;font-family:var(--font);color:#fff;
                   cursor:pointer;min-height:32px;margin-bottom:var(--sp2);
@@ -201,7 +201,7 @@ function renderInflightRestModule() {
                 <span>${esc(c.displayName)}</span>
                 <button onclick="removeManualCrew(${idx})" aria-label="Remove manual crew"
                   style="width:20px;height:20px;border-radius:50%;background:var(--fill);
-                    border:0.5px solid var(--sep);color:var(--label3);font-size:13px;
+                    border:0.5px solid var(--sep);color:var(--label);font-size:13px;
                     cursor:pointer;display:flex;align-items:center;justify-content:center;
                     flex-shrink:0;margin-left:2px;line-height:1">×</button>
               </div>`;
@@ -249,7 +249,7 @@ function renderInflightRestModule() {
       if (!S.crewVerified) {
         h += `<span style="font-size:13px;color:var(--label3)">Confirm operating crew</span>`;
         h += `<button onclick="verifyCrewList()"
-                  style="background:var(--tint);color:#fff;border:none;border-radius:var(--r-sm);
+                  style="background:var(--tint-fill);color:#fff;border:none;border-radius:var(--r-sm);
                     padding:6px 14px;font-size:13px;font-weight:600;cursor:pointer;
                     min-height:32px;white-space:nowrap">Verify ✓</button>`;
       } else {
@@ -297,7 +297,7 @@ function renderInflightRestModule() {
               style="font-weight:700;color:${data.tocBasis === 'manual' ? 'var(--tint)' : 'var(--label)'};
                      text-decoration:${data.tocBasis === 'manual' ? 'underline dotted' : 'none'}">
               ${data.tocZ.slice(0,2)}:${data.tocZ.slice(2,4)}Z</span>`;
-      h += `<span style="color:var(--label4)">→</span>`;
+      h += `<span style="color:var(--label3)">→</span>`;
       h += `<span style="font-weight:700;color:var(--label)">${fmtZ(data.restEndZ)}</span>`;
       h += `<span style="margin-left:auto;font-size:14px;color:var(--label2)">
               ${fmtDur(data.totalMins)} total</span>`;
