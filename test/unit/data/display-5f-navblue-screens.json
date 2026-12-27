@@ -1,5 +1,5 @@
 {
- "_about": "TC-182-050: SHA-256 of each NavBlue / eOFP screen (raw markup, no mapping) as main 0b5ed1d (label 1.10.0, before DEF-017) renders it in the test harness after the real import path: Preflight, Enroute, Descent, NOTES, and per airport the card (issues, RAW groups; the Company Remarks subsection is left out since DEF-017 changes it, see TC-186) and the Descent summary. Hashes only; no fixture text. Re-recorded for the Sprint 2b colours: with the new colour settings mapped back and the three removed fades put back, every hash was the one before. Re-recorded for the Sprint 2b text sizes: with the sizes and the named spacing (airport header, Fuel & Weight, Descent and NOTES rows, both header wordings) taken out of the old and the new screens, every hash was the one before.",
+ "_about": "TC-182-050: SHA-256 of each NavBlue / eOFP screen (raw markup, no mapping) as main 0b5ed1d (label 1.10.0, before DEF-017) renders it in the test harness after the real import path: Preflight, Enroute, Descent, NOTES, and per airport the card (issues, RAW groups; the Company Remarks subsection is left out since DEF-017 changes it, see TC-186) and the Descent summary. Hashes only; no fixture text. Re-recorded for the Sprint 2b colours: with the new colour settings mapped back and the three removed fades put back, every hash was the one before. Re-recorded for the Sprint 2b text sizes: with the sizes and the named spacing (airport header, Fuel & Weight, Descent and NOTES rows, both header wordings) taken out of the old and the new screens, every hash was the one before. Re-recorded for the second-row rule (D-TBD-2b-8): with the span round the Track Message heading and the class on the dot before EWINS AUTH taken out, every hash was the one before.",
  "screens": {
   "EOFP_UAAA-EHAM_27OCT26_matchedpair_rev11": {
    "pre": "878e9705e8f51f33bd711f76d8ec9d9f4202726e7e5660e97480b90bb38bd82f",
@@ -19,7 +19,7 @@
   },
   "NB_EBLG-KORD_12OCT26_remarksdump_rev11": {
    "pre": "af1650d76f0839b2c90373ff037ee26f25de12119225cfb1c3dffbad3e2e6a05",
-   "enr": "b9fbbb3d91ff7d6771ee298b3681e89c2bb65ac1387cdd8f6eb2d003efa32865",
+   "enr": "3a0d67adba7dac7ea4c9aaf61ea159ab8fbfd5353c5ad0a8c27a7143af11b9af",
    "des": "bf89312976cb342da4c8f1d355b1d70b21f9bd31573470f02253521502a986a7",
    "notes": "39f190a204ecac0dc0769d87f0be4038f3232708e787d516cb3fdec1330ecd39",
    "card:EBLG": "7e51577185c1a5cf8bf7c4f7f5e62d45d0b22f2b1aaee0ad29d53c0c28c76397",
@@ -35,7 +35,7 @@
   },
   "NB_KCHS-LIBG_12MAR26_lcf_rev16": {
    "pre": "a4679aa9d720a829f06a73a5ad78df35d39d9b5569717ae738bfc9ebe2394f90",
-   "enr": "4c8af99534d2fa883d193420f470a4b9a564df60dff4459cc07652919e51b4a2",
+   "enr": "2ae0cd68cdc6f5dd0f453d04ac503627f9b55fa34904c9354746e7d83f82163c",
    "des": "d6acfcb457d3adc95411fc64b32a7396fc66b502f829193b79a15424221429b7",
    "notes": "5fde4375c43b75397d8eb58c4cf53bc8e7302f9e556e53859f9e276453a016e4",
    "card:KCHS": "e527dae8cfa6a23736b4be7d4e6701f13c4968dacab6c0df632bc7c25b9e3ddf",
@@ -54,10 +54,10 @@
    "desc:EIDW": "cd1716bd00b187d3261b13bd2143673907f0adcc6f14c2a4ed82ecd727e59a19"
   },
   "NB_KWRI-EPRZ_08APR26_cmb-nat_rev30": {
-   "pre": "e9a72c958fa697a7537964d72937cb7f8c4ed29953f6384c939502f82f459699",
-   "enr": "738f1a9bc95ac255dd47630af173382fc731b216c5029eeb8214dfc1ff907474",
+   "pre": "a9a713bc8e990c8f0755b440f42db4e581e5cf213b6874dfb9b90decad26d15e",
+   "enr": "e5e42973ced81f9792a7b626c3f3a5a16c11785a4901fdb81a86778717d09acc",
    "des": "3c36da3f1032a2e96ff8f5a4f833224ef3322bf2a6f2ae8addf812448bee614c",
-   "notes": "0f06d8068e753b3370771f554b7962c1644daa9e5fea624d83d3dc94bc40d176",
+   "notes": "04de8fb211b1ac38a305815fe8fb89a2a392dcbcbbc10c41e83d2a19e268785e",
    "card:KWRI": "8de1984b77b5db7fe4ef309f977e840bf991050935a4f08b18492928146abadd",
    "desc:KWRI": "ae0744e21c1fec9df6e5f3ffe2a23eeb3872848f29a20052aaf027be427a2b17",
    "card:EPRZ": "5139223659fe6afe435ffd0195bccf22975b1f454da1f22fab8496eb8fef5dc2",
@@ -135,7 +135,7 @@
   },
   "NB_KGTB-EDDN_13MAR26_cmb_rev17": {
    "pre": "6a451f305450facb4b3c40a5887ed1c04174cc852f4a624e79ac4b96b2a72675",
-   "enr": "c6401f85466fd63fcb23394655ce8c5ae2e9716125145436e16915ffa0957f66",
+   "enr": "b79739b5068e59f0e32cdc224a2cf9a6ec49f70c574ee0bee2aa7ab9d62e7227",
    "des": "4d94c741397826ed349ff3cda2b4a1f8c01036653b738f745ba8f2a2e202a17e",
    "notes": "7941ab7f88c62896b00430930d679920abdaa60bbbf83e58cee77a4207a646ff",
    "card:KGTB": "522818e9031dadb3d5a7bd53fe3645128cf31bbec4e8ddea302c7abdd3b6d524",
@@ -193,7 +193,7 @@
   },
   "NB_KORD-EDDF_06MAY26_notam_rev10": {
    "pre": "cf08c0da27764efbca18ef4cb2e3e9cfaff817527c6040be345fe0e0072e0299",
-   "enr": "c218ff3df7686d0a04fb920d7d68b18cae61cfdbf290ec9c326c98e582e18f18",
+   "enr": "7b59da3214aec402ecce18621b2f3f31c1833cd49d9c6636f3118fbd4c171c9f",
    "des": "946afc598abbe3d4576a9a07ea1dff9045407a8bb50e1e603e2770a0b6b386e8",
    "notes": "1a0d98dcab5272eb7385c7b7def3e762373195d6bb83555bee08ebda1dcda08f",
    "card:KORD": "05c9071ad7a602c00ca41c01f197aaf68d1a4f762494fe81cec5a6c7ed7d936d",
@@ -265,7 +265,7 @@
   },
   "NB_KMIA-EHAM_12MAR26_etp_rev8": {
    "pre": "78c9aedcfdd1b0f30ec55ac21de7c607486b8c9618544a9966aa667811fb81c2",
-   "enr": "f6f4ae01ae692e659bda483eb19af14a31ca36a3a044205c1ec3dd4bee067068",
+   "enr": "b0addfd212e5409e46abe3981f84ec78315180a09bdceb7457a5ad81644e5324",
    "des": "7736c4d24d67b3e942292d42ef43235fa19aec5ae75600b44ad28912c24d2aa8",
    "notes": "57a59e2ebd23340e8123525ce077dc33f5ed8de72a5c05505d960d9cd4eb217d",
    "card:KMIA": "d95b6754606343ff7249ea9fb58b1c67f610bbea907dd664437154fbde1fb8f6",
@@ -353,7 +353,7 @@
   },
   "NB_KPSM-ETAR_19APR26_nat_rev12": {
    "pre": "88eea6487b670f900965dfbe64b8a3b945d548a8be53bc60f377491b6f196a91",
-   "enr": "ee34db2807ff1df84f1c7a86f0c0296deb69985316ad21835ed7da93683979fc",
+   "enr": "4d632045da21a96ebb41b2cbd0ae89ba36fcb1c4ffd852b37729d445a4fcfd4c",
    "des": "e6784fd4c7e32170765b284abd9ebf5ffc55a2be054f05e996e9b6bf620d9d87",
    "notes": "678c59ba38dcf90356a4c6469dce21d4f3b75905f112ba1fb280841e0928aa65",
    "card:KPSM": "78fa456b51bf9052464c84e492dff5d5d13e7a84e63ef1393bbb0fe0dd39efd5",
@@ -371,7 +371,7 @@
   },
   "EOFP_KMIA-EHAM_06SEP26_pkgA_rev7": {
    "pre": "053a569ec86ebc893aeb0d4578ffe807ff363cf0db9b9e78b946470b10fd44ac",
-   "enr": "e4aee4a790d7a552af2d309f86a96e3f441291e3757880f6cfffb6fa4d410478",
+   "enr": "d8d504e4f0075e9c199288539ee41c25a76e88b52fa83e5082b076aa0758f575",
    "des": "510a863cbc1ef45ebf7ee3bb040f09c317aa66d0cd7a2bea13245d9f6a9f450b",
    "notes": "f7a4cf59c322c98b0b4aa3db234d307d2e63d145616808a9c22651404c7e8065",
    "card:KMIA": "5a0de2cd3a3bbeb18ddb6f176231201afaebc2e7595138a5d8c30c3950d16e67",

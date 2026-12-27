@@ -1,5 +1,5 @@
 {
- "_about": "TC-186-050: SHA-256 (first 16 hex) of each FlightKeys screen as main 0b5ed1d (before DEF-017) renders it in the test harness: Preflight, Enroute, Descent, NOTES, and per airport the card (issues + RAW groups; the Company Remarks subsection is left out, TC-186-010..040 cover it) and the Descent summary. Hashes only; no fixture text. Re-recorded for the Sprint 2b colours: with the new colour settings mapped back and the three removed fades put back, every hash was the one before. Re-recorded for the Sprint 2b text sizes: with the sizes and the named spacing (airport header, Fuel & Weight, Descent and NOTES rows, both header wordings) taken out of the old and the new screens, every hash was the one before.",
+ "_about": "TC-186-050: SHA-256 (first 16 hex) of each FlightKeys screen as main 0b5ed1d (before DEF-017) renders it in the test harness: Preflight, Enroute, Descent, NOTES, and per airport the card (issues + RAW groups; the Company Remarks subsection is left out, TC-186-010..040 cover it) and the Descent summary. Hashes only; no fixture text. Re-recorded for the Sprint 2b colours: with the new colour settings mapped back and the three removed fades put back, every hash was the one before. Re-recorded for the Sprint 2b text sizes: with the sizes and the named spacing (airport header, Fuel & Weight, Descent and NOTES rows, both header wordings) taken out of the old and the new screens, every hash was the one before. Re-recorded for the second-row rule (D-TBD-2b-8): with the span round the Track Message heading and the class on the dot before EWINS AUTH taken out, every hash was the one before.",
  "screens": {
   "FK_UAAA-EHAM_27OCT26_prototype": {
    "pre": "2fd6bc15b5b7d0e8",
@@ -141,7 +141,7 @@
   },
   "FK_KMIA-EHBK_03NOV26_polar-callsign_live": {
    "pre": "6e2fb4eb21cacd47",
-   "enr": "63872ec463700a02",
+   "enr": "8ac36db9d982edeb",
    "des": "a767cb9d1ca6bc61",
    "notes": "2ab2c074420764d6",
    "card:KMIA": "17d86b29bdb3002c",
@@ -183,7 +183,7 @@
   },
   "FK_KGSP-EPWA_03NOV26_nat-track-ddg_live": {
    "pre": "18c4e4503dd19475",
-   "enr": "80ddd5e5b5702b66",
+   "enr": "872b18befa528508",
    "des": "8363fa06f0f0bca9",
    "notes": "0f936905ae42b877",
    "card:KGSP": "e29da70a82517a80",
@@ -201,7 +201,7 @@
   },
   "FK_EBLG-KORD_03NOV26_nat-random_live": {
    "pre": "03e2456351c019c3",
-   "enr": "84207678e8e23054",
+   "enr": "3286525721d54b57",
    "des": "aa5c134d7bc7c9e1",
    "notes": "34f9135f265fb35b",
    "card:EBLG": "52dad11144f7581e",
@@ -254,10 +254,10 @@
    "desc:RJCC": "962f189fe4d86b28"
   },
   "FK_PHNL-WIHH_03NOV26_pax-etops-tanker_live": {
-   "pre": "2b8762f256d14664",
+   "pre": "e135d80331e8680a",
    "enr": "e67a55fee814b2c2",
    "des": "84ff98d6f8c60460",
-   "notes": "c7454a1e50cb6219",
+   "notes": "e6d778bc5213edcf",
    "card:PHNL": "f2a1b9e83aa8c9bb",
    "desc:PHNL": "98e79dd00376156b",
    "card:WIHH": "7b8c330fadaeff73",
@@ -362,10 +362,10 @@
    "desc:NZAA": "799b1a591230ec91"
   },
   "FK_EPPW-KPSM_10NOV26_nat-random-callsign_live": {
-   "pre": "eff69ac8052c0d83",
-   "enr": "01a38145c9b9e796",
+   "pre": "55cdcbefd1ffb490",
+   "enr": "927629695fca77ee",
    "des": "b53448b17f7c2fb0",
-   "notes": "3c7ce4cc65bda736",
+   "notes": "3296ff4fcbfca3a0",
    "card:EPPW": "cd6061e1daac9270",
    "desc:EPPW": "36b087c50a25c105",
    "card:KPSM": "cf9a52faa16782e2",
@@ -381,7 +381,7 @@
   },
   "FK_KDOV-ETAR_03NOV26_pax-nat-random_live": {
    "pre": "de6e76df17a16767",
-   "enr": "dd984c87f7a189f0",
+   "enr": "a21aaf73225d54f0",
    "des": "9c39e9734a8da112",
    "notes": "c1c9163f68383424",
    "card:KDOV": "77affc9f8f7336d0",

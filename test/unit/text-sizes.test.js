@@ -2,10 +2,11 @@
 /**
  * Sprint 2b PR 2 (text sizes, cut-off weights, flight header), acceptance criteria 1, 4, 5 and 8.
  *
- * Criterion 1: only 13, 15, 17, 20 and 28 px are set for the flight screens (Settings and Help are PR 4).
+ * Criterion 1: only 13, 15, 17, 20 and 28 px are set for the flight screens (Settings and Help are step 2c).
  * Criterion 4 (rule 6): MINF ADJ and CHECK BLOCK FUEL, each with its value; negative: without their cause neither shows.
  * Criterion 5: the narrow-screen rules of the Fuel & Weight card, the airport card and the flight header.
  * Criterion 8: every section of the airport card has the same side padding.
+ * D-TBD-2b-8: one element alone on a second row is centred, more than one are spaced as normal (points 1 to 7).
  *
  * The rules are read from the built index.html at a given width: every rule for exactly that selector, in file order,
  * the later one winning. All flights, airports (XXX_) and values are SYNTHETIC. All times are UTC.
@@ -65,7 +66,7 @@ const each = (from, to, f) => { const ws = WIDTHS.filter(w => w >= from && w <= 
 
 // ══ Criterion 1 ═══════════════════════════════════════════════════════════════
 const FIVE = ['13px', '15px', '17px', '20px', '28px'];
-const NOT_YET = ['.section-header', '.settings-section-header', '.seg-btn'];   // Settings and Help only: PR 4
+const NOT_YET = ['.section-header', '.settings-section-header', '.seg-btn'];   // Settings and Help only: step 2c
 test('S2b PR 2 criterion 1: the flight screens set only 13, 15, 17, 20 and 28 px; the shared names hold them', () => {
   const names = { h1: 28, h2: 28, h3: 20, 'body-lg': 20, body: 17, 'body-sm': 17, caption: 15, overline: 13 };
   for (const [n, v] of Object.entries(names)) assert.equal(css(':root', 820)[`--type-${n}`], `${v}px`, n);
@@ -165,7 +166,6 @@ test('S2b PR 2 part 3 (rule 6): on a narrow screen the airport words stand under
     assert.equal(css('.cat-restr-row', w)['flex-wrap'], 'nowrap', 'the restriction wraps beside its label');
   });
   for (const w of WIDTHS) assert.equal(css('.apt-wx-window span', w)['white-space'], 'nowrap', 'the time window never breaks inside');
-  each(320, 374, w => { for (const s of ['.notes-apt-row', '.nat-tm-header']) assert.equal(css(s, w)['flex-wrap'], 'wrap', `${s} at ${w}`); });
 });
 
 // ══ Criteria 5 and 7, part 4: the flight header and the top bars ══════════════
@@ -192,10 +192,71 @@ test('S2b PR 2 part 4: the flight header has 20 px on each side, and its narrow 
   });
 });
 
-test('S2b PR 2 part 4c: the two-row top bar up to 520 px on the flight, up to 560 on the flight list, up to 400 elsewhere', () => {
-  for (const w of [320, 400, 401, 520, 521, 560, 561, 820]) {
-    assert.equal(css('#flightNavBar', w)['flex-wrap'], w <= 520 ? 'wrap' : undefined, `flight at ${w}`);
-    assert.equal(css('#screen-flights .nav-secondary', w)['flex-wrap'], w <= 560 ? 'wrap' : undefined, `flight list at ${w}`);
-    assert.equal(css('.nav-secondary', w)['flex-wrap'], w <= 400 ? 'wrap' : undefined, `other screens at ${w}`);
+test('S2b PR 2 part 4c, D-TBD-2b-8 points 1 to 3: the two-row top bar up to 520 px on the flight, 560 on the flight list, 400 elsewhere, and where each button stands', () => {
+  const at = (sel, w) => css(sel, w)['grid-area'], COLS = '1fr auto 1fr';
+  for (const w of [320, 374, 375, 400, 401, 520, 521, 560, 561, 820]) {
+    const flight = w <= 520, list = w <= 560, other = w <= 400;
+    // 1. Flight: Flights left, gear in the middle column, FCIR/ASAP right
+    assert.deepEqual([css('#flightNavBar', w).display, css('#flightNavBar', w)['grid-template-columns']], flight ? ['grid', COLS] : [undefined, undefined], `flight at ${w}`);
+    assert.equal(css('#flightNavRight', w).display, flight ? 'contents' : 'flex');
+    assert.deepEqual(['#flightNavBar .nav-brand-title', '#flightNavBar .nav-back', '#flightNavRight .icon-btn', '#flightNavRight .fcir-toggle-row'].map(s => at(s, w)),
+      flight ? ['1 / 1 / auto / -1', '2 / 1', '2 / 2', '2 / 3'] : Array(4).fill(undefined), `flight at ${w}`);
+    if (flight) assert.deepEqual([css('#flightNavBar .nav-back', w)['justify-self'], css('#flightNavRight .fcir-toggle-row', w)['justify-self']], ['start', 'end']);
+    // 3. Flight list: Add New Flight in the middle column, gear right (its margin-left: auto)
+    assert.deepEqual([css('#screen-flights .nav-secondary', w).display, css('#screen-flights .nav-secondary', w)['grid-template-columns']], list ? ['grid', COLS] : [undefined, undefined], `flight list at ${w}`);
+    assert.deepEqual(['#screen-flights .nav-brand-title', '#screen-flights .flights-add-btn', '#screen-flights .nav-secondary .icon-btn'].map(s => at(s, w)),
+      list ? ['1 / 1 / auto / -1', '2 / 2', '2 / 3'] : Array(3).fill(undefined), `flight list at ${w}`);
+    assert.equal(css('#screen-flights .flights-add-btn', w)['margin-right'], list ? '0' : undefined);
+    // 2. Import, Settings, Help: the back button alone, centred
+    assert.deepEqual([css('.nav-secondary', w)['flex-wrap'], css('.nav-secondary .nav-back', w).margin], other ? ['wrap', '0 auto'] : [undefined, undefined], `other screens at ${w}`);
   }
+  const bar = id => { const i = HTML.indexOf(`id="screen-${id}"`), j = HTML.indexOf('<div class="nav-bar', i); return HTML.slice(j, HTML.indexOf('<div class="scroll-view', j)); };
+  for (const id of ['import', 'settings', 'help']) {
+    assert.ok(bar(id).startsWith('<div class="nav-bar nav-secondary"'), id);
+    assert.equal((bar(id).match(/<button/g) || []).length, 1, `${id}: the back button is the only one`);
+  }
+  assert.match(bar('flights'), /class="icon-btn"[^>]*style="margin-left:auto"/);
+  assert.ok(HTML.includes('<div id="flightNavRight">'), 'no style of its own that would win over the rules');
+});
+
+test('S2b PR 2, D-TBD-2b-8 point 4: EWINS AUTH alone on the second row of a NOTES status row is centred; from 375 px one row as before', () => {
+  const last = '.notes-apt-row > :last-child', sep = '.notes-apt-row > .ewins-sep';
+  each(320, 374, w => {
+    // as wide as its content on one line: the auto margins are 0 and nothing moves; full width once it wraps
+    assert.deepEqual([css('.notes-apt-row', w)['flex-wrap'], css('.notes-apt-row', w).width], ['wrap', 'fit-content'], `${w}`);
+    assert.deepEqual([css(last, w)['margin-left'], css(last, w)['margin-right']], ['auto', 'auto']);
+  });
+  each(320, 350, w => {   // the dot takes no room (3 + 4 + 3 and the gap of 8, less 18), the 18 is given back to EWINS AUTH
+    assert.equal(css(sep, w)['margin-right'], '-15px !important'); assert.deepEqual(sides(`${sep} + span`, w), ['18px', '18px']);
+  });
+  each(351, 1180, w => assert.deepEqual([css(sep, w), css(`${sep} + span`, w)], [{}, {}]));
+  each(375, 1180, w => assert.deepEqual([css('.notes-apt-row', w), css(last, w)], [{}, {}], `${w}: as before`));
+});
+
+test('S2b PR 2, D-TBD-2b-8 point 5: the filed track and TMI on a second row are centred, the arrow stays on the first', () => {
+  const trk = '.nat-tm-head > span + span', title = '.nat-tm-head > span:first-child:not(:last-child)', arrow = '.nat-tm-header .nat-tm-chev';
+  each(320, 560, w => {
+    const h = css('.nat-tm-head', w);
+    assert.deepEqual([h.display, h['flex-wrap'], h.gap, h['margin-right']], ['flex', 'wrap', '4px', '-13px'], `${w}`);
+    assert.deepEqual([css(trk, w).margin, ...sides(trk, w)], ['0 auto !important', '13px', '13px']);
+    assert.equal(css(title, w)['margin-right'], '-7px', 'on one row the track starts 10 px after the title, as before: 4 - 7 + 13');
+    assert.equal(css(arrow, w)['align-self'], 'flex-start');
+  });
+  each(561, 1180, w => assert.deepEqual([css('.nat-tm-head', w).display, css(trk, w), css(arrow, w)], ['contents', {}, {}], `${w}: as before`));
+  const app = loadApp();
+  const card = o => app.sandbox.renderNatTrack({ trackType: 'NAT', tmi: '000/A', flightDir: 'WEST', assignedId: 'X', rawFallback: '', eastComments: '', westComments: '',
+    blocks: [{ dir: 'WEST', tracks: [{ id: 'X', waypoints: ['AAAAA', '50N020W', 'BBBBB'], fl: 'FL340-400', mach: 'M.85', valid: '1130-1900' }] }], ...o }, []);   // SYNTHETIC
+  const head = h => (h.match(/<span class="nat-tm-head"><span[^>]*>Track Message<\/span>(?:<span[^>]*>([^<]*)<\/span>)?<\/span><svg class="nat-tm-chev"/) || [, null])[1];
+  assert.equal(head(card({})), 'NAT\u00a0X\u00a0\u2014\u00a0FILED\u00a0\u00b7\u00a0TMI\u00a0000/A', 'title and track together, the arrow after them');
+  const none = card({ tmi: '', assignedId: '' });
+  assert.ok(none.includes('Track Message</span></span><svg class="nat-tm-chev"'), 'negative: neither printed, only the title');
+});
+
+test('S2b PR 2, D-TBD-2b-8 points 6 and 7: the lines of DEST ALT / EN ROUTE ALT are centred on each other; its arrow is never squeezed (S2-F14)', () => {
+  for (const w of WIDTHS) {
+    assert.equal(css('.desc-apt-role', w)['text-align'], 'center', `${w}`);
+    assert.equal(css('.desc-apt-role', w)['flex-shrink'], w <= 560 ? '1' : '0');
+    assert.equal(css('.desc-apt-role svg', w)['flex-shrink'], '0');
+  }
+  assert.match(fs.readFileSync(path.join(SRC, 'render-descent.html'), 'utf8'), /class="desc-apt-role"[\s\S]{0,700}?<svg viewBox="0 0 24 24" width="14" height="14"/);
 });
