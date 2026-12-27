@@ -1,9 +1,9 @@
 {
- "_about": "TC-177-040: SHA-256 (first 16 hex) of each NavBlue / eOFP screen as main (0b5ed1d, before DEF-017) renders it in the test harness: Preflight, Enroute, Descent, NOTES, and per airport the card (issues + RAW groups; the Company Remarks subsection is left out since DEF-017 changes it, see TC-186) and the Descent summary. Hashes only; no fixture text.",
+ "_about": "TC-177-040: SHA-256 (first 16 hex) of each NavBlue / eOFP screen as main (0b5ed1d, before DEF-017) renders it in the test harness: Preflight, Enroute, Descent, NOTES, and per airport the card (issues + RAW groups; the Company Remarks subsection is left out since DEF-017 changes it, see TC-186) and the Descent summary. Hashes only; no fixture text. Re-recorded for the Sprint 2b colours: with the new colour names mapped back and the three removed fades put back, every hash was the one before.",
  "screens": {
   "EOFP_UAAA-EHAM_27OCT26_matchedpair_rev11": {
    "pre": "fb7348ec086c908a",
-   "enr": "646c707a8d838503",
+   "enr": "560d1e2efe8bf634",
    "des": "262b11660f11861b",
    "notes": "ed1ad2dfd900e4ab",
    "card:UAAA": "04f024cfa6e24003",
@@ -19,7 +19,7 @@
   },
   "NB_EBLG-KORD_12OCT26_remarksdump_rev11": {
    "pre": "d08cdeb27640aded",
-   "enr": "0613499ef7e1f539",
+   "enr": "fc4d9c89ea22b0b5",
    "des": "d09769b10b78adde",
    "notes": "03b6f347eedb864a",
    "card:EBLG": "c7c0d93237b5d8ca",
@@ -35,7 +35,7 @@
   },
   "NB_KCHS-LIBG_12MAR26_lcf_rev16": {
    "pre": "0a868dc0e1ea98c8",
-   "enr": "971bdc73f17bb3e6",
+   "enr": "57ec555b39b4f7bf",
    "des": "8ace20975368e99c",
    "notes": "ed96b0d42a9fa326",
    "card:KCHS": "e7ccf8885f225063",
@@ -55,7 +55,7 @@
   },
   "NB_KWRI-EPRZ_08APR26_cmb-nat_rev30": {
    "pre": "6296aa60d11039a6",
-   "enr": "7a2b793a8a2be25e",
+   "enr": "d7e072ce1ba4df1d",
    "des": "67f984801766fb9c",
    "notes": "2fa4915d5fd5cffb",
    "card:KWRI": "d9be70ad1a646ef5",
@@ -71,7 +71,7 @@
   },
   "NB_RODN-PANC_13MAR26_etops_rev16": {
    "pre": "914f6ed478564101",
-   "enr": "25bc8d757cc5af38",
+   "enr": "afa1d43c026a8723",
    "des": "abbead485a4897f9",
    "notes": "e2eca3393f059de5",
    "card:RODN": "1156626596bea854",
@@ -91,7 +91,7 @@
   },
   "NB_YPDN-PHNL_11MAR26_etops_rev16": {
    "pre": "fe3b21155d05b5cb",
-   "enr": "6eed45aaa9ad2087",
+   "enr": "8bb429728c543a38",
    "des": "f258f250cc071691",
    "notes": "df8e4e1d51bbee59",
    "card:YPDN": "f86c629452f030c9",
@@ -107,7 +107,7 @@
   },
   "NB_EHAM-RKSI_08MAY26_exemption_rev11": {
    "pre": "ca0b972855c76b12",
-   "enr": "0e4c4675ef339020",
+   "enr": "2948c51106ecfbc0",
    "des": "693ce9b3cef7173b",
    "notes": "8e495e4df1d8b527",
    "card:EHAM": "7c355248ee5d2c7c",
@@ -123,7 +123,7 @@
   },
   "NB_RJAA-PANC_11APR26_notamschedule_rev5": {
    "pre": "ff541652b2a2fe05",
-   "enr": "d9a65dfb41a1e64f",
+   "enr": "4c82ec202b520f76",
    "des": "349b2f4f23566545",
    "notes": "93e7842458720944",
    "card:RJAA": "c7c0d93237b5d8ca",
@@ -135,7 +135,7 @@
   },
   "NB_KGTB-EDDN_13MAR26_cmb_rev17": {
    "pre": "be193f8102e12d82",
-   "enr": "d94289bd41e0e971",
+   "enr": "ffb1162ec07f2517",
    "des": "b81b0c4c3168a7b5",
    "notes": "033e58ad9e39a8dd",
    "card:KGTB": "a6f240e02e161818",
@@ -147,7 +147,7 @@
   },
   "NB_VHHH-PANC_11MAR26_perishables_rev6": {
    "pre": "815b84ee7e7205ac",
-   "enr": "9e80b1011078a987",
+   "enr": "35e7fa8c80f988d6",
    "des": "beca0d518f3ac1cf",
    "notes": "39fdc566db10cb4a",
    "card:VHHH": "c88894c90b7f75d9",
@@ -159,7 +159,7 @@
   },
   "NB_VHHH-PANC_05APR26_vzfw_rev29": {
    "pre": "a076d525b6432ef6",
-   "enr": "d5cc15694e8e0129",
+   "enr": "c466d431acf75498",
    "des": "1c2e81cbd8fdb5bd",
    "notes": "afc7fd6d3cf23a85",
    "card:VHHH": "a820864f563fbc48",
@@ -173,7 +173,7 @@
   },
   "NB_VHHH-PANC_11MAY26_wheelsup_rev23": {
    "pre": "b6315560f56c498a",
-   "enr": "3b4deb42432df6a7",
+   "enr": "51a0c850c297479b",
    "des": "708e1fd9a6cd32a1",
    "notes": "4e3938a17f86bd48",
    "card:VHHH": "7e94dd91a9895631",
@@ -193,7 +193,7 @@
   },
   "NB_KORD-EDDF_06MAY26_notam_rev10": {
    "pre": "feddf9f48985fecf",
-   "enr": "b58cc4df91efba6f",
+   "enr": "b7476007745f9b76",
    "des": "586309e9ef92cba7",
    "notes": "b7e6bbf5b8aaba3f",
    "card:KORD": "4ff5ab6fd5ddb18e",
@@ -209,7 +209,7 @@
   },
   "NB_ELLX-KHSV_08MAR26_baseline_rev16": {
    "pre": "de4bfb970a3d7a7a",
-   "enr": "3747a0dc43f51fbe",
+   "enr": "489d3322c7c06b67",
    "des": "147e1f45df117f61",
    "notes": "f51517c44d9614fc",
    "card:ELLX": "c7c0d93237b5d8ca",
@@ -225,7 +225,7 @@
   },
   "NB_KLAX-RJAA_01MAY26_notam_rev5": {
    "pre": "5aace577a7f9b770",
-   "enr": "d8abf073a35b196c",
+   "enr": "18b18b2340ac715b",
    "des": "aa1aa1bc93fac631",
    "notes": "70c556ad0e354df8",
    "card:KLAX": "17f0640e98570054",
@@ -241,7 +241,7 @@
   },
   "NB_KLAX-ZSAM_11MAR26_etops-rda_rev6": {
    "pre": "e071f8cb00fe1e39",
-   "enr": "3f192c5d4ac72d83",
+   "enr": "f38343715d29943e",
    "des": "e0c7e5c461ed82f2",
    "notes": "4984ff29993b4390",
    "card:KLAX": "7cc4057838ad12e5",
@@ -265,7 +265,7 @@
   },
   "NB_KMIA-EHAM_12MAR26_etp_rev8": {
    "pre": "031442eff10c827d",
-   "enr": "da70b29be0e96685",
+   "enr": "71f1bd3fad940ba8",
    "des": "af5b6a3ccb9f2aaf",
    "notes": "d03585596ea250ed",
    "card:KMIA": "391c7f550d12d386",
@@ -293,7 +293,7 @@
   },
   "NB_ZSNB-PANC_12MAR26_baseline_rev6": {
    "pre": "6f9cbb43c374f16e",
-   "enr": "3dec72a0da5c60f1",
+   "enr": "7a8cbcbd43fb0a67",
    "des": "94f8b67fa72e3841",
    "notes": "aab55fe807d6ad47",
    "card:ZSNB": "8f55326222359392",
@@ -305,7 +305,7 @@
   },
   "NB_KORD-RKSI_31MAY26_altroute_rev10": {
    "pre": "b1e154f05481287c",
-   "enr": "54cb064d41c1c39a",
+   "enr": "f188124be20622c1",
    "des": "fe0fb6d82e2102df",
    "notes": "009dc6505155f3d4",
    "card:KORD": "7c8aae65c467d259",
@@ -321,7 +321,7 @@
   },
   "NB_KORD-RKSI_08APR26_catii_rev14": {
    "pre": "7beb82caf341e97f",
-   "enr": "12cf356505882e0f",
+   "enr": "0cfc4ba091da63a5",
    "des": "ed416b1eb9fd85d0",
    "notes": "7c9f74b16267cb86",
    "card:KORD": "0a099718f3242070",
@@ -337,7 +337,7 @@
   },
   "NB_KORD-RJAA_05APR26_tempcontrol_rev8": {
    "pre": "0301430e1b669e5f",
-   "enr": "7071765b40205b6f",
+   "enr": "0bc0aa889ec564ce",
    "des": "0543791ef6266b87",
    "notes": "32ae4f7a2c63ac62",
    "card:KORD": "1311f232d5549f5c",
@@ -353,7 +353,7 @@
   },
   "NB_KPSM-ETAR_19APR26_nat_rev12": {
    "pre": "f2eb19087a8c1479",
-   "enr": "800b4276964a078e",
+   "enr": "558a46b5b089c336",
    "des": "019960e177b8791a",
    "notes": "27afb664a7b99f1a",
    "card:KPSM": "7fb915b6b74b901a",
@@ -371,7 +371,7 @@
   },
   "EOFP_KMIA-EHAM_06SEP26_pkgA_rev7": {
    "pre": "266874acc0e9230d",
-   "enr": "857ec9d0b33dcad0",
+   "enr": "9d69af1517b7670b",
    "des": "d1025605a0294cd2",
    "notes": "1cf60065933a1d5a",
    "card:KMIA": "c8127cfe745641cd",
@@ -399,7 +399,7 @@
   },
   "EOFP_EHBK-RKSI_09SEP26_pkgC_rev16": {
    "pre": "4c0d2f0aabfee8dc",
-   "enr": "ad30cae25b60160f",
+   "enr": "982bee7f83a68794",
    "des": "72440d5635dbbe06",
    "notes": "af463c49ddf9422a",
    "card:EHBK": "d574e78dad5c2b5d",
@@ -415,7 +415,7 @@
   },
   "NB_NZAA-YSSY_06APR26_qfa_rev3": {
    "pre": "127b7b1258207957",
-   "enr": "83ad9c00b32a6ca1",
+   "enr": "311bc6ed0e664f56",
    "des": "99f5270e9e827f53",
    "notes": "dc713c5840b44f0d",
    "card:NZAA": "847f3f4211300863",
@@ -427,7 +427,7 @@
   },
   "NB_YSSY-RKSI_11MAR26_rda_rev6": {
    "pre": "d54381241924ec6e",
-   "enr": "8e72b76538661b7b",
+   "enr": "51165bdcc2188779",
    "des": "b831fa9f7951807e",
    "notes": "57034eed4dc0e08b",
    "card:YSSY": "81ccb3461c48ccc7",
@@ -443,7 +443,7 @@
   },
   "NB_LTFM-EBLG_11MAR26_thy_rev10": {
    "pre": "682c9f38f423e003",
-   "enr": "c043fb35448e9a25",
+   "enr": "bea9e69971efe95e",
    "des": "0802293c92238048",
    "notes": "8ce2c261202efceb",
    "card:LTFM": "53408657a73b9eb4",
@@ -457,7 +457,7 @@
   },
   "NB_PGUA-RKSO_05JUN26_dod_rev5": {
    "pre": "21c6a31a889bc692",
-   "enr": "53c00290361dd373",
+   "enr": "9f9f535c8310ff31",
    "des": "1ef6f9cdeb4bfa25",
    "notes": "450de1c88d00a35b",
    "card:PGUA": "05ed7402d5b3bb2d",

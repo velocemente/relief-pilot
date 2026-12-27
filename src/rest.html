@@ -177,7 +177,7 @@ function renderInflightRestModule() {
         h += `</div>`;
       } else {
         h += `<button onclick="openCrewBulkPicker()"
-                style="display:flex;align-items:center;gap:5px;background:var(--tint);
+                style="display:flex;align-items:center;gap:5px;background:var(--tint-fill);
                   border:none;border-radius:var(--r-sm);padding:6px 16px;
                   font-size:13px;font-family:var(--font);color:#fff;
                   cursor:pointer;min-height:32px;margin-bottom:var(--sp2);
@@ -249,7 +249,7 @@ function renderInflightRestModule() {
       if (!S.crewVerified) {
         h += `<span style="font-size:13px;color:var(--label3)">Confirm operating crew</span>`;
         h += `<button onclick="verifyCrewList()"
-                  style="background:var(--tint);color:#fff;border:none;border-radius:var(--r-sm);
+                  style="background:var(--tint-fill);color:#fff;border:none;border-radius:var(--r-sm);
                     padding:6px 14px;font-size:13px;font-weight:600;cursor:pointer;
                     min-height:32px;white-space:nowrap">Verify ✓</button>`;
       } else {

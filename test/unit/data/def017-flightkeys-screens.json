@@ -1,9 +1,9 @@
 {
- "_about": "TC-186-050: SHA-256 (first 16 hex) of each FlightKeys screen as main 0b5ed1d (before DEF-017) renders it in the test harness: Preflight, Enroute, Descent, NOTES, and per airport the card (issues + RAW groups; the Company Remarks subsection is left out, TC-186-010..040 cover it) and the Descent summary. Hashes only; no fixture text.",
+ "_about": "TC-186-050: SHA-256 (first 16 hex) of each FlightKeys screen as main 0b5ed1d (before DEF-017) renders it in the test harness: Preflight, Enroute, Descent, NOTES, and per airport the card (issues + RAW groups; the Company Remarks subsection is left out, TC-186-010..040 cover it) and the Descent summary. Hashes only; no fixture text. Re-recorded for the Sprint 2b colours: with the new colour names mapped back and the three removed fades put back, every hash was the one before.",
  "screens": {
   "FK_UAAA-EHAM_27OCT26_prototype": {
    "pre": "e324ceb8ab3dbab4",
-   "enr": "18f27fa76aa9b147",
+   "enr": "b46fc82497e5cb53",
    "des": "eb9c9142e1af483a",
    "notes": "0b9646c8e6b9b6d3",
    "card:UAAA": "884dcc46c3527ce9",
@@ -15,7 +15,7 @@
   },
   "FK_ZUCK-UAAA_27OCT26_prototype": {
    "pre": "d2dacbeee69bf630",
-   "enr": "218221c48fe98535",
+   "enr": "c848969773c049e4",
    "des": "71e3d9e830ed5940",
    "notes": "2544d8025631d44a",
    "card:ZUCK": "fc44c78459dad7da",
@@ -27,7 +27,7 @@
   },
   "FK_KLAX-RKSI_31OCT26_rda-etp_prototype": {
    "pre": "3f52d82ae6795cea",
-   "enr": "7f09bed898548a3a",
+   "enr": "26cfca10dedc329d",
    "des": "8c7bb33dad9e866d",
    "notes": "9e57aeae8898e3f0",
    "card:KLAX": "6ad7571a0a2a2b61",
@@ -61,7 +61,7 @@
   },
   "FK_KORD-RKSI_05NOV26_crew-ballast-rda_live": {
    "pre": "a1da486636877224",
-   "enr": "977750f582d3c908",
+   "enr": "ee57a9f613a1e055",
    "des": "72ef625e00ab72d8",
    "notes": "58624dfa4a63f81d",
    "card:KORD": "3095377092a1112c",
@@ -77,7 +77,7 @@
   },
   "FK_PANC-ZHEC_04NOV26_etops-ddg_live": {
    "pre": "6486ee1ed4198b24",
-   "enr": "56bfa0dcbb5da668",
+   "enr": "0baaf53f493a32b3",
    "des": "f5a1881c227e8f34",
    "notes": "88518c88c060f49c",
    "card:PANC": "eebf7b92a50e3094",
@@ -117,7 +117,7 @@
   },
   "FK_LEZG-LLBG_04NOV26_remarks-subcards_live": {
    "pre": "d738645aab0b3877",
-   "enr": "716dfdeb7e4dabfc",
+   "enr": "079078cb21508918",
    "des": "93bbe65c8e6df32b",
    "notes": "916b825a182ee7fe",
    "card:LEZG": "382c708dd114527b",
@@ -129,7 +129,7 @@
   },
   "FK_LLBG-OMDW_04NOV26_poslaunch-permits_live": {
    "pre": "77b811f4a2edf371",
-   "enr": "8e9093f2b615f4de",
+   "enr": "23120c686876ed13",
    "des": "3e6e3a15e83627f4",
    "notes": "e3ba852c008dd145",
    "card:LLBG": "de53faa0af54f6e0",
@@ -141,7 +141,7 @@
   },
   "FK_KMIA-EHBK_03NOV26_polar-callsign_live": {
    "pre": "cbcba0742a436266",
-   "enr": "6ac9b273e2ed1754",
+   "enr": "fb221dbb312edfe8",
    "des": "ac77c4b912f463f5",
    "notes": "2553f081cd7d6200",
    "card:KMIA": "17d86b29bdb3002c",
@@ -157,7 +157,7 @@
   },
   "FK_VHHH-PANC_02NOV26_mtow-equipcode_live": {
    "pre": "d3d4a8c525253d46",
-   "enr": "6318f07775d48509",
+   "enr": "7fd8a657fc72a3fb",
    "des": "62b95241dd916b99",
    "notes": "251a5a2c69748880",
    "card:VHHH": "764a478cc2742cc9",
@@ -171,7 +171,7 @@
   },
   "FK_KMIA-SBGL_03NOV26_perishables-ddg_live": {
    "pre": "5785ba6eeb90e060",
-   "enr": "6771815aa61059ae",
+   "enr": "261eda601d4d44d5",
    "des": "5a2fdeeb03e64be8",
    "notes": "7215b86f0c12ab4b",
    "card:KMIA": "00f909aa6f21326b",
@@ -183,7 +183,7 @@
   },
   "FK_KGSP-EPWA_03NOV26_nat-track-ddg_live": {
    "pre": "d4090363888c973b",
-   "enr": "1698e1b6d9e43c6b",
+   "enr": "b5380979ea2e99a9",
    "des": "a71ad6c00f1de974",
    "notes": "e764a3aacd4555c1",
    "card:KGSP": "e29da70a82517a80",
@@ -201,7 +201,7 @@
   },
   "FK_EBLG-KORD_03NOV26_nat-random_live": {
    "pre": "f0af224c41605010",
-   "enr": "5d73ef0d4e783436",
+   "enr": "5086c23827147060",
    "des": "4dac565f3ba4f9e8",
    "notes": "eb498dea5e239565",
    "card:EBLG": "52dad11144f7581e",
@@ -217,7 +217,7 @@
   },
   "FK_UBBB-RJFK_03NOV26_bcf-multicrew_live": {
    "pre": "77f4f2852927ab30",
-   "enr": "a72c5a4ed5ccacef",
+   "enr": "02112bdb02ae4b71",
    "des": "b363a2b65d35b07c",
    "notes": "cc6003e5db7a88e7",
    "card:UBBB": "d0aad9d10b3d8ba0",
@@ -233,7 +233,7 @@
   },
   "FK_KORD-RKSI_03NOV26_etops-rda-dateline_live": {
    "pre": "b37b30b09ab36c13",
-   "enr": "2454cf861c96f6d6",
+   "enr": "43fd5511bfc1371f",
    "des": "f247ddcedabaf00b",
    "notes": "09204dec2c4514b8",
    "card:KORD": "c2fbd502fd94b34e",
@@ -255,7 +255,7 @@
   },
   "FK_PHNL-WIHH_03NOV26_pax-etops-tanker_live": {
    "pre": "254f2b90b63c8f98",
-   "enr": "07576c333f916410",
+   "enr": "c0ac9f2c8e4bd699",
    "des": "bf3c3f55bbdc7b90",
    "notes": "2d49764a9d6bcadd",
    "card:PHNL": "f2a1b9e83aa8c9bb",
@@ -273,7 +273,7 @@
   },
   "FK_ZHEC-PANC_02NOV26_wheelsup-penalty_live": {
    "pre": "479a40889cf01a1a",
-   "enr": "083510400ea6ca01",
+   "enr": "79f3b9a59f9731c9",
    "des": "4f78e29efc121d42",
    "notes": "ae39cb3797c4e891",
    "card:ZHEC": "4178069c1677bdec",
@@ -285,7 +285,7 @@
   },
   "FK_OMAA-VHHH_03NOV26_etihad-permits_live": {
    "pre": "15231cb595df3f77",
-   "enr": "aab25aa1e6da99c0",
+   "enr": "567463bed0815f46",
    "des": "0913c00c7ddab075",
    "notes": "e043a837a6568757",
    "card:OMAA": "de85797939d10087",
@@ -297,7 +297,7 @@
   },
   "FK_KORD-RJAA_03NOV26_intl-redispatch_live": {
    "pre": "ccfcdfc3f8ce5e51",
-   "enr": "8898ef5414cbdac0",
+   "enr": "2376c83dc7effa32",
    "des": "e8c624a3da403e47",
    "notes": "2a4c05863baea0be",
    "card:KORD": "fb58a295e30167a5",
@@ -313,7 +313,7 @@
   },
   "FK_PANC-KMIA_03NOV26_dom-redispatch-mel_live": {
    "pre": "d4a3c0517b9b8441",
-   "enr": "d56222d08d7cc5f7",
+   "enr": "1326b12cbdad33d3",
    "des": "72a030b395832796",
    "notes": "e660a8837e218b8e",
    "card:PANC": "3bbbfda925e176b5",
@@ -329,7 +329,7 @@
   },
   "FK_KORD-RKSI_10NOV26_nopac-etops-remarks_live": {
    "pre": "d7f2c21e7bd5d755",
-   "enr": "a906d623a7a5f17f",
+   "enr": "d0375618787bc496",
    "des": "b65eb34516e80941",
    "notes": "2a0f92f0f49b2f54",
    "card:KORD": "3b31e6c3d9e9390f",
@@ -349,7 +349,7 @@
   },
   "FK_NZWN-NFFN_10NOV26_pax-remarks_live": {
    "pre": "86de52fa89d20ca8",
-   "enr": "560aadd945f2f569",
+   "enr": "f8c4c7f6db6f3360",
    "des": "f047e567cbbf353c",
    "notes": "7ba1db07679c9e84",
    "card:NZWN": "2189d017e50517e4",
@@ -363,7 +363,7 @@
   },
   "FK_EPPW-KPSM_10NOV26_nat-random-callsign_live": {
    "pre": "19b746124cac83d2",
-   "enr": "341da6b0ef126ddd",
+   "enr": "56916c174689a9ac",
    "des": "cdf181b838f08e5b",
    "notes": "e4db992ce443565b",
    "card:EPPW": "cd6061e1daac9270",
@@ -381,7 +381,7 @@
   },
   "FK_KDOV-ETAR_03NOV26_pax-nat-random_live": {
    "pre": "6dd65160e9cae91f",
-   "enr": "fd9c5c3f968caafb",
+   "enr": "b1aece523981ddab",
    "des": "004fbc9a0cdeb361",
    "notes": "9a6ceacfbe5a13c1",
    "card:KDOV": "77affc9f8f7336d0",

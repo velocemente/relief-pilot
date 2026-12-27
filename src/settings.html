@@ -50,7 +50,7 @@
     <div class="settings-section-header" style="margin-top:var(--sp4)">Support</div>
     <div class="cell-group" style="margin: 0 var(--sp4)">
       <div class="cell" style="cursor:pointer" onclick="push('screen-help')" role="button" aria-label="Open instructions">
-        <div class="cell-icon" style="background:var(--tint)">
+        <div class="cell-icon" style="background:var(--tint-fill)">
           <svg viewBox="0 0 20 20" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="10" cy="10" r="9"/>
             <path d="M10 13v-3M10 7h.01"/>
@@ -77,7 +77,7 @@
     <div class="settings-section-header" style="margin-top:var(--sp4)">Updates</div>
     <div class="cell-group" style="margin: 0 var(--sp4)">
       <div class="cell" style="cursor:pointer" onclick="checkForUpdate()" role="button" aria-label="Check for update">
-        <div class="cell-icon" style="background:var(--tint)">
+        <div class="cell-icon" style="background:var(--tint-fill)">
           <svg viewBox="0 0 20 20" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M10 3v4M10 3l-2 2M10 3l2 2"/>
             <path d="M3 10a7 7 0 1 0 14 0 7 7 0 0 0-14 0"/>
@@ -199,7 +199,7 @@
 
           <p style="margin:0 0 8px;font-size:15px;font-weight:600;color:var(--label)">NOTES Section</p>
           <p style="margin:0 0 5px;font-size:15px;color:var(--label2)"><strong>Airport status:</strong> One compact row per airport (origin, destination, alternates, CFS alternates). Each row shows a colour dot and badge category labels evaluated within the departure/arrival window: <strong>NOTAM</strong>, <strong>WX</strong>, <strong>CURFEW</strong>.</p>
-          <p style="margin:0 0 3px;font-size:15px"><span style="color:var(--sys-green)">●</span> <strong>Green</strong> — no issues · <span style="color:var(--sys-yellow)">●</span> <strong>Yellow</strong> — advisory · <span style="color:var(--sys-red)">●</span> <strong>Red</strong> — closure or curfew issue</p>
+          <p style="margin:0 0 3px;font-size:15px"><span style="color:var(--sys-green)">●</span> <strong>Green</strong> — no issues · <span style="color:var(--sys-yellow-mark)">●</span> <strong>Yellow</strong> — advisory · <span style="color:var(--sys-red)">●</span> <strong>Red</strong> — closure or curfew issue</p>
           <p style="margin:0 0 5px;font-size:15px;color:var(--label2);margin-top:5px"><strong>DDG / CDL:</strong> MEL and CDL items parsed from the OFP. 25-series (NEF/cabin) items are filtered out. CDL items (C-prefix ATA codes) are marked with a <span style="color:var(--sys-green);font-weight:600">CDL</span> badge. Items with a TLR Takeoff or Both cross-reference carry a coloured TLR badge. DDG Number strings can be copied for easy searching in the DDG.</p>
           <p style="margin:0 0 5px;font-size:15px;color:var(--label2)"><strong>Overflights:</strong> Permit numbers parsed from the release. Only shown when present.</p>
           <p style="margin:0 0 5px;font-size:15px;color:var(--label2)"><strong>Curfews:</strong> Airports within 90 minutes of a curfew window listed in yellow or red. Parsed from Company NOTAMs.</p>
@@ -271,8 +271,8 @@
           <p style="margin:0 0 5px;font-size:15px;color:var(--label2)"><strong>NOTAMs —</strong> All runways appear in numerical order (04, 09, 10, 22, 27…). Each runway is a collapsible top-level entry. Within a runway, NOTAMs are organised into four priority tiers:</p>
           <p style="margin:0 0 2px;font-size:15px;color:var(--label2);padding-left:12px"><span style="color:var(--sys-red)">●</span> <strong>Closed</strong> — runway or airport closure</p>
           <p style="margin:0 0 2px;font-size:15px;color:var(--label2);padding-left:12px"><span style="color:var(--sys-red)">●</span> <strong>Approach / Navaid</strong> — ILS, GS, LOC, RNAV, GPS/GNSS, DME, marker beacons</p>
-          <p style="margin:0 0 2px;font-size:15px;color:var(--label2);padding-left:12px"><span style="color:var(--sys-yellow)">●</span> <strong>Runway Lighting</strong> — PAPI, VASI, ALS, REIL, RCLL, TDZ, HIRL, MIRL, lead-off lights</p>
-          <p style="margin:0 0 8px;font-size:15px;color:var(--label2);padding-left:12px"><span style="color:var(--sys-yellow)">●</span> <strong>Procedure Changes</strong> — IAP amendments, minimums raised, missed approach, STAR/SID changes</p>
+          <p style="margin:0 0 2px;font-size:15px;color:var(--label2);padding-left:12px"><span style="color:var(--sys-yellow-mark)">●</span> <strong>Runway Lighting</strong> — PAPI, VASI, ALS, REIL, RCLL, TDZ, HIRL, MIRL, lead-off lights</p>
+          <p style="margin:0 0 8px;font-size:15px;color:var(--label2);padding-left:12px"><span style="color:var(--sys-yellow-mark)">●</span> <strong>Procedure Changes</strong> — IAP amendments, minimums raised, missed approach, STAR/SID changes</p>
           <p style="margin:0 0 5px;font-size:15px;color:var(--label2)">When two or more NOTAMs fall in the same tier, they collapse under a count label (e.g. <em>Approach / Navaid (3)</em>). Tap to expand and reveal individual items. Tap any item to show the raw NOTAM text.</p>
 
           <p style="margin:0 0 5px;font-size:15px;color:var(--label2)"><strong>FICON:</strong> Field Condition NOTAMs are classified and grouped automatically. Runway FICONs (e.g. <em>RWY 33 FICON 5/5/5 100 PCT WET</em>) appear within the applicable runway group. Taxiway and ramp FICONs appear under the <strong>Taxiway NOTAMs</strong> group. Severity: conditions involving ice, compacted ice, or braking codes 1–2 are shown in <span style="color:var(--sys-red)">red</span>; wet, slush, and compacted snow in <span style="color:var(--sys-yellow)">yellow</span>.</p>

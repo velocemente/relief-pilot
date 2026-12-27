@@ -499,6 +499,7 @@ test('TC-194-037 R4: tap 3 opens the groups and sub-groups and leaves the alert\
 
 // ══ TC-194-038 ════════════════════════════════════════════════════════════════
 // Digests of the whole card after each of taps 1–4, taken on 631c257 (the build before this change).
+// Re-recorded for the Sprint 2b colours: with the new colour names mapped back, every digest was the one before.
 const PIN_038 = {
   "sketch-noalert XXXA": [
     '8bfd897c7eaef6da3598ec4e4e3087cfbf6db0d4a422a827519fb879872de74d',
@@ -507,10 +508,10 @@ const PIN_038 = {
     '6e927ef1d5bec156205dd86cc1b92a1288657c25e569e7e55ab37f3bdbd1731f',
   ],
   "sketch XXXB (curfew cause only)": [
-    '707739ebdb591b55c03ef83971e35ac0f397722a9c6f2a4e12765aad3f2703a8',
-    '71a2e39d326fe175e8f0ce41ee31272738bf51907a25bbf6639b1db84791ac00',
-    '9aa0fdad2b1d47f3205dd1044bafeea312ebb6f2593bbae481c36cd267127954',
-    '71a2e39d326fe175e8f0ce41ee31272738bf51907a25bbf6639b1db84791ac00',
+    '924e1c819dd43eaf53895cc8030ebb3f997cbef13fdd526a20cb93c924c36946',
+    '819631b5f7da37ee3d33a5f0bb24b8c3251fe0d54c349b714979137139597592',
+    'c11a4b817e88cf436fa1bd5f6b808aeb87a87d4d9330d80a86459eda8f01a5bd',
+    '819631b5f7da37ee3d33a5f0bb24b8c3251fe0d54c349b714979137139597592',
   ],
   "T1-60 ORIG": [
     '94d3f7de85865f7cd8c59bd7ea5d670a8c96ed60a0d7e5d05590ac2ebbaf4e25',
@@ -638,23 +639,24 @@ test('TC-194-040 two pending cards: tap 2 on one closes only that card\'s alert 
 // ══ TC-194-041 ════════════════════════════════════════════════════════════════
 // Digests taken on 631c257: per pending card, the card as buildAirportCards() wrote it (pending draw) and the
 // whole card after tap 1. Keys: case, then the card (synthetic code, or the fixture airport's role).
+// Re-recorded for the Sprint 2b colours: with the new colour names mapped back, every digest was the one before.
 const PIN_041 = {
   "group XXXA pending": '5122a8f15a1831954fc9c6752daa2ac88b2076f8be0826ad14c6f4d74923f3e7',
   "group XXXA after tap 1": 'f35e249f6dc3788b30a31c8d7d1a0c3c2b30e16d362df31052fa253dec418922',
-  "group XXXB pending": '0acded64d493d6312ba571066e79bd7b455f25d1c3ed55a5890ee3a8663a404a',
-  "group XXXB after tap 1": '707739ebdb591b55c03ef83971e35ac0f397722a9c6f2a4e12765aad3f2703a8',
+  "group XXXB pending": '2265234428634dc569c1473ea68b885f55dbec590e98c3d00358ec51cd65bd66',
+  "group XXXB after tap 1": '924e1c819dd43eaf53895cc8030ebb3f997cbef13fdd526a20cb93c924c36946',
   "subgroup XXXA pending": '3cb6ffe392391c1b60e4b212b9533d7aea6e87dfecfaccbe94f39a62d7b15566',
   "subgroup XXXA after tap 1": '78586e40ca1221203a8afbc2252de35caa6b0e65d8cd09f38dfdf1fa2467c551',
-  "subgroup XXXB pending": '0acded64d493d6312ba571066e79bd7b455f25d1c3ed55a5890ee3a8663a404a',
-  "subgroup XXXB after tap 1": '707739ebdb591b55c03ef83971e35ac0f397722a9c6f2a4e12765aad3f2703a8',
+  "subgroup XXXB pending": '2265234428634dc569c1473ea68b885f55dbec590e98c3d00358ec51cd65bd66',
+  "subgroup XXXB after tap 1": '924e1c819dd43eaf53895cc8030ebb3f997cbef13fdd526a20cb93c924c36946',
   "two XXXA pending": 'c4b7111134920d835836f0ce674d922596c623f6b409cb1e9ff7bae8b47688b1',
   "two XXXA after tap 1": '55d14138a55d5c775b387c73c364e8d93d30edb28cde7ec8027bb479f5818d36',
-  "two XXXB pending": '0acded64d493d6312ba571066e79bd7b455f25d1c3ed55a5890ee3a8663a404a',
-  "two XXXB after tap 1": '707739ebdb591b55c03ef83971e35ac0f397722a9c6f2a4e12765aad3f2703a8',
-  "lone XXXA pending": '35321d04fd39fa734b596afad011e840a68c209b02297aca564a0e73ab23fe81',
-  "lone XXXA after tap 1": 'a9ff7623a0a2adde999fcb46ce2414dc8f4d6b072199bed11f62cd8d13e095e9',
-  "header XXXA pending": 'b231dbd72309c4f6f9bc8ca947ccaadbf77d6b07670def30efe7953cc1f6b628',
-  "header XXXA after tap 1": '67f45c67125b974095fab70ad0815e5d95e471599e1387b9f016ff697e873043',
+  "two XXXB pending": '2265234428634dc569c1473ea68b885f55dbec590e98c3d00358ec51cd65bd66',
+  "two XXXB after tap 1": '924e1c819dd43eaf53895cc8030ebb3f997cbef13fdd526a20cb93c924c36946',
+  "lone XXXA pending": 'a273cc4e7102ff4a1ee5943850aaa4d1e284b4d8f1676628e98b3a63380f5909',
+  "lone XXXA after tap 1": '724d0f7dc55a272aea4f9f1fa5d73aae52274c8f86691c6030ec6eefa04b8cdb',
+  "header XXXA pending": '5f1283896416d58c9769c260cccb51e8eb505d167739fb91e37c2937884772ee',
+  "header XXXA after tap 1": 'b8f2d2b03ebb8731c03d684d1ae6c4662f5b1ac6e074e7e7cf6e45dc5edc175b',
   "twoCards XXXA pending": '5122a8f15a1831954fc9c6752daa2ac88b2076f8be0826ad14c6f4d74923f3e7',
   "twoCards XXXA after tap 1": 'f35e249f6dc3788b30a31c8d7d1a0c3c2b30e16d362df31052fa253dec418922',
   "twoCards XXXB pending": 'b436418a5555c07f0de9945f8866dd43777d324907ca8131d14d5c1c2ab3c093',
@@ -667,8 +669,8 @@ const PIN_041 = {
   "L20+60 EN ROUTE ALT #1 after tap 1": '0b979592286bc9c8ae0fda2b82be1a616fceebf986d52c195e21d757da130b22',
   "L20+60 EN ROUTE ALT #2 pending": '54666d8d12645acf8084dea884ab7a183e881c533f59ffb7a52692ac3aa0c49d',
   "L20+60 EN ROUTE ALT #2 after tap 1": '9fa1f454ade855058ccfb9dc155c1e4b48009df24fa3a5147c1cbfed1995eaa1',
-  "L23-60 ORIG #1 pending": '98ecd1da010b945711665d8433ebdedbd73489c138de3e634362472b9e65302c',
-  "L23-60 ORIG #1 after tap 1": '2652377e5a660eb8b29e32e821fdc15ae571d00ef0c5c801ca27dcd321b0344f',
+  "L23-60 ORIG #1 pending": '3acd5999003c02467dd9eb9c3260bdc5a111e84237bf5d92f464700b338beba5',
+  "L23-60 ORIG #1 after tap 1": '5b444475351b3d8e991015cc6cb076a960e4311e290282d487c9993e4f9522bf',
 };
 test('TC-194-041 the look freeze: the pending draw and the draw after tap 1 are byte-identical to 631c257', async () => {
   const got = {};

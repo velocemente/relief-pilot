@@ -217,7 +217,7 @@ function renderDescentAirportSummary() {
       if (isUS) {
         h += `<div style="display:flex;align-items:baseline;gap:var(--sp2)">`;
         h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--sys-red);text-transform:uppercase;letter-spacing:0.04em">NOT AUTHORIZED</span>`;
-        h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--sys-red);opacity:0.7">OpSpec C060 — US airports</span>`;
+        h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--sys-red)">OpSpec C060 — US airports</span>`;
         h += `</div>`;
       } else {
         h += `<div style="display:flex;align-items:baseline;gap:var(--sp2);flex-wrap:wrap">`;
@@ -237,7 +237,7 @@ function renderDescentAirportSummary() {
     catRestr.forEach(r => {
       h += `<div style="display:flex;align-items:baseline;gap:var(--sp2);flex-wrap:wrap">`;
       h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--sys-red);text-transform:uppercase;letter-spacing:0.04em;flex-shrink:0;min-width:62px">CAT ${esc(r.category || 'II/III')}</span>`;
-      h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--sys-red);opacity:0.7;overflow-wrap:anywhere">${esc(r.text)}</span>`;
+      h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--sys-red);overflow-wrap:anywhere">${esc(r.text)}</span>`;
       h += `</div>`;
     });
     h += `</div>`;

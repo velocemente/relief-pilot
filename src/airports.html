@@ -16,7 +16,7 @@ function buildAirportCards() {
     const status = evalAirport(apt.icao, apt.eta, data.notams, data.weather, apt.wxWindow, apt.role, S.acftType);
     const sc = {green:'g',yellow:'y',red:'r',unknown:'u'}[status.color];
     const sl = {green:'CLEAR',yellow:'REVIEW',red:'ALERT',unknown:'NO DATA'}[status.color];
-    const dotColor = {green:'var(--sys-green)',yellow:'var(--sys-yellow)',red:'var(--sys-red)',unknown:'var(--label3)'}[status.color];
+    const dotColor = {green:'var(--sys-green)',yellow:'var(--sys-yellow-mark)',red:'var(--sys-red)',unknown:'var(--label3)'}[status.color];
     const etaDisplay = apt.role === 'ORIG'
       ? (apt.depTime ? `DEP ${apt.depTime}Z` : '')
       : (apt.eta    ? `ETA ${apt.eta}Z`      : '');
@@ -38,6 +38,7 @@ function buildAirportCards() {
     const cause = _aptAlertView(apt, data, status), causeLbl = _aptAlertLabel(cause, status, cf.color);   // D-TBD-4-6
     const hasCurfew = cf.color !== 'none';
     const curfewColor = { green:'var(--sys-green)', yellow:'var(--sys-yellow)', red:'var(--sys-red)' }[cf.color] || '';
+    const curfewClock = cf.color === 'yellow' ? 'var(--sys-yellow-mark)' : curfewColor;   // the clock is a mark, CURFEW a word
     const curfewLabel = cf.color === 'red'   ? 'CURFEW' :
                         cf.color === 'yellow' ? 'CURFEW' : 'CURFEW ✓';
     // Delta label: "inside", "45 min", "2 hr 10 min"
@@ -74,7 +75,7 @@ function buildAirportCards() {
       </div>
       ${hasCurfew ? `
       <div class="apt-curfew-row" onclick="showCurfewDetail('${apt.icao}')" role="button" aria-label="Curfew detail for ${apt.icao}" style="border-top:0.5px solid var(--sep)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="${curfewColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="${curfewClock}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0">
           <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
         </svg>
         <span class="apt-curfew-label" style="color:${curfewColor}">${curfewLabel}</span>
@@ -150,7 +151,7 @@ function refreshAptCard(icao) {
   const status = evalAirport(icao, apt.eta, data.notams, data.weather, apt.wxWindow, apt && apt.role, S.acftType);   // DEF-TBD-4-1: the OFP weather window, as built
   const sc = {green:'g',yellow:'y',red:'r',unknown:'u'}[status.color];
   const sl = {green:'CLEAR',yellow:'REVIEW',red:'ALERT',unknown:'NO DATA'}[status.color];
-  const dotColor={green:'var(--sys-green)',yellow:'var(--sys-yellow)',red:'var(--sys-red)',unknown:'var(--label3)'}[status.color];
+  const dotColor={green:'var(--sys-green)',yellow:'var(--sys-yellow-mark)',red:'var(--sys-red)',unknown:'var(--label3)'}[status.color];
   card.querySelector('.apt-status-indicator').style.background = dotColor;
   let badge = card.querySelector('.apt-badge'), next = badge.nextElementSibling; if (next && next.classList.contains('apt-badge')) badge = next;   // F-80: the status badge (an EWINS airport draws its EWINS badge first)
   badge.className = `apt-badge ${sc}`; badge.textContent = sl;

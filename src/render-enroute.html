@@ -45,7 +45,7 @@ function renderEnroutePhase() {
     } else if (evt.type === 'prePor') {
       h += `<div style="display:flex;flex-direction:column;min-width:96px;flex-shrink:0;gap:1px">`;
       h += `<span class="enroute-label" style="color:var(--sys-yellow)">CO RPT</span>`;
-      h += `<span style="font-size:11px;color:var(--sys-yellow);opacity:.75;font-family:var(--font-mono)">PRE-POR</span>`;
+      h += `<span style="font-size:11px;color:var(--sys-yellow);font-family:var(--font-mono)">PRE-POR</span>`;
       h += `</div>`;
       h += `<div style="display:flex;flex-direction:column;gap:2px">`;
       if (evt.wpt) {
@@ -224,7 +224,7 @@ function renderEnroutePhase() {
 
   // DOT Special Permit Exemption subcard (v1.9.7)
   if (S.dotExemption) {
-    h += `<div class="subcard" style="border-left:3px solid var(--sys-yellow)">`;
+    h += `<div class="subcard" style="border-left:3px solid var(--sys-yellow-mark)">`;
     h += `<div class="subcard-header" style="color:var(--sys-yellow);display:flex;align-items:center;gap:6px;flex-wrap:wrap">`;
     h += `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" style="flex-shrink:0"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 3a.75.75 0 110 1.5A.75.75 0 018 4zm1 8H7v-5h2v5z"/></svg>`;
     h += `<span>${esc(S.dotExemption.number)}</span>`;

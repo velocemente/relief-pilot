@@ -335,7 +335,7 @@ function loadOFPPanel() {
                   b.style.background = 'transparent';
                   b.style.color = 'var(--tint)';
                 });
-                btn.style.background = 'var(--tint)';
+                btn.style.background = 'var(--tint-fill)';
                 btn.style.color = '#fff';
               });
               row.appendChild(btn);
@@ -453,7 +453,7 @@ function loadOFPPanel() {
             wrap.appendChild(canvas);
             const lbl = document.createElement('div');
             lbl.textContent = `${n} / ${total}`;
-            lbl.style.cssText = 'position:absolute;bottom:8px;right:10px;font-size:11px;font-family:var(--font-mono);color:rgba(120,120,128,0.9);pointer-events:none;background:var(--sys-bg2);padding:2px 6px;border-radius:4px;';
+            lbl.style.cssText = 'position:absolute;bottom:8px;right:10px;font-size:11px;font-family:var(--font-mono);color:var(--label3);pointer-events:none;background:var(--sys-bg2);padding:2px 6px;border-radius:4px;';
             wrap.appendChild(lbl);
             container.appendChild(wrap);
             added = wrap;

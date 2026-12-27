@@ -303,7 +303,7 @@ test('TC-188-012 SYNTHETIC viewer: a FlightKeys flight draws the generated row, 
     v.tap(p.label);
     const d = pageTopBelowRow(v.container, p.pageNum);
     assert.ok(d >= 16 && d < 17, `${p.label}: the page top ${d} px below the row (16 px, rounded down)`);
-    assert.equal(row.children.find(b => b.textContent === p.label).style.background, 'var(--tint)', `${p.label}: highlighted`);
+    assert.equal(row.children.find(b => b.textContent === p.label).style.background, 'var(--tint-fill)', `${p.label}: highlighted`);
   }
   // a null heading lands the page top 16 px below the row (a synthetic pill on page 7)
   run(a.app, '_ofpPills = [{ label: "TLR", pageNum: 7, headingTop: null }]; clearOFPPanel(); loadOFPPanel()');
