@@ -1276,6 +1276,9 @@ body {
 }
 #ofpAlertsBody .notes-sub-body { font-size: var(--type-caption); }   /* the lines of the OFP Alerts sheet */
 .notes-sub-empty { color: var(--label3); font-size: 17px; }
+/* DEF-015: a permit type under the Permits heading; the space above it falls away directly under Permits */
+.notes-permit-head { display: block; font-size: 15px; font-weight: 600; color: var(--label); margin-top: var(--sp2); }
+.notes-sub-header + .notes-permit-head { margin-top: 0; }
 
 /* Airport status pill */
 .apt-status-row {

@@ -107,8 +107,8 @@ const labels = h => [...h.matchAll(/<span class="notam-group-label">([^<]*)<\/sp
 const raws = h => [...h.matchAll(/<pre class="notam-raw-text">([\s\S]*?)<\/pre>/g)].map(m => unesc(m[1]));
 // DEF-014 (Exec rulings): the OFP Remarks group's records and Security messages are NOTES text (span.notes-sub-body, line
 // breaks as <br>, a Security body under its span.notes-sub-header); a body after a body is separated by <br>.
-const notesBodies = h => [...h.matchAll(/(?:<span class="notes-sub-header">([^<]*)<\/span>)?<span class="notes-sub-body">([\s\S]*?)<\/span>/g)]
-  .map(m => ({ head: m[1] || '', text: unesc(m[2].replace(/<br>/g, '\n')) }));   // a body under another subsection's header (OVERFLIGHTS) is not the group's
+const notesBodies = h => [...h.matchAll(/(?:<span class="notes-(?:sub-header|permit-head)">([^<]*)<\/span>)?<span class="notes-sub-body">([\s\S]*?)<\/span>/g)]
+  .map(m => ({ head: m[1] || '', text: unesc(m[2].replace(/<br>/g, '\n')) }));   // a body under another subsection's header (Permits and its sub-headings) is not the group's
 const remItems = h => notesBodies(h).filter(b => !b.head).map(b => b.text);
 const secItems = h => notesBodies(h).filter(b => b.head === 'Security').map(b => b.text);
 // [label, bodyHtml] per RAW group (renderRawGroup: header, then one hidden body).
@@ -498,43 +498,54 @@ fixtureTest('TC-177-021 D45: the security message on the Preflight card (1 packa
   assert.equal(n, 1);
 });
 
-fixtureTest('TC-177-022 O-110/F-4: permits one per line under their printed group heading, with the ADC number; old saves as before', async () => {
-  const HEAD = /^--- (OVERFLIGHT|LANDING|TAKEOFF) PERMITS?$/;
-  const bodyOf = app => {
-    const m = run(app, 'renderNotesSection()').match(/<span class="notes-sub-header">OVERFLIGHTS<\/span><span class="notes-sub-body">([\s\S]*?)<\/span>/);
-    return m ? unesc(m[1]).split('<br>') : null;
+fixtureTest('TC-177-022 O-110/F-4/DEF-015: every permit under its own type in the Permits subsection, with its ADC number; old saves as before', async () => {
+  const PRINTED = { OVERFLIGHT: '--- OVERFLIGHT PERMITS', LANDING: '--- LANDING PERMIT', TAKEOFF: '--- TAKEOFF PERMIT' };
+  const SUB = { OVERFLIGHT: 'OVERFLIGHT', LANDING: 'LANDING', TAKEOFF: 'TAKE-OFF', ADC: 'ADC' };
+  // the Permits subsection as [sub-heading or '', its lines] per group; null without the heading
+  const groupsOf = app => {
+    const m = run(app, 'renderNotesSection()').match(/<span class="notes-sub-header">Permits<\/span>((?:(?:<span class="notes-permit-head">[^<]*<\/span>)?<span class="notes-sub-body">[\s\S]*?<\/span>)+)/);
+    return m ? [...m[1].matchAll(/(?:<span class="notes-permit-head">([^<]*)<\/span>)?<span class="notes-sub-body">([\s\S]*?)<\/span>/g)]
+      .map(g => ({ head: g[1] || '', lines: unesc(g[2]).split('<br>') })) : null;
   };
+  // one permit's lines as the OFP's data gives them
+  const linesOf = p => [p.type === 'ADC' ? [p.country, p.adc].filter(Boolean).join(' ') : [p.country, p.reference].filter(Boolean).join(' '),
+    p.route, p.restriction, p.type === 'ADC' ? '' : p.adc].filter(Boolean).join('\n').split('\n');
   const fx = fkBy(/OMAA-VHHH/), imp = await imported(fx), r = parsed(imp);
-  const body = bodyOf(imp.app);
+  const groups = groupsOf(imp.app);
   const adc = r.permits.find(p => p.adc);
   assert.ok(adc, 'one permit with an ADC number');
+  const body = groups.find(g => g.head === SUB[adc.type]).lines;
   const k = body.indexOf([adc.country, adc.reference].join(' '));
   assert.ok(k >= 0, 'the permit line');
   assert.equal(body[k + 1], adc.adc, 'its ADC number on the line after it, unchanged');
-  assert.equal(body[0], '--- OVERFLIGHT PERMITS', 'the printed group heading, with the word PERMIT');
+  assert.equal(groups[0].head, 'OVERFLIGHT', 'the first sub-heading');
   let landing = 0, takeoff = 0, missing = 0;
   for (const f of fkFixtures()) {
-    const i2 = await imported(f), r2 = parsed(i2), b2 = bodyOf(i2.app);
-    assert.equal(!!b2, r2.permits.length > 0, f.id);
-    if (!b2) continue;
-    // the headings are the ones the OFP prints, in order, each once per group (FK-P: NavBlue's text shows them)
-    assert.deepEqual(b2.filter(l => HEAD.test(l)), plain(r2.overflightPerms.match(/--- [A-Z]+ PERMITS?/g)), `${f.id}: group headings`);
+    const i2 = await imported(f), r2 = parsed(i2), g2 = groupsOf(i2.app), html = run(i2.app, 'renderNotesSection()');
+    assert.equal(!!g2, r2.permits.length > 0, f.id);
+    assert.ok(!html.includes('notes-sub-header">OVERFLIGHTS<') && !/---[ A-Z]*PERMIT/.test(html), `${f.id}: no old heading, no "---" line`);
+    if (!g2) continue;
+    // one sub-heading per type the OFP prints, each once, in the fixed order (no fixture has an ADC entry or a permit without a type)
+    const printed = r2.overflightPerms.match(/--- [A-Z]+ PERMITS?/g) || [];
+    assert.deepEqual(g2.map(g => g.head), Object.keys(PRINTED).filter(t => printed.includes(PRINTED[t])).map(t => SUB[t]), `${f.id}: sub-headings`);
+    // under each sub-heading exactly its type's entries, in printed order, with their detail lines: each entry once
+    for (const [type, head] of Object.entries(SUB)) {
+      const g = g2.find(x => x.head === head);
+      assert.deepEqual(g ? g.lines : [], plain(r2.permits.filter(p => p.type === type).flatMap(linesOf)), `${f.id}: ${type}`);
+    }
+    assert.equal(g2.reduce((n, g) => n + g.lines.length, 0), r2.permits.flatMap(linesOf).length, `${f.id}: no permit left out`);
     for (const p of r2.permits) {
-      const at = b2.indexOf([p.country, p.reference].filter(Boolean).join(' '));
-      assert.ok(at > 0, `${f.id} ${p.country}: its line, reference unchanged`);
-      const head = b2.slice(0, at).filter(l => HEAD.test(l)).pop();
-      assert.equal(head.split(' ')[1], p.type, `${f.id} ${p.country}: under its own ${p.type} heading, never under OVERFLIGHT`);
       if (p.type === 'LANDING') landing++;
       if (p.type === 'TAKEOFF') takeoff++;
-      if (p.missing) { missing++; assert.ok(/\/{3,}\s*PERMIT MISSING\s*\/{3,}/.test(b2[at]), 'the missing marker unchanged'); }
-      [p.route, p.restriction, p.adc].filter(Boolean).forEach(x => assert.ok(b2.includes(x), `${f.id}: ${p.country} detail line`));
-      assert.ok(!b2.some(l => /^(OVERFLIGHT|LANDING|TAKEOFF) /.test(l)), `${f.id}: no type word put in front of an entry`);
+      if (p.missing) { missing++; assert.ok(/\/{3,}\s*PERMIT MISSING\s*\/{3,}/.test(linesOf(p)[0]), 'the missing marker unchanged'); }
     }
   }
   assert.deepEqual([landing, takeoff, missing], [5, 2, 2]);
   // NEGATIVE: a flight saved before (no S.permits) shows the OFP permits text as before; NavBlue: TC-177-040
   run(imp.app, 'delete S.permits');
-  assert.ok(run(imp.app, 'renderNotesSection()').includes(`<span class="notes-sub-body">${run(imp.app, 'esc(S.overflightPerms)')}</span>`));
+  const old = run(imp.app, 'renderNotesSection()');
+  assert.ok(old.includes(`<span class="notes-sub-header">OVERFLIGHTS</span><span class="notes-sub-body">${run(imp.app, 'esc(S.overflightPerms)')}</span>`));
+  assert.ok(!old.includes('>Permits<') && !old.includes('notes-permit-head'), 'no Permits subsection on an old save');
 });
 
 fixtureTest('TC-177-023 O-110: CAT II/III restrictions — airport ones on that card and Descent summary; MEL ones with their item', async () => {

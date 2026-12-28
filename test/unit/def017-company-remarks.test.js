@@ -217,17 +217,26 @@ function asBefore(app, read) {
   if (Array.isArray(rem)) S.ofpRemarks = rem.filter(r => r.category !== 'other');
   try { return read(); } finally { if (list !== undefined) S.ofpAlerts = list; if (rem !== undefined) S.ofpRemarks = rem; }
 }
+// DEF-015: the permits stand under a Permits heading with a sub-heading per type, where main had OVERFLIGHTS and the
+// OFP's "---" lines. Putting main's headings back around the very lines drawn must give main's hash: only the headings
+// changed. (No fixture has an ADC entry of its own or a permit without a type; those would not match, and fail.)
+const MAIN_PERMIT_HEAD = { OVERFLIGHT: '--- OVERFLIGHT PERMITS', LANDING: '--- LANDING PERMIT', 'TAKE-OFF': '--- TAKEOFF PERMIT' };
+const PERMIT_GROUP = /<span class="notes-permit-head">([^<]*)<\/span><span class="notes-sub-body">([\s\S]*?)<\/span>/g;
+const permitsAsMain = h => h.replace(/<div style="overflow-wrap:anywhere"><span class="notes-sub-header">Permits<\/span>((?:<span class="notes-permit-head">[^<]*<\/span><span class="notes-sub-body">[\s\S]*?<\/span>)+)<\/div>/g,
+  (_, groups) => '<span class="notes-sub-header">OVERFLIGHTS</span><span class="notes-sub-body">'
+    + [...groups.matchAll(PERMIT_GROUP)].map(g => MAIN_PERMIT_HEAD[g[1]] + '<br>' + g[2]).join('<br>') + '</span>');
 fixtureTest('TC-186-050 every screen except the Company Remarks subsection is as main (all 56 fixtures); R2 / R5 / header counts', async () => {
   const PIN = Object.assign({},
     require('./data/display-pr2-navblue-screens.json').screens, require('./data/def017-flightkeys-screens.json').screens);
   const noCard = [];
-  let screens = 0, withAlerts = 0, withNew = 0, etopsLines = 0, etopsItems = 0, yellow = [], headers = 0, cards = 0;
+  let withPermits = 0, screens = 0, withAlerts = 0, withNew = 0, etopsLines = 0, etopsItems = 0, yellow = [], headers = 0, cards = 0;
   for (const fx of manifest().fixtures) {
     const { app } = await importFixture(fx, FIX);
     if (CARD.test(app.renderPreflightPhase())) withNew++;
-    const pre = asBefore(app, () => app.renderPreflightPhase());
+    if (app.renderPreflightPhase().includes('<span class="notes-sub-header">Permits</span>')) withPermits++;
+    const pre = permitsAsMain(asBefore(app, () => app.renderPreflightPhase()));
     if (CARD.test(pre)) { withAlerts++; assert.notEqual(sha16(pre), PIN[fx.id].pre, `${fx.id}: NEGATIVE: without the messages put back the hash differs`); }
-    const got = { pre: sha16(asBefore(app, () => cardAsMain(app, app.renderPreflightPhase()))), enr: sha16(app.renderEnroutePhase()), des: sha16(run(app, 'renderDescentPhase()')), notes: sha16(asBefore(app, () => cardAsMain(app, run(app, 'renderNotesSection()')))) };
+    const got = { pre: sha16(permitsAsMain(asBefore(app, () => cardAsMain(app, app.renderPreflightPhase())))), enr: sha16(app.renderEnroutePhase()), des: sha16(run(app, 'renderDescentPhase()')), notes: sha16(permitsAsMain(asBefore(app, () => cardAsMain(app, run(app, 'renderNotesSection()'))))) };
     for (const a of app.getAllAirports()) {
       const iss = run(app, `(function(){const d=airportData[${J(a.icao)}]||{notams:'',weather:''};const a=getAllAirports().find(x=>x.icao===${J(a.icao)});return renderAptIssues(evalAirport(a.icao,a.eta,d.notams,d.weather,a.wxWindow,a.role,S.acftType))})()`);
       const ops = run(app, `renderAptOpsNotes(${J(a.icao)})`), raw = run(app, `renderAptRaw(${J(a.icao)})`);
@@ -253,6 +262,7 @@ fixtureTest('TC-186-050 every screen except the Company Remarks subsection is as
     screens += Object.keys(got).length;
   }
   assert.equal(screens, 746);
+  assert.equal(withPermits, 14, 'the packages whose permits stand under the Permits heading');
   assert.equal(withAlerts, 7, 'the packages with an OFP Alerts card before item 5 PR 3');
   assert.equal(withNew, 8, 'the packages with an OFP Alerts card');
   assert.equal(headers, cards, 'every Company Remarks subsection has the blue header');
