@@ -84,7 +84,7 @@ const vaa = (list = ONE, o) => [S5.vaPage(S5.vaAdvisory(list, o))];
 
 // ══ TC-181-001 … 005 module ══════════════════════════════════════════════════════════════════════
 
-test('TC-181-001 identity: v1.1.0 under advisory-rules (item 5 PR 3; v1.0.0 frozen in test/oracle); no *-next key; other modules as pinned; a changed byte is caught', () => {
+test('TC-181-001 identity: v1.1.0 under advisory-rules (item 5 PR 3; v1.0.0 frozen in test/oracle); only the declared *-next key; other modules as pinned; a changed byte is caught', () => {
   assert.deepEqual([adv.RULESET_TYPE, adv.RULESET_VERSION, adv.SCHEMA_VERSION], ['advisory-rules', '1.1.0', 1]);
   const e = MANIFEST['advisory-rules'];
   assert.deepEqual([e.version, e.file], ['1.1.0', 'advisory-rules/advisory-rules-v1.1.0.js']);
@@ -93,7 +93,7 @@ test('TC-181-001 identity: v1.1.0 under advisory-rules (item 5 PR 3; v1.0.0 froz
   assert.equal(sha(fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'advisory-rules-v1.0.0.js'))), V100_SHA, 'v1.0.0 frozen, byte for byte');
   assert.deepEqual(fs.readdirSync(path.join(RULES, 'advisory-rules')).filter(f => f.endsWith('.js')), ['advisory-rules-v1.1.0.js']);
   assert.equal(fs.existsSync(path.join(RULES, 'advisory-rules-next')), NOT_BUILT_IN.includes('advisory-rules-next'), 'rules/advisory-rules-next only while its key is declared (item 5 PR 2: v1.1.0)');
-  assert.deepEqual(NOT_BUILT_IN, [], 'item 5 PR 3 integration: no *-next key declared (D96)');
+  assert.deepEqual(NOT_BUILT_IN, ['notam-rules-next'], 'F-158 PR 1: only NOTAM v1.15.0 is staged (D90, D96)');
   assert.deepEqual(Object.keys(MANIFEST).filter(k => !/-next$/.test(k)).slice(-2), ['nat-rules', 'advisory-rules']);
   const pinned = {
     'ofp-flightkeys':   ['1.3.0',  '5562d44c145387379c588df27b3ac6b25ee98656f1f96e35b9efee7212f56676'],
