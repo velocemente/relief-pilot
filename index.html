@@ -420,6 +420,12 @@ body {
     calc(var(--sal) + var(--sp4));
 }
 .scroll-view.no-padding { padding: 0; }
+#airportGrid, #altRouteGrid {   /* the Briefing page's side margins, inside the safe areas */
+  padding: var(--sp4)
+    calc(var(--sar) + var(--gut))
+    calc(var(--sab) + var(--sp10))
+    calc(var(--sal) + var(--gut));
+}
 
 /* ═══════════════════════════════════════════════════════
    GROUPED TABLE SECTIONS — iOS UITableView.Style.grouped
@@ -1572,37 +1578,38 @@ body {
 }
 .apt-card-header {
   display: flex; align-items: center; gap: var(--sp3);
-  padding: var(--sp3) var(--sp4);
-  min-height: var(--touch); cursor: pointer;
+  padding: 10px var(--sp4);
+  min-height: 64px; box-sizing: border-box; cursor: pointer;
   transition: background 0.12s;
 }
 .apt-card-header:active { background: var(--fill3); }
+.apt-card.st-r > .apt-card-header { box-shadow: inset 3px 0 0 var(--sys-red); }   /* ALERT: a red edge; it goes with the badge (the card's status class) */
 .apt-card-titles { flex: 1; }
-.apt-card-icao { font-size: 17px; font-weight: 600; }
+.apt-card-icao { font-size: 20px; line-height: 26px; font-weight: 600; }
 .apt-card-role { font-size: var(--type-overline); color: var(--label2); text-transform: uppercase; letter-spacing: 0.06em; }
 .apt-badge {
-  font-size: var(--type-overline); font-weight: 600; padding: 3px 10px;
+  font-size: var(--type-overline); font-weight: 600; padding: 6px var(--sp3);
   border-radius: 20px; text-transform: uppercase; letter-spacing: 0.05em;
 }
 .apt-badge.g { background: var(--sys-green-bg);  color: var(--sys-green); }
 .apt-badge.y { background: var(--sys-yellow-bg); color: var(--sys-yellow); }
 .apt-badge.r { background: var(--sys-red-bg);    color: var(--sys-red); }
-.apt-badge.u { background: var(--fill3);          color: var(--label3); }
+.apt-badge.u { background: var(--well);          color: var(--label2); box-shadow: inset 0 0 0 1px var(--edge); }
 .apt-issues-list {
-  padding: 0 var(--sp4) var(--sp3);
-  border-top: 0.5px solid var(--sep);
+  padding: var(--sp2) var(--sp4);
+  border-top: 0.5px solid var(--line);
   display: flex; flex-direction: column; gap: var(--sp2);
-  padding-top: var(--sp3);
 }
 .apt-issue {
-  font-size: 15px; padding: var(--sp2) var(--sp3);
-  border-radius: var(--r-sm); line-height: 1.5;
+  font-size: 15px; padding: 10px 14px;
+  border-radius: var(--r-md); line-height: 22px;
 }
 .apt-issue.r { background: var(--sys-red-bg);    color: var(--sys-red); }
 .apt-issue.y { background: var(--sys-yellow-bg); color: var(--sys-yellow); }
 .apt-issue.g { background: var(--sys-green-bg);  color: var(--sys-green); }
-/* Company Remarks: the same side padding as the card's other sections */
-.apt-ops-note { padding: 0 var(--sp4); }
+.apt-card.st-u .apt-issue.g { background: var(--well); color: var(--label2); }   /* NO DATA: its line is grey, not green */
+/* Company Remarks: the same side padding as the card's other sections; its line (border-top: --sep, src/edit.html) as theirs */
+.apt-ops-note { padding: 0 var(--sp4); --sep: var(--line); }
 /* Header: the WX / CURFEW words beside the code, the E-WINS badge beside the status badge */
 .apt-cause-row { display: flex; align-items: baseline; }
 .apt-stack { display: contents; }
@@ -1662,39 +1669,39 @@ body {
 .notam-chev.open { transform: rotate(90deg); }
 .apt-inputs {
   padding: var(--sp3) var(--sp4);
-  border-top: 0.5px solid var(--sep);
+  border-top: 0.5px solid var(--line);
   display: flex; flex-direction: column; gap: var(--sp3);
   display: none;
 }
 .apt-input-row {
-  display: grid; grid-template-columns: 60px 1fr; gap: var(--sp3); align-items: start;
+  display: grid; grid-template-columns: 1fr; gap: 6px; align-items: start;   /* the label above its box */
 }
-.apt-input-label { font-size: 15px; color: var(--label2); text-transform: uppercase; letter-spacing: 0.06em; padding-top: var(--sp3); }
+.apt-input-label { font-size: var(--type-overline); font-weight: 600; color: var(--label2); text-transform: uppercase; letter-spacing: 0.06em; }
 .apt-input-ta {
   width: 100%; min-height: 80px; resize: vertical;
-  background: var(--fill4); color: var(--label);
-  border: 0.5px solid var(--sep); border-radius: var(--r-sm);
+  background: var(--well); color: var(--label);
+  border: 1px solid var(--edge); border-radius: var(--r-md);
   padding: var(--sp2) var(--sp3);
   font-family: var(--font-mono); font-size: var(--type-caption);
   outline: none; line-height: 1.5;
 }
-/* Curfew row inside airport card */
+/* Curfew row inside airport card. The time has the colour of the word CURFEW, written on both from one value (src/airports.html) */
 .apt-curfew-row {
   display: flex; align-items: center; gap: var(--sp2);
-  padding: 10px var(--sp4);
+  padding: 0 var(--sp4); border-top: 0.5px solid var(--line);
   cursor: pointer;
-  min-height: 44px;
+  min-height: 48px;
   background: transparent;
   transition: background 0.12s;
   flex-wrap: wrap;
 }
 .apt-curfew-row:active { background: var(--sys-bg3); }
 .apt-curfew-label {
-  font-size: var(--type-overline); font-weight: 600; letter-spacing: 0.04em;
+  font-size: 15px; font-weight: 600; letter-spacing: 0.04em;
   flex-shrink: 0;
 }
 .apt-curfew-delta {
-  flex: 1; min-width: 0; font-size: var(--type-overline); color: var(--label2);
+  flex: 1; min-width: 0; font-size: 15px; font-weight: 700;
   text-align: right; padding-right: var(--sp2);
   white-space: normal; word-break: break-word; overflow-wrap: anywhere;
 }
@@ -1712,21 +1719,21 @@ body {
 }
 .altroute-card-header {
   display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: var(--sp3);
+  margin-bottom: var(--sp1);
 }
 .altroute-title {
-  font-size: 15px; font-weight: 700; color: var(--label2);
-  text-transform: uppercase; letter-spacing: 0.04em;
+  font-size: 15px; font-weight: 600; color: var(--label);
+  text-transform: uppercase; letter-spacing: 0.035em;
   line-height: 1.3; flex: 1; padding-right: var(--sp3);
 }
 .altroute-mora {
-  font-size: var(--type-overline); font-family: var(--font-mono); color: var(--label3);
+  font-size: 15px; color: var(--label2);
   margin-bottom: var(--sp2);
 }
 .altroute-ta {
   width: 100%; box-sizing: border-box;
-  background: var(--fill4); color: var(--label);
-  border: 0.5px solid var(--sep); border-radius: var(--r-sm);
+  background: var(--well); color: var(--label);
+  border: 1px solid var(--edge); border-radius: var(--r-md);
   padding: var(--sp2) var(--sp3);
   font-family: var(--font-mono); font-size: var(--type-caption);
   outline: none; line-height: 1.6; resize: vertical;
@@ -1737,26 +1744,25 @@ body {
 /* ── ETP coordinate points (bottom of Alternates tab) ── */
 .etp-section {
   background: var(--sys-bg2); border-radius: var(--r-lg);
-  padding: var(--sp2) var(--sp4) var(--sp4); margin-bottom: var(--gap);
+  padding: var(--sp2) var(--sp4) var(--sp1); margin-bottom: var(--gap);
   box-shadow: var(--cardsh);
 }
 .etp-section-title {
-  font-size: var(--type-overline); font-weight: 700; color: var(--label3);
-  text-transform: uppercase; letter-spacing: 0.07em;
-  margin-bottom: var(--sp2);
+  font-size: 15px; font-weight: 600; color: var(--label);
+  text-transform: uppercase; letter-spacing: 0.035em;
+  padding: var(--sp2) 0 var(--sp1);
 }
 .etp-point-row {
   display: flex; align-items: center; gap: var(--sp2);
-  padding: 9px 0; border-top: 0.5px solid var(--sep);
+  min-height: 52px; border-top: 1px solid var(--line);
 }
-.etp-section .etp-point-row:first-of-type { border-top: none; }
 .etp-point-label {
-  font-size: var(--type-overline); font-weight: 700; color: var(--tint);
+  font-size: 15px; font-weight: 700; color: var(--tint);
   text-transform: uppercase; letter-spacing: 0.05em;
-  min-width: 38px; flex-shrink: 0;
+  min-width: 56px; flex-shrink: 0;
 }
 .etp-point-coord {
-  font-family: var(--font-mono); font-size: var(--type-caption);
+  font-size: 17px; font-variant-numeric: tabular-nums;
   color: var(--label); flex: 1; letter-spacing: 0.01em;
 }
 .etp-copy-btn {
@@ -1766,6 +1772,11 @@ body {
   color: var(--label3); border-radius: var(--r-sm);
   transition: color 0.15s, background 0.15s;
   -webkit-tap-highlight-color: transparent;
+}
+.etp-point-row .etp-copy-btn { width: var(--touch); height: var(--touch); color: var(--tint); }   /* not the DDG copy buttons of the Briefing tab */
+@media (max-width: 374px) {   /* a coordinate stays on one line */
+  .etp-point-coord { font-size: 15px; }
+  .etp-point-label { min-width: 46px; }
 }
 .etp-copy-btn:active { background: var(--fill3); color: var(--label); }
 .pb-copy-active { opacity:0.45; transition:opacity 0.15s; }
@@ -1778,21 +1789,21 @@ body {
   0%,70% { opacity:1; } 100% { opacity:0; }
 }
 .apt-eta-tag {
-  font-family: var(--font-mono); font-size: var(--type-overline);
-  color: var(--label2); white-space: nowrap;
+  font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--label); white-space: nowrap;
 }
 .apt-eta-block {
   display: flex; flex-direction: column; align-items: flex-end;
   margin-left: auto; gap: 1px;
 }
 .apt-wx-window {
-  font-family: var(--font-mono); font-size: var(--type-overline);
-  color: var(--label3); white-space: nowrap;
+  font-size: var(--type-overline); font-variant-numeric: tabular-nums;
+  color: var(--label2); white-space: nowrap;
 }
 .apt-wx-window span { white-space: nowrap; }   /* the times stay together */
-/* A card with the words or with an E-WINS badge: the words under the code, the badges stacked. Up to 560 px, not 440:
-   on one line the status badge would be pushed off the card at 441 to 545 px (half-screen Split View) */
-@media (max-width: 560px) {
+/* A card with the words or with an E-WINS badge: the words under the code, the badges stacked. Up to 610 px: on
+   one line the longest real words (the widest code, WX, CURFEW, EWINS, REVIEW, an OFP window) need 607 px, or the arrow leaves the card */
+@media (max-width: 610px) {
   .apt-cause-row { flex-direction: column; }
   .apt-cause-row > span { white-space: nowrap; }
   .apt-cause-row > span > span:first-child { display: none; }
@@ -1801,13 +1812,21 @@ body {
 }
 /* Narrow: tighter card and badge sides, the time window may break after EVAL */
 @media (max-width: 440px) {
-  .apt-card-header { padding: var(--sp3); gap: var(--sp2); }
+  .apt-card-header { padding: 10px var(--sp3); gap: var(--sp2); }
+  .apt-card-icao { font-size: 17px; line-height: 22px; }
   .apt-card .apt-issues-list, .apt-curfew-row, .apt-ops-note { padding-left: var(--sp3); padding-right: var(--sp3); }
-  .apt-badge { padding: 3px 7px; }
+  .apt-badge { padding: 5px var(--sp2); }
   .apt-wx-window { white-space: normal; text-align: right; }
 }
-@media (max-width: 350px) {
-  .apt-card-header { gap: 5px; }   /* the arrow keeps its place beside a REVIEW badge and WX / CURFEW */
+@media (max-width: 374px) {   /* the arrow keeps its place beside EWINS and REVIEW, WX / CURFEW and an OFP window */
+  .apt-card-header { padding: 10px; gap: 5px; }
+  .apt-badge { padding: 4px 6px; letter-spacing: 0.02em; }
+  /* no room for all: first the window breaks after EVAL, then the role, last CURFEW goes under WX; no word or time is broken */
+  .apt-card-titles { flex: 1 1 auto; }
+  .apt-eta-block { flex-shrink: 99999; }
+  .apt-cause-row > span { display: flex; flex-wrap: wrap; }
+  .apt-curfew-label, .apt-curfew-delta { font-size: 13px; }
+  .apt-curfew-delta { padding-right: 0; }   /* 10 hr or more to the window: still on one line */
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -2610,7 +2629,7 @@ body {
 
   <!-- AIRPORT STATUS -->
   <div class="flight-panel" id="fpanel-airports">
-    <div class="scroll-view" id="airportGrid" style="padding-top:var(--sp3)">
+    <div class="scroll-view" id="airportGrid">
       <div class="empty-state" id="emptyAirports">
         <svg class="empty-state-icon" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
           <circle cx="28" cy="28" r="20"/><path d="M28 18v12l6 6"/>
@@ -2631,7 +2650,7 @@ body {
 
   <!-- ALTERNATES -->
   <div class="flight-panel" id="fpanel-alternates">
-    <div class="scroll-view" id="altRouteGrid" style="padding-top:var(--sp3)">
+    <div class="scroll-view" id="altRouteGrid">
       <div class="empty-state" id="emptyAltRoutes">
         <svg class="empty-state-icon" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
           <circle cx="14" cy="14" r="5"/><circle cx="42" cy="14" r="5"/><circle cx="28" cy="42" r="5"/>
@@ -19651,12 +19670,12 @@ function buildAirportCards() {
         ${renderAptIssues(status, cause)}
       </div>
       ${hasCurfew ? `
-      <div class="apt-curfew-row" onclick="showCurfewDetail('${apt.icao}')" role="button" aria-label="Curfew detail for ${apt.icao}" style="border-top:0.5px solid var(--sep)">
+      <div class="apt-curfew-row" onclick="showCurfewDetail('${apt.icao}')" role="button" aria-label="Curfew detail for ${apt.icao}">
         <svg viewBox="0 0 24 24" fill="none" stroke="${cf.color === 'yellow' ? 'var(--sys-yellow-mark)' : curfewColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0">
           <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
         </svg>
         <span class="apt-curfew-label" style="color:${curfewColor}">${curfewLabel}</span>
-        <span class="apt-curfew-delta">${esc(curfewDeltaStr)}</span>
+        <span class="apt-curfew-delta" style="color:${curfewColor}">${esc(curfewDeltaStr)}</span>
         <svg viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:7px;height:11px;flex-shrink:0;color:var(--label3)"><path d="M1 1l6.5 6L1 13"/></svg>
       </div>` : ''}
       ${renderAptOpsNotes(apt.icao)}${renderAptRaw(apt.icao)}

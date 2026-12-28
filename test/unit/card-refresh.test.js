@@ -32,6 +32,8 @@ const test   = require('node:test');
 const assert = require('node:assert/strict');
 const vm     = require('vm');
 const crypto = require('crypto');
+const fs     = require('fs');
+const path   = require('path');
 const { loadApp } = require('../harness');
 const { peek } = require('../lib/app-path');
 
@@ -167,6 +169,15 @@ function view(card) {
 // The card's status classes: exactly one, the one of its status (S2c criterion 4: the shape of the mark hangs on it).
 const marks = card => card.className.split(/\s+/).filter(c => /^st-/.test(c));
 const ST = { green: ['st-g'], yellow: ['st-y'], red: ['st-r'], unknown: ['st-u'] };
+// S2c PR 3 (Sketch 20): the red edge of the card's header. Read from the style sheet: each rule that draws an edge on the
+// header, as the classes it asks of the card and the colour; then the edges a card has with the classes it carries now.
+const CSS = (h => h.slice(h.indexOf('<style>'), h.indexOf('</style>')).replace(/\/\*[\s\S]*?\*\//g, ''))(fs.readFileSync(process.env.PB_INDEX_HTML || path.resolve(__dirname, '..', '..', 'index.html'), 'utf8'));
+const EDGES = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, sels, body]) => {
+  const c = (body.match(/(?:box-shadow|border(?:-left)?):[^;]*var\((--[\w-]+)\)/) || [])[1];
+  return c ? sels.split(',').map(x => x.trim()).filter(x => /\.apt-card-header$/.test(x)).map(x => [x.replace(/[ >]*\.apt-card-header$/, '').split('.').filter(Boolean), c]) : [];
+});
+const edges = card => { const has = card.className.split(/\s+/); return EDGES.filter(([cls]) => cls.every(c => has.includes(c))).map(([, c]) => c); };
+const edgeOf = label => (label === 'ALERT' ? ['--sys-red'] : []);
 // The header's badges, as text and class: [[class, text], …].
 const badges = card => card.querySelectorAll('.apt-badge').map(b => [b.className, b.textContent]);
 // The weather rows: the flat .apt-issue rows of the issues list, as drawn.
@@ -179,11 +190,11 @@ const wxWorst = rows => rows.reduce((w, r) => Math.max(w, RANK[(r.match(/class="
 function type(app, pg, icao, field, value) {
   run(app, 'updateApt')(icao, field, value);
   const card = pg.card(icao);
-  const typed = { html: view(card), marks: marks(card), badges: badges(card), rows: wxRows(card) };
+  const typed = { html: view(card), marks: marks(card), edges: edges(card), badges: badges(card), rows: wxRows(card) };
   app.switchFlightTab('airports');
   const b = pg.card(icao);
   assert.notEqual(b, card, 'premise: the tab switch built a new card');
-  const built = { html: view(b), marks: marks(b), badges: badges(b), rows: wxRows(b) };
+  const built = { html: view(b), marks: marks(b), edges: edges(b), badges: badges(b), rows: wxRows(b) };
   return { typed, built };
 }
 
@@ -257,6 +268,7 @@ test('TC-198-015 equivalence, not EWINS: every role, with and without an OFP win
       assert.equal(built.badges[built.badges.length - 1][1], LBL[color], `${at}: premise: the built status`);
       assert.equal(typed.html, built.html, `${at}: the typed card is the built card`);
       assert.deepEqual([typed.marks, built.marks], [ST[color], ST[color]], `${at}: the mark: this status's shape and no other, as typed and as built`);
+      assert.deepEqual([typed.edges, built.edges], [edgeOf(LBL[color]), edgeOf(LBL[color])], `${at}: the red edge on ALERT only`);
     }
   }
 });
@@ -290,7 +302,19 @@ test('TC-198-016 equivalence, EWINS: every role, with and without a window; a no
       // the mark follows the status badge (the last one), never the EWINS badge
       const status = Object.keys(LBL).find(k => LBL[k] === built.badges[built.badges.length - 1][1]);
       assert.deepEqual([typed.marks, built.marks], [ST[status], ST[status]], `${at}: the mark: the status's shape and no other, as typed and as built`);
+      assert.deepEqual([typed.edges, built.edges], [edgeOf(LBL[status]), edgeOf(LBL[status])], `${at}: the red edge on ALERT only`);
     }
+  }
+});
+
+test('S2c PR 3 (rule 6): the red edge at the first drawing: ALERT, with and without EWINS; NEGATIVE: CLEAR, REVIEW and NO DATA have none, and one rule draws it', () => {
+  assert.deepEqual(EDGES, [[['apt-card', 'st-r'], '--sys-red']]);
+  const D = { green: i => ({ weather: WX.green(i) }), yellow: i => ({ weather: WX.yellow(i) }), red: i => ({ weather: WX.red(i) }), unknown: () => ({}) };
+  for (const [color, d] of Object.entries(D)) for (const ew of color === 'unknown' ? [false] : [false, true]) {
+    const { pg } = flight({ ZZRB: ew ? { weather: WX.green('ZZRB'), ewinsWeather: d('ZZRB').weather, ewinsWindow: '' } : d('ZZRB') });
+    const c = pg.card('ZZRB'), b = badges(c);
+    assert.deepEqual([b.length, b[b.length - 1][1]], [ew ? 2 : 1, LBL[color]], 'premise');
+    assert.deepEqual(edges(c), color === 'red' ? ['--sys-red'] : [], `${LBL[color]}${ew ? ', EWINS' : ''}`);
   }
 });
 

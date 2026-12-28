@@ -51,12 +51,20 @@ const unEsc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 // Sprint 2c: the status mark takes its colour from the card's class (st-g / st-y / st-r / st-u). With main's inline colour
 // of that status put back, the card must still give main's digest.
+// So too the curfew row (D-TBD-2c-9): the time's colour, which must be the word's, is taken off and main's line is put back.
 const DOT = { 'st-g': 'var(--sys-green)', 'st-y': 'var(--sys-yellow-mark)', 'st-r': 'var(--sys-red)', 'st-u': 'var(--label3)' };
 const cardAsMain = card => {
   const st = card.className.split(/\s+/).filter(c => c in DOT);
   assert.equal(st.length, 1, 'one status class on the card');
   assert.equal(card.innerHTML.split('<div class="apt-status-indicator"></div>').length, 2, 'one status mark');
-  return card.innerHTML.replace('<div class="apt-status-indicator"></div>', `<div class="apt-status-indicator" style="background:${DOT[st[0]]}"></div>`);
+  let h = card.innerHTML.replace('<div class="apt-status-indicator"></div>', `<div class="apt-status-indicator" style="background:${DOT[st[0]]}"></div>`);
+  if (h.includes('apt-curfew-row')) {
+    const word = h.match(/<span class="apt-curfew-label" style="color:(var\(--sys-(?:green|yellow|red)\))">/), time = h.match(/<span class="apt-curfew-delta" style="color:([^"]*)">/);
+    assert.ok(word && time && time[1] === word[1], 'the curfew time has the colour of the word CURFEW');
+    h = h.replace(time[0], '<span class="apt-curfew-delta">');
+    h = h.replace(/(<div class="apt-curfew-row"[^>]*aria-label="[^"]*")>/, '$1 style="border-top:0.5px solid var(--sep)">');
+  }
+  return h;
 };
 const has = (app, name) => run(app, `typeof ${name} !== 'undefined'`);
 const pending = app => JSON.parse(run(app, "JSON.stringify([..._aptAlerts])"));
