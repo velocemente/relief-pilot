@@ -360,7 +360,7 @@ function renderNotesSection() {
       const col = c.color === 'red' ? 'var(--sys-red)' : 'var(--sys-yellow)';
       h += `<div class="curfew-row">`;
       h += `<span class="curfew-icao" style="color:${col}">${esc(c.icao)}</span>`;
-      h += `<span class="curfew-hours">${esc(c.hours)}</span>`;
+      h += `<span class="curfew-hours">${_nbTimes(esc(c.hours))}</span>`;
       h += `</div>`;
     });
   }
@@ -463,6 +463,8 @@ function ev(field, displayVal) {
 function esc(s) {
   return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
+// Two times with a dash (2100-0500, 1810Z–1825Z) stay on one line. Takes text that esc() has already made safe.
+const _nbTimes = h => h.replace(/\d{4}Z?[-–]\d{4}Z?/g, '<span class="nb">$&</span>');
 
 // Airport status note lines (ORIG → DEST → ALTS, using currentEta from altData)
 // ── Airport status category classifier ───────────────────────────────────

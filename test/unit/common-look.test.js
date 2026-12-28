@@ -162,3 +162,15 @@ test('S2-F4 (rule 6): NOTAM, WX and CURFEW together: up to 374 px the airport ro
   const narrow = CSS.match(/@media \(max-width: 374px\) \{[^@]*\.desc-apt-row\.three-words \{ flex-wrap: wrap;[^@]*\.three-words > \.desc-apt-role \{ flex: 1 0 100%;/);
   assert.ok(narrow, 'the role takes the second line');
 });
+
+test('S2c (rule 6): in NOTES the two times of a curfew stay on one line; text of the OFP is still escaped; NEGATIVE: a number that is no time range is left alone', () => {
+  const nb = t => run(loadApp(), `_nbTimes(esc(${JSON.stringify(t)}))`);
+  assert.equal(nb('MON 2100-0500 UTC <b>'), 'MON <span class="nb">2100-0500</span> UTC &lt;b&gt;');
+  assert.equal(nb('1810Z–1825Z'), '<span class="nb">1810Z–1825Z</span>');
+  for (const t of ['TEL 555-12345-6', 'UTC+1', '2100', 'A-B']) assert.equal(nb(t).replace(/<[^>]*>/g, ''), t, 'the words stay');
+  assert.equal(nb('NOT BEFORE 1627Z'), 'NOT BEFORE 1627Z');
+  assert.match(CSS, /\.nb \{ white-space: nowrap; \}/);
+  const app = flight({ weather: FINE, curfew: 'CURFEW 1530Z-1700Z' });
+  assert.match(run(app, 'renderNotesSection()'), /<span class="curfew-hours">[^\n]*<span class="nb">1530Z-1700Z<\/span>/);
+  assert.ok(!/curfew-hours/.test(run(flight({ weather: FINE }), 'renderNotesSection()')), 'NEGATIVE: no curfew, no row');
+});

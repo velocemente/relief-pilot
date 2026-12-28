@@ -192,9 +192,10 @@ test('S2b PR 2 part 4, S2c (Sketch 19): the flight header has the page\'s margin
     assert.equal(css('#briefingStickyHeader', w).display, 'grid');
     assert.deepEqual(['.flt-header-left', '.flt-callsign-hero', '.flt-rev-stack', '.time-row', '.etops-date-stack', '.phase-tabs'].map(at),
       ['1 / 1 / 3 / 2', '1 / 2', '1 / 3', '2 / 2', '2 / 3', '3 / 1 / 4 / 4'], `${w}: Flight ID over date; callsign over OUT / IN; revision over ETOPS; the tabs under them`);
+    assert.equal(css(':root', w)['--share-at'], 'max(94px, calc((100vw - var(--sal) - var(--sar)) / 2 - var(--gut) - 206px))', `${w}: never on a Flight ID of ten characters`);
     // the share button: beside the callsign, its place from the page's left margin with the safe area; the Flight ID ends before it
     assert.equal(css('.time-row .pb-share-btn', w).left, 'calc(var(--sal) + var(--gut) + var(--share-at))');
-    assert.equal(css('.flt-header-left', w)['max-width'], 'calc(var(--share-at) - 8px)');
+    assert.equal(css('.flt-header-left', w)['max-width'], 'calc(var(--share-at) - 2px)');
   });
 });
 

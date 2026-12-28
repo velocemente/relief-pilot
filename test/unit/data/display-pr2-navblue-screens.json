@@ -34,10 +34,10 @@
    "desc:KBGR": "77c8d3cd64973913"
   },
   "NB_KCHS-LIBG_12MAR26_lcf_rev16": {
-   "pre": "ed32beb8ce89feb2",
+   "pre": "1cfd5afb2c7c9ee7",
    "enr": "f31806afcc966306",
    "des": "7474f93c7ebccb9b",
-   "notes": "e5a8333e778bbfec",
+   "notes": "e74855e7ca473711",
    "card:KCHS": "e7ccf8885f225063",
    "desc:KCHS": "c8472cb182bcb29f",
    "card:LIBG": "87e885bf599bb316",
@@ -70,10 +70,10 @@
    "desc:BIKF": "94f6d1f540ad7bf9"
   },
   "NB_RODN-PANC_13MAR26_etops_rev16": {
-   "pre": "b892f6b68062c0c7",
+   "pre": "09cd4703e88f14f9",
    "enr": "de8dea8145961364",
    "des": "5d0fccd128af93c6",
-   "notes": "d88fe251f5140019",
+   "notes": "90f4356b43903145",
    "card:RODN": "1156626596bea854",
    "desc:RODN": "8c8811a4737c449f",
    "card:PANC": "53906e5086569f91",
@@ -106,10 +106,10 @@
    "desc:PKMJ": "8800b4658af5c8be"
   },
   "NB_EHAM-RKSI_08MAY26_exemption_rev11": {
-   "pre": "985ffbab66a25cbb",
+   "pre": "e08006059b189913",
    "enr": "bf1ec29484682cf2",
    "des": "f7782ee8ec4e2854",
-   "notes": "7368e7a17658dcd2",
+   "notes": "9966badb103bb41a",
    "card:EHAM": "7c355248ee5d2c7c",
    "desc:EHAM": "ea115761ee4bfdfe",
    "card:RKSI": "c7c0d93237b5d8ca",
@@ -122,10 +122,10 @@
    "desc:UAAA": "027ecdd39ede3736"
   },
   "NB_RJAA-PANC_11APR26_notamschedule_rev5": {
-   "pre": "c2d723e724919788",
+   "pre": "20c19313fbdf88aa",
    "enr": "51182dfd2f005fc0",
    "des": "c71fb07e10a1ae33",
-   "notes": "e90f48010771cfd3",
+   "notes": "0a354b226301e247",
    "card:RJAA": "c7c0d93237b5d8ca",
    "desc:RJAA": "8c8811a4737c449f",
    "card:PANC": "816c9a2e01b60e6b",
@@ -146,10 +146,10 @@
    "desc:EDDS": "452fced685540916"
   },
   "NB_VHHH-PANC_11MAR26_perishables_rev6": {
-   "pre": "18f64a73ac7612e9",
+   "pre": "1521f20ce4bf35ce",
    "enr": "18a0c4d99aa094c5",
    "des": "659804ff90c53507",
-   "notes": "15605c410bd200c2",
+   "notes": "805ef9249ccc5b3e",
    "card:VHHH": "c88894c90b7f75d9",
    "desc:VHHH": "569429c127449fd2",
    "card:PANC": "af9c027739e3a4a3",
@@ -224,10 +224,10 @@
    "desc:KCVG": "21e12c51cb816091"
   },
   "NB_KLAX-RJAA_01MAY26_notam_rev5": {
-   "pre": "96a0c53f758fbc11",
+   "pre": "493d4526a42ae072",
    "enr": "33e6ae0bf23a18b9",
    "des": "721577057d70ead5",
-   "notes": "4358a50091737899",
+   "notes": "f9a1cbcdbe7d5728",
    "card:KLAX": "17f0640e98570054",
    "desc:KLAX": "99c671fd2fb1a415",
    "card:RJAA": "15d3b921cd496237",
@@ -240,10 +240,10 @@
    "desc:PANC": "ec78b925129a9270"
   },
   "NB_KLAX-ZSAM_11MAR26_etops-rda_rev6": {
-   "pre": "3e5cd710c17b5873",
+   "pre": "ed09bf66a297b295",
    "enr": "62e7a4cef29eefce",
    "des": "2936851f575c19ab",
-   "notes": "f0f9ae85b759a353",
+   "notes": "f639081ba55d4968",
    "card:KLAX": "7cc4057838ad12e5",
    "desc:KLAX": "0e74e59c26f115ee",
    "card:ZSAM": "537ed75f42d29c33",
@@ -320,10 +320,10 @@
    "desc:RJAA": "ffbc0ef2df0dffe8"
   },
   "NB_KORD-RKSI_08APR26_catii_rev14": {
-   "pre": "5a3954c0d68910b7",
+   "pre": "43e85ff213245b50",
    "enr": "ac52d88c8108de9f",
    "des": "6dc71dd4fe0d1753",
-   "notes": "6054fc329182cae3",
+   "notes": "8c1b518acde96b66",
    "card:KORD": "0a099718f3242070",
    "desc:KORD": "20e7e06681f59dc0",
    "card:RKSI": "779ec130ac444fa0",
@@ -336,10 +336,10 @@
    "desc:RJAA": "682a835a26f62e4b"
   },
   "NB_KORD-RJAA_05APR26_tempcontrol_rev8": {
-   "pre": "c892a2a42a9f4f60",
+   "pre": "98b8e57ad9170a7f",
    "enr": "d5270b4b16846e6a",
    "des": "539a7fc175316c92",
-   "notes": "93652c8f0df1f0e1",
+   "notes": "8de20eca7f4c4ed9",
    "card:KORD": "1311f232d5549f5c",
    "desc:KORD": "e655c64341d354b2",
    "card:RJAA": "87a9a74627440965",
@@ -352,10 +352,10 @@
    "desc:PANC": "ec78b925129a9270"
   },
   "NB_KPSM-ETAR_19APR26_nat_rev12": {
-   "pre": "39d858f0836b9ade",
+   "pre": "df047a351712041d",
    "enr": "f22913db4f2e59cd",
    "des": "af57142992939878",
-   "notes": "6b83539c43da38c1",
+   "notes": "e8697d60a10b3af4",
    "card:KPSM": "7fb915b6b74b901a",
    "desc:KPSM": "427f9fd5dab8090a",
    "card:ETAR": "d3c06bed93bec59d",
@@ -370,10 +370,10 @@
    "desc:EINN": "7102dbc9187b11aa"
   },
   "EOFP_KMIA-EHAM_06SEP26_pkgA_rev7": {
-   "pre": "cb0ab8b0b25d23b4",
+   "pre": "eeedadcb97e0e062",
    "enr": "8447682c1473ef1d",
    "des": "0137aed4bdca27e4",
-   "notes": "f5577a855a636422",
+   "notes": "4abf0c0428375e89",
    "card:KMIA": "c8127cfe745641cd",
    "desc:KMIA": "9e3eb8dfc017414a",
    "card:EHAM": "b27c34cc86dcbc72",
@@ -398,10 +398,10 @@
    "desc:PAED": "bf1e594f98a092ed"
   },
   "EOFP_EHBK-RKSI_09SEP26_pkgC_rev16": {
-   "pre": "c46821a24492be83",
+   "pre": "90f32cbe0f51162f",
    "enr": "f8cfd9ca1044fa70",
    "des": "29d529b3c0ed04b6",
-   "notes": "6cff4b530878b4dc",
+   "notes": "470f3fddc08dc512",
    "card:EHBK": "d574e78dad5c2b5d",
    "desc:EHBK": "ea115761ee4bfdfe",
    "card:RKSI": "c7c0d93237b5d8ca",

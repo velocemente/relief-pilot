@@ -14,10 +14,10 @@
    "desc:EBBR": "4cb53f1d8e1be00c"
   },
   "FK_ZUCK-UAAA_27OCT26_prototype": {
-   "pre": "75772fc240154b82",
+   "pre": "9c72dceb02181e43",
    "enr": "5d6d0cb89dde93ef",
    "des": "fa62dfea7f65ad8c",
-   "notes": "da102c860ed4bda2",
+   "notes": "3ae25da99da8e602",
    "card:ZUCK": "fc44c78459dad7da",
    "desc:ZUCK": "44ca93ed889cea22",
    "card:UAAA": "2ac383ea5c1fc73a",
@@ -26,10 +26,10 @@
    "desc:UCFM": "fa5b0247c539ef64"
   },
   "FK_KLAX-RKSI_31OCT26_rda-etp_prototype": {
-   "pre": "43819f477725fb49",
+   "pre": "39a0a959ffe6fa2a",
    "enr": "c547a3fb54d038b0",
    "des": "e38a950603a36f02",
-   "notes": "7a30595cfbe0e619",
+   "notes": "d85cd45ac9fb1667",
    "card:KLAX": "6ad7571a0a2a2b61",
    "desc:KLAX": "ea115761ee4bfdfe",
    "card:RKSI": "5151cd4fee147a6e",
@@ -60,10 +60,10 @@
    "desc:KRSW": "8c4f2aef2e792147"
   },
   "FK_KORD-RKSI_05NOV26_crew-ballast-rda_live": {
-   "pre": "94eec3e73beb9957",
+   "pre": "1153f6e8173a3621",
    "enr": "e05c2a8521304c2b",
    "des": "b246f6d437992592",
-   "notes": "1846eac6bc7df593",
+   "notes": "865636298097a8d8",
    "card:KORD": "3095377092a1112c",
    "desc:KORD": "ea115761ee4bfdfe",
    "card:RKSI": "372e8bfe1475ebf6",
@@ -76,10 +76,10 @@
    "desc:RJTT": "b048aa7d3ef98a90"
   },
   "FK_PANC-ZHEC_04NOV26_etops-ddg_live": {
-   "pre": "b2afd759e568dff1",
+   "pre": "06f6ffd9fc2bfa82",
    "enr": "3746865d9d1d6e94",
    "des": "648df96418271543",
-   "notes": "eb22008130eff7b2",
+   "notes": "cffb9217e6eea7b2",
    "card:PANC": "eebf7b92a50e3094",
    "desc:PANC": "a9db924af1f4083e",
    "card:ZHEC": "51396d2a04ac4c66",
@@ -328,10 +328,10 @@
    "desc:KHSV": "4d4847c222203507"
   },
   "FK_KORD-RKSI_10NOV26_nopac-etops-remarks_live": {
-   "pre": "ba0240038bdbdd4a",
+   "pre": "bb3250ef5b4d9b5e",
    "enr": "e10ae01f3d8d2c15",
    "des": "298a2734a19e68c4",
-   "notes": "bf7629d67206e014",
+   "notes": "d974e8ec2fa90444",
    "card:KORD": "3b31e6c3d9e9390f",
    "desc:KORD": "ea115761ee4bfdfe",
    "card:RKSI": "6817f68d00311512",
@@ -380,10 +380,10 @@
    "desc:CYYR": "42601c931196984a"
   },
   "FK_KDOV-ETAR_03NOV26_pax-nat-random_live": {
-   "pre": "58495024dffc9698",
+   "pre": "67a5bfa79af00e50",
    "enr": "3b74771d5ccccdca",
    "des": "0089c502e4bf47fc",
-   "notes": "417683dd880171da",
+   "notes": "1f5419435d6fcbcc",
    "card:KDOV": "77affc9f8f7336d0",
    "desc:KDOV": "9bdeffa57826371a",
    "card:ETAR": "dfa9b7a198226e13",

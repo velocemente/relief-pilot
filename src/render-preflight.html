@@ -178,7 +178,7 @@ function renderRevisionChanges(ch, unit) {
       if (l.text) { h += `<span class="rev-text">${esc(l.text)}</span>`; return; }
       h += `<span>${esc(l.old || '—')}</span>`;
       const now = [].concat(l.now || '—').map(t => esc(t)).join('<br>');
-      h += l.delta ? `<span class="rev-new">${now}</span><span>${esc(l.delta)}</span>` : `<span class="rev-new rev-wide">${now}</span>`;
+      h += l.delta ? `<span class="rev-new">${now}</span><span>${esc(l.delta)}</span>` : `<span class="rev-new rev-wide">${_nbTimes(now)}</span>`;
     });
     h += `</div>`;
   });
