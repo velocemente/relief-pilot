@@ -6,6 +6,8 @@
  * its own shape, on the airport card, in NOTES and in Descent. Negative: never another's, and a mark without a status
  * draws nothing. (The airport card after typing, also with EWINS: TC-198-015 and TC-198-016, card-refresh.test.js.)
  *
+ * Then the parts whose markup changed: the value shows when it is there; without it no box and no row.
+ *
  * All flights, airports (XXX_ and ZZQ_) and NOTAM numbers are SYNTHETIC. All times are UTC.
  */
 const test   = require('node:test');
@@ -107,4 +109,33 @@ test('S2c criterion 4: the airport card as first drawn: the shape of its status 
     assert.deepEqual(classes.filter(c => /^st-/.test(c)), [C[want][0]], what);
     assert.equal(html.split('<div class="apt-status-indicator"></div>').length, 2, `${what}: one mark, no colour written on it`);
   }
+});
+
+// ══ Enroute ═══════════════════════════════════════════════════════════════════
+const enroute = o => {
+  const app = loadApp();
+  Object.assign(app.S, { origIcao: 'XXXO', destIcao: 'XXXD', outZ: '1000', etaDest: '1500', taxiMins: 20 }, o);
+  return app.renderEnroutePhase();
+};
+test('S2c (Sketch 22): the OFF row says what its time comes from; NEGATIVE: with an OFF time of the crew no tag and no empty box', () => {
+  const tags = h => [...h.matchAll(/<span class="basis-tag">([^<]*)<\/span>/g)].map(m => m[1]);
+  assert.deepEqual(tags(enroute({})), ['OUT+20m']);
+  assert.deepEqual(tags(enroute({ taxiMins: null })), ['OUT']);
+  assert.deepEqual(tags(enroute({ offZ: '1025' })), []);
+});
+
+test('S2-F30: the filed track starts open with its arrow open; NEGATIVE: a track that starts closed keeps the closed arrow; a waypoint is never broken', () => {
+  const app = loadApp();
+  const nt = { trackType: 'NAT', tmi: '307', flightDir: 'WEST', assignedId: 'B', rawFallback: '', eastComments: '', westComments: '',
+    blocks: [{ dir: 'WEST', tracks: ['A', 'B'].map(id => ({ id, waypoints: [id.repeat(5), '52/20'], fl: '', mach: '', valid: '', assigned: id === 'B' })) }] };
+  const h = app.sandbox.renderNatTrack(nt, []);
+  const rows = h.split('<div class="notam-group">').filter(r => /AAAAA|BBBBB/.test(r));
+  assert.equal(rows.length, 2);
+  for (const r of rows) {
+    const filed = /BBBBB/.test(r), body = r.match(/<div (?:id="[^"]*" )?class="notam-group-body"([^>]*)>/);
+    assert.equal(!/hidden/.test(body[1]), filed, 'premise: only the filed track is open');
+    assert.equal(/<svg style="transform:rotate\(90deg\);/.test(r), filed, 'the arrow says the same');
+  }
+  assert.match(CSS, /\.nat-route > span:not\(\.nat-arrow\) \{ white-space: nowrap; \}/);
+  assert.match(rows[0], /<div class="nat-route">/);
 });

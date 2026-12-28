@@ -208,5 +208,6 @@ test('S2b D-TBD-2b-1: the texts the first table did not cover use an approved co
   assert.equal(css('#sw-update-banner .swub-dismiss', 'color'), '#fff');
   assert.match(HTML, /<mark style="background:rgba\(255,204,0,\.3\);color:var\(--label\);/);   // a highlighted waypoint name
   assert.match(HTML, /<span style="color:var\(--label3\)">→<\/span>/);                       // the rest planner's arrow
-  assert.match(HTML, /aria-label="Remove manual crew"[^>]*;color:var\(--label\);[^>]*>×</);
+  assert.match(HTML, /aria-label="Remove manual crew" class="rest-chip-x">×</);
+  assert.equal(css('.rest-chip-x', 'color'), 'var(--label)');
 });

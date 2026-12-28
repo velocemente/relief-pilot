@@ -42,10 +42,10 @@
     if (!blocks.some(function (b) { return b.tracks.length > 0; }) && !nt.published) return '';   // D85: a published message keeps the card
 
     // ── Render one track row (expand/collapse per track) ─────────────────
-    function renderTrackRow(tr, dir, idx) {
+    function renderTrackRow(tr, dir) {
       var domId = 'nat-track-' + dir + '-' + tr.id;
       var isAssigned = tr.assigned || (tr.id === nt.assignedId && (!nt.assignedDir || nt.assignedDir === dir));   // D85
-      var h = '<div class="notam-group"' + (idx === 0 ? ' style="border-top:none"' : '') + '>';
+      var h = '<div class="notam-group">';
       h += '<div class="notam-group-hdr" onclick="(function(el){';
       h += 'var b=document.getElementById(\'' + domId + '\');';
       h += 'var ch=el.querySelector(\'svg\');';
@@ -57,19 +57,19 @@
       h += esc(trackType) + '\u00a0' + esc(tr.id);
       if (isAssigned) h += ' \u2014 FILED';
       h += '</span>';
-      if (tr.valid) h += '<span style="font-family:var(--font-mono);font-size:13px;color:var(--label3);margin-left:8px">' + esc(tr.valid) + '</span>';
-      h += CHEV;
+      if (tr.valid) h += '<span class="nat-meta" style="color:var(--label3);margin-left:8px">' + esc(tr.valid) + '</span>';
+      h += isAssigned ? CHEV.replace('style="', 'style="transform:rotate(90deg);') : CHEV;   // S2-F30: it starts open
       h += '</div>';
       h += '<div id="' + domId + '" class="notam-group-body" ' + (isAssigned ? '' : 'hidden') + '>';
 
       if (tr.waypoints.length) {
-        h += '<div style="font-family:var(--font-mono);font-size:15px;color:var(--label);line-height:1.8;word-break:break-all">';
+        h += '<div class="nat-route">';
         var wpts = tr.waypoints;
         for (var wi = 0; wi < wpts.length; wi++) {
           var w = wpts[wi];
           var isMatch = navLog && navLog.some(function (n) { return n.wpt === w; });
           h += '<span style="' + (isMatch ? 'color:var(--tint);font-weight:700' : 'color:var(--label)') + '">' + esc(w) + '</span>';
-          if (wi < wpts.length - 1) h += '<span style="color:var(--label3)"> \u2192 </span>';
+          if (wi < wpts.length - 1) h += '<span class="nat-arrow" style="color:var(--label3)"> \u2192 </span>';
         }
         h += '</div>';
       }
@@ -77,7 +77,7 @@
       var meta = [tr.fl, tr.mach].filter(Boolean);
       if (meta.length) {
         h += '<div style="display:flex;gap:16px;margin-top:6px">';
-        meta.forEach(function (m) { h += '<span style="font-family:var(--font-mono);font-size:13px;color:var(--label2)">' + esc(m) + '</span>'; });
+        meta.forEach(function (m) { h += '<span class="nat-meta">' + esc(m) + '</span>'; });
         h += '</div>';
       }
 
@@ -87,14 +87,14 @@
 
     // ── Collapsible inner section builder ────────────────────────────────
     function makeSection(id, label, content, startOpen) {
-      var h = '<div class="notam-group" style="border-top:0.5px solid var(--sep)">';
+      var h = '<div class="notam-group">';
       h += '<div class="notam-group-hdr" onclick="(function(el){';
       h += 'var b=document.getElementById(\'' + id + '\');';
       h += 'var ch=el.querySelector(\'svg\');';
       h += 'if(b.hidden){b.hidden=false;ch.style.transform=\'rotate(90deg)\';}';
       h += 'else{b.hidden=true;ch.style.transform=\'\';}';
       h += '})(this)">';
-      h += '<span class="notam-group-label" style="color:var(--label2);font-size:15px">' + label + '</span>';
+      h += '<span class="notam-group-label">' + label + '</span>';
       h += '<svg style="width:9px;height:14px;flex-shrink:0;margin-left:auto;transition:transform .2s;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round' + (startOpen ? ';transform:rotate(90deg)' : '') + '" viewBox="0 0 9 14"><path d="M1 1l6.5 6L1 13"/></svg>';
       h += '</div>';
       h += '<div id="' + id + '" class="notam-group-body" ' + (startOpen ? '' : 'hidden') + '>';
@@ -109,24 +109,24 @@
     var flightDir = nt.flightDir || 'EAST';
 
     var eastTracksContent = (eastBlk && eastBlk.tracks.length)
-      ? '<div style="padding:0">' + eastBlk.tracks.map(function (tr, i) { return renderTrackRow(tr, 'EAST', i); }).join('') + '</div>'
+      ? '<div style="padding:0">' + eastBlk.tracks.map(function (tr) { return renderTrackRow(tr, 'EAST'); }).join('') + '</div>'
       : (nt.unreadableDirs && nt.unreadableDirs.indexOf('EAST') >= 0)   // D85: a published direction is never "no tracks"; F-3: only with its OFP Alerts line
-        ? '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">Tracks not readable \u2013 see OFP Alerts</div>'   // O-122
-      : '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">No eastbound tracks found.</div>';
+        ? '<div class="nat-note">Tracks not readable \u2013 see OFP Alerts</div>'   // O-122
+      : '<div class="nat-note">No eastbound tracks found.</div>';
 
     var westTracksContent = (westBlk && westBlk.tracks.length)
-      ? '<div style="padding:0">' + westBlk.tracks.map(function (tr, i) { return renderTrackRow(tr, 'WEST', i); }).join('') + '</div>'
+      ? '<div style="padding:0">' + westBlk.tracks.map(function (tr) { return renderTrackRow(tr, 'WEST'); }).join('') + '</div>'
       : (nt.unreadableDirs && nt.unreadableDirs.indexOf('WEST') >= 0)   // D85; F-3: only with its OFP Alerts line
-        ? '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">Tracks not readable \u2013 see OFP Alerts</div>'   // O-122
-      : '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">No westbound tracks found.</div>';
+        ? '<div class="nat-note">Tracks not readable \u2013 see OFP Alerts</div>'   // O-122
+      : '<div class="nat-note">No westbound tracks found.</div>';
 
     var eastCmtContent = nt.eastComments
-      ? '<div style="padding:var(--sp3) var(--sp4)"><pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.65;color:var(--label)">' + esc(nt.eastComments) + '</pre></div>'
-      : '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">No eastbound comments.</div>';
+      ? '<div class="nat-cmts"><pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.65;color:var(--label)">' + esc(nt.eastComments) + '</pre></div>'
+      : '<div class="nat-note">No eastbound comments.</div>';
 
     var westCmtContent = nt.westComments
-      ? '<div style="padding:var(--sp3) var(--sp4)"><pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.65;color:var(--label)">' + esc(nt.westComments) + '</pre></div>'
-      : '<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">No westbound comments.</div>';
+      ? '<div class="nat-cmts"><pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.65;color:var(--label)">' + esc(nt.westComments) + '</pre></div>'
+      : '<div class="nat-note">No westbound comments.</div>';
 
     // Flight direction section starts open; opposite section starts open only
     // when the flight direction section is empty. Comments start collapsed.
@@ -156,7 +156,7 @@
     var tmiLabel = nt.tmi ? ('TMI\u00a0' + esc(nt.tmi)) : '';
     var badgeParts = [filedLabel, tmiLabel].filter(Boolean).join('\u00a0\u00b7\u00a0');
     var outerBadge = badgeParts
-      ? '<span style="font-size:13px;font-weight:700;color:var(--sys-green);font-family:var(--font-mono);letter-spacing:0.02em;margin-left:6px;flex-shrink:0">' + badgeParts + '</span>'
+      ? '<span style="font-size:15px;font-weight:700;color:var(--sys-green);letter-spacing:0;margin-left:6px;flex-shrink:0">' + badgeParts + '</span>'
       : '';
 
     var h = '<div class="subcard">';
@@ -170,7 +170,7 @@
     h += outerBadge;
     h += '</span><svg class="nat-tm-chev" style="width:9px;height:14px;flex-shrink:0;margin-left:auto;transition:transform .2s;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform:rotate(90deg)" viewBox="0 0 9 14"><path d="M1 1l6.5 6L1 13"/></svg>';
     h += '</div>';
-    h += '<div id="nat-tm-body" class="subcard-body" style="padding:0">';
+    h += '<div id="nat-tm-body" class="subcard-body subcard-groups">';
     h += innerContent;
     h += '</div>';
     h += '</div>';

@@ -63,17 +63,14 @@ const CHEV_DN = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" str
 const CHEV_RT = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>`;
 
 function renderBlockList(blocks, fmtZ, fmtDur) {
-  let h = `<div style="display:flex;flex-direction:column;gap:var(--sp2)">`;
+  let h = `<div>`;
   blocks.forEach(b => {
-    h += `<div class="rest-row" style="display:grid;align-items:center;
-            background:var(--fill4);border-radius:var(--r-sm);
-            padding:var(--sp2) var(--sp3)">`;
-    h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--label3);
-            text-transform:uppercase;letter-spacing:0.04em">${esc(b.label)}</span>`;
-    h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--label);
+    h += `<div class="rest-row">`;
+    h += `<span class="rest-head" style="letter-spacing:0.04em">${esc(b.label)}</span>`;
+    h += `<span style="font-size:15px;color:var(--label);
             font-weight:600;white-space:nowrap">
             ${fmtZ(b.startZ)}&thinsp;→&thinsp;${fmtZ(b.endZ)}</span>`;
-    h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--tint);
+    h += `<span style="font-size:15px;color:var(--tint);
             font-weight:600;white-space:nowrap;text-align:right">
             ${fmtDur(b.durationMins)}</span>`;
     h += `</div>`;
@@ -84,25 +81,20 @@ function renderBlockList(blocks, fmtZ, fmtDur) {
 
 function renderBlockColumn(title, blocks, fmtZ, fmtDur) {
   if (!blocks) return '';
-  let h = `<div style="background:var(--fill4);border-radius:var(--r-md);padding:var(--sp3)">`;
+  let h = `<div>`;
   h += `<div style="display:flex;align-items:baseline;justify-content:space-between;
           margin-bottom:var(--sp3)">`;
-  h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--label3);
-          text-transform:uppercase;letter-spacing:0.05em">${title}</span>`;
-  h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--tint);
-          font-weight:600">${fmtDur(blocks[0].durationMins)}</span>`;
+  h += `<span class="rest-head">${title}</span>`;
+  h += `<span style="font-size:15px;color:var(--tint);font-weight:600">${fmtDur(blocks[0].durationMins)}</span>`;
   h += `</div>`;
   blocks.forEach(b => {
-    h += `<div style="border-top:0.5px solid var(--sep);padding:var(--sp2) 0">`;
-    h += `<div style="font-size:var(--type-overline);font-weight:700;color:var(--label3);
-            text-transform:uppercase;letter-spacing:0.04em;margin-bottom:3px">
+    h += `<div class="rest-block">`;
+    h += `<div class="rest-head" style="letter-spacing:0.04em;margin-bottom:3px">
             ${esc(b.label)}</div>`;
     h += `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:4px">`;
-    h += `<span style="font-family:var(--font-mono);font-size:15px;font-weight:600;
-            color:var(--label);white-space:nowrap">
+    h += `<span style="font-size:15px;font-weight:600;color:var(--label);white-space:nowrap">
             ${fmtZ(b.startZ)}&thinsp;→&thinsp;${fmtZ(b.endZ)}</span>`;
-    h += `<span style="font-family:var(--font-mono);font-size:13px;color:var(--label2);
-            white-space:nowrap">${fmtDur(b.durationMins)}</span>`;
+    h += `<span style="font-size:13px;color:var(--label2);white-space:nowrap">${fmtDur(b.durationMins)}</span>`;
     h += `</div></div>`;
   });
   h += `</div>`;
@@ -156,8 +148,7 @@ function renderInflightRestModule() {
 
   // Section 1: Operating crew chips
   h += `<div style="margin-bottom:var(--sp3)">`;
-  h += `<div style="font-size:var(--type-overline);font-weight:700;color:var(--label3);
-          text-transform:uppercase;letter-spacing:0.05em;margin-bottom:var(--sp2)">
+  h += `<div class="rest-head" style="margin-bottom:var(--sp2)">
           Operating Crew</div>`;
   if (!opCrew.length) {
     h += `<div style="font-size:17px;color:var(--label3);margin-bottom:var(--sp2)">No crew parsed — add manually below.</div>`;
@@ -190,33 +181,22 @@ function renderInflightRestModule() {
       }
     }
   } else {
-    h += `<div style="display:flex;flex-wrap:wrap;gap:var(--sp2);margin-bottom:var(--sp2)">`;
+    h += `<div class="rest-crew">`;
     opCrew.forEach((c, opIdx) => {
       const idx = (S.crewMembers || []).indexOf(c);
       const isActive = c.active !== false;
       if (c.manual) {
         // Manual crew: show role + label, × remove button
-        h += `<div style="display:flex;align-items:center;gap:4px;
-                background:var(--fill3);border-radius:20px;padding:4px 6px 4px 12px;
-                min-height:32px;font-size:15px;font-family:var(--font);color:var(--label2)">
-                <span style="font-weight:700">${esc(c.role)}</span>
+        h += `<div class="rest-chip manual">
+                <span>${esc(c.role)}</span>
                 <span>${esc(c.displayName)}</span>
-                <button onclick="removeManualCrew(${idx})" aria-label="Remove manual crew"
-                  style="width:20px;height:20px;border-radius:50%;background:var(--fill);
-                    border:0.5px solid var(--sep);color:var(--label);font-size:15px;
-                    cursor:pointer;display:flex;align-items:center;justify-content:center;
-                    flex-shrink:0;margin-left:2px;line-height:1">×</button>
+                <button onclick="removeManualCrew(${idx})" aria-label="Remove manual crew" class="rest-chip-x">×</button>
               </div>`;
       } else {
         // Parsed crew: tap to toggle active/inactive
         h += `<button onclick="toggleCrewMember(${idx})" aria-label="Toggle ${esc(c.role)}"
-                aria-pressed="${isActive}"
-                style="display:flex;align-items:center;gap:4px;
-                  background:${isActive ? 'var(--tint-bg)' : 'var(--fill3)'};
-                  color:${isActive ? 'var(--tint)' : 'var(--label3)'};
-                  border:none;border-radius:20px;padding:4px 12px;
-                  font-size:15px;font-family:var(--font);cursor:pointer;min-height:32px">
-                <span style="font-weight:700">${esc(c.role)}${c.isSen ? ' ★' : ''}</span>
+                aria-pressed="${isActive}" class="rest-chip${isActive ? ' on' : ''}">
+                <span>${esc(c.role)}${c.isSen ? ' ★' : ''}</span>
                 <span>${esc(c.displayName)}</span>
               </button>`;
       }
@@ -239,21 +219,14 @@ function renderInflightRestModule() {
             style="background:none;border:none;color:var(--label3);font-size:15px;cursor:pointer;padding:2px 6px">Cancel</button>`;
     h += `</div>`;
   } else {
-    h += `<button onclick="openCrewPicker()"
-              style="display:flex;align-items:center;gap:5px;background:none;
-                border:0.5px dashed var(--sep-opaque);border-radius:20px;
-                padding:4px 12px;font-size:15px;font-family:var(--font);
-                color:var(--label3);cursor:pointer;min-height:32px">
+    h += `<button onclick="openCrewPicker()" class="rest-add">
               <span style="font-size:17px;line-height:1">+</span>
               <span>Add Crew</span>
             </button>`;
     if (opCrew.length > 0) {
       if (!S.crewVerified) {
         h += `<span style="font-size:15px;color:var(--label3)">Confirm operating crew</span>`;
-        h += `<button onclick="verifyCrewList()"
-                  style="background:var(--tint-fill);color:#fff;border:none;border-radius:var(--r-sm);
-                    padding:6px 14px;font-size:15px;font-weight:600;cursor:pointer;
-                    min-height:32px;white-space:nowrap">Verify ✓</button>`;
+        h += `<button onclick="verifyCrewList()" class="rest-verify">Verify ✓</button>`;
       } else {
         h += `<svg width="13" height="13" viewBox="0 0 24 24" fill="none"
                 stroke="var(--sys-green)" stroke-width="2.5" stroke-linecap="round">
@@ -270,9 +243,8 @@ function renderInflightRestModule() {
   h += `</div>`;
 
   // Section 2: Rest window
-  h += `<div style="border-top:0.5px solid var(--sep);padding-top:var(--sp3);margin-bottom:var(--sp3)">`;
-  h += `<div style="font-size:var(--type-overline);font-weight:700;color:var(--label3);
-          text-transform:uppercase;letter-spacing:0.05em;margin-bottom:var(--sp2)">
+  h += `<div class="rest-part" style="margin-bottom:var(--sp3)">`;
+  h += `<div class="rest-head" style="margin-bottom:var(--sp2)">
           Rest Window</div>`;
   if (!hasOff) {
     h += `<div style="font-size:17px;color:var(--label3)">Enter OUT or OFF time to calculate.</div>`;
@@ -286,22 +258,20 @@ function renderInflightRestModule() {
       // Basis tag: matches enroute OFF row badge — MANUAL / OFF / OUT+Nm / OUT
       const _offSrc = _off ? _off.source : 'out';
       const basisTag = data.tocBasis === 'manual'
-        ? `<span style="font-size:13px;font-family:var(--font-mono);color:var(--tint);background:var(--tint-bg);border-radius:4px;padding:1px 5px;flex-shrink:0">MANUAL</span>`
+        ? `<span style="font-size:13px;color:var(--tint);background:var(--tint-bg);border-radius:4px;padding:1px 5px;flex-shrink:0">MANUAL</span>`
         : data.tocBasis === 'off'
-        ? `<span style="font-size:13px;font-family:var(--font-mono);color:var(--sys-green);background:rgba(52,199,89,0.12);border-radius:4px;padding:1px 5px;flex-shrink:0">OFF</span>`
-        : `<span style="font-size:13px;font-family:var(--font-mono);color:var(--label3);background:var(--fill3);border-radius:4px;padding:1px 5px;flex-shrink:0">${_offSrc === 'computed' && S.taxiMins ? 'OUT+'+S.taxiMins+'m' : 'OUT'}</span>`;
-      h += `<div style="display:flex;align-items:baseline;gap:var(--sp3);
-              font-family:var(--font-mono);font-size:17px;flex-wrap:wrap">`;
+        ? `<span style="font-size:13px;color:var(--sys-green);background:rgba(52,199,89,0.12);border-radius:4px;padding:1px 5px;flex-shrink:0">OFF</span>`
+        : `<span style="font-size:13px;color:var(--label3);background:var(--fill3);border-radius:4px;padding:1px 5px;flex-shrink:0">${_offSrc === 'computed' && S.taxiMins ? 'OUT+'+S.taxiMins+'m' : 'OUT'}</span>`;
+      h += `<div class="rest-window">`;
       h += `<span style="color:var(--label2);font-size:13px">TOC</span>`;
       // TOC time — tappable to override
-      h += `<span class="ev" role="button" tabindex="0"
-              onclick="openEdit('tocZOverride')"
-              style="font-weight:700;color:${data.tocBasis === 'manual' ? 'var(--tint)' : 'var(--label)'};
-                     text-decoration:${data.tocBasis === 'manual' ? 'underline dotted' : 'none'}">
+      h += `<span class="ev rest-toc" role="button" tabindex="0"
+              onclick="openEdit('tocZOverride')"${data.tocBasis === 'manual' ? `
+              style="color:var(--tint);text-decoration:underline dotted"` : ''}>
               ${data.tocZ.slice(0,2)}:${data.tocZ.slice(2,4)}Z</span>`;
       h += `<span style="color:var(--label3)">→</span>`;
       h += `<span style="font-weight:700;color:var(--label)">${fmtZ(data.restEndZ)}</span>`;
-      h += `<span style="margin-left:auto;font-size:15px;color:var(--label2)">
+      h += `<span class="rest-total">
               ${fmtDur(data.totalMins)} total</span>`;
       h += `</div>`;
       h += `<div style="display:flex;align-items:center;gap:var(--sp2);margin-top:var(--sp1)">${basisTag}`;
@@ -313,34 +283,18 @@ function renderInflightRestModule() {
         h += `<span style="font-size:13px;color:var(--label3)">Enter OFF time for precise TOC</span>`;
       }
       h += `</div>`;
-      h += `<div style="display:flex;align-items:center;gap:var(--sp2);margin-top:var(--sp3)">`;
-      h += `<span style="font-size:15px;color:var(--label3)">Pre-landing</span>`;
-      h += `<button onclick="adjustBuffer(-10)" aria-label="Decrease buffer"
-                style="width:28px;height:28px;border-radius:var(--r-sm);border:0.5px solid var(--sep);
-                  background:var(--fill3);color:var(--label);font-size:20px;font-weight:500;
-                  cursor:pointer;display:flex;align-items:center;justify-content:center">−</button>`;
-      h += `<span class="ev" role="button" tabindex="0" onclick="openEdit('crewRestBuffer')"
-              style="font-family:var(--font-mono);font-size:17px;font-weight:600;color:var(--tint);
-                min-width:52px;text-align:center">${S.crewRestBuffer}min</span>`;
-      h += `<button onclick="adjustBuffer(+10)" aria-label="Increase buffer"
-                style="width:28px;height:28px;border-radius:var(--r-sm);border:0.5px solid var(--sep);
-                  background:var(--fill3);color:var(--label);font-size:20px;font-weight:500;
-                  cursor:pointer;display:flex;align-items:center;justify-content:center">+</button>`;
+      h += `<div class="rest-step">`;
+      h += `<span>Pre-landing</span>`;
+      h += `<button onclick="adjustBuffer(-10)" aria-label="Decrease buffer">−</button>`;
+      h += `<span class="ev" role="button" tabindex="0" onclick="openEdit('crewRestBuffer')">${S.crewRestBuffer}min</span>`;
+      h += `<button onclick="adjustBuffer(+10)" aria-label="Increase buffer">+</button>`;
       h += `</div>`;
       // Gap between periods adjuster row
-      h += `<div style="display:flex;align-items:center;gap:var(--sp2);margin-top:var(--sp3)">`;
-      h += `<span style="font-size:15px;color:var(--label3)">Gap between periods</span>`;
-      h += `<button onclick="adjustGap(-5)" aria-label="Decrease gap"
-                style="width:28px;height:28px;border-radius:var(--r-sm);border:0.5px solid var(--sep);
-                  background:var(--fill3);color:var(--label);font-size:20px;font-weight:500;
-                  cursor:pointer;display:flex;align-items:center;justify-content:center">−</button>`;
-      h += `<span class="ev" role="button" tabindex="0" onclick="openEdit('restGapMins')"
-              style="font-family:var(--font-mono);font-size:17px;font-weight:600;color:var(--tint);
-                min-width:52px;text-align:center">${S.restGapMins}m</span>`;
-      h += `<button onclick="adjustGap(+5)" aria-label="Increase gap"
-                style="width:28px;height:28px;border-radius:var(--r-sm);border:0.5px solid var(--sep);
-                  background:var(--fill3);color:var(--label);font-size:20px;font-weight:500;
-                  cursor:pointer;display:flex;align-items:center;justify-content:center">+</button>`;
+      h += `<div class="rest-step">`;
+      h += `<span>Gap between periods</span>`;
+      h += `<button onclick="adjustGap(-5)" aria-label="Decrease gap">−</button>`;
+      h += `<span class="ev" role="button" tabindex="0" onclick="openEdit('restGapMins')">${S.restGapMins}m</span>`;
+      h += `<button onclick="adjustGap(+5)" aria-label="Increase gap">+</button>`;
       h += `</div>`;
     }
   }
@@ -352,35 +306,25 @@ function renderInflightRestModule() {
     if (data) {
       // Guard: gap setting may exceed rest window, making blocks null
       if (!data.blocks3) {
-        h += `<div style="border-top:0.5px solid var(--sep);padding:var(--sp3)">`;
+        h += `<div class="rest-part" style="padding-bottom:var(--sp3)">`;
         h += `<span style="font-size:15px;color:var(--sys-yellow)">⚠ Gap setting exceeds rest window — reduce gap.</span>`;
         h += `</div>`;
       } else {
       const sv = S.restSchedView === 'quarters' ? 'quarters' : 'halves';
 
-      h += `<div style="border-top:0.5px solid var(--sep);padding-top:var(--sp3)">`;
+      h += `<div class="rest-part">`;
 
       // ── Header row: label + pill switcher (4-pilot only) ──
       h += `<div style="display:flex;align-items:center;gap:var(--sp2);margin-bottom:var(--sp3)">`;
       if (data.operatingCount === 3) {
-        h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--label3);
-                text-transform:uppercase;letter-spacing:0.05em;flex:1">
+        h += `<span class="rest-head" style="flex:1">
                 Schedule — ${fmtDur(data.blocks3[0].durationMins)}/crew</span>`;
       } else {
-        h += `<span style="font-size:var(--type-overline);font-weight:700;color:var(--label3);
-                text-transform:uppercase;letter-spacing:0.05em">Schedule</span>`;
-        h += `<div style="display:flex;background:var(--fill3);border-radius:20px;padding:2px;gap:2px;margin-left:var(--sp2)">`;
-        h += `<button onclick="setRestSchedView('halves')"
-                style="background:${sv==='halves'?'var(--sys-bg2)':'none'};
-                  color:${sv==='halves'?'var(--label)':'var(--label3)'};
-                  border:none;border-radius:18px;padding:3px 10px;font-size:13px;font-weight:${sv==='halves'?'600':'400'};
-                  cursor:pointer;transition:all 0.15s;white-space:nowrap">
+        h += `<span class="rest-head">Schedule</span>`;
+        h += `<div class="rest-seg">`;
+        h += `<button onclick="setRestSchedView('halves')"${sv==='halves'?' class="on"':''}>
                 Halves</button>`;
-        h += `<button onclick="setRestSchedView('quarters')"
-                style="background:${sv==='quarters'?'var(--sys-bg2)':'none'};
-                  color:${sv==='quarters'?'var(--label)':'var(--label3)'};
-                  border:none;border-radius:18px;padding:3px 10px;font-size:13px;font-weight:${sv==='quarters'?'600':'400'};
-                  cursor:pointer;transition:all 0.15s;white-space:nowrap">
+        h += `<button onclick="setRestSchedView('quarters')"${sv==='quarters'?' class="on"':''}>
                 Quarters</button>`;
         h += `</div>`;
       }

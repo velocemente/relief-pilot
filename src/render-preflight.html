@@ -835,7 +835,7 @@ function buildTimelineEventsV2(S, navLog, hasOff, eteDest, ofpText) {
  * BUG 5b fix: label corrected from "E.EXIT" to "E.EXT".
  */
 function renderEtopsExitV2(etaStr) {
-  let h = `<div class="enroute-row" style="align-items:flex-start;padding-top:11px;padding-bottom:11px">`;
+  let h = `<div class="enroute-row">`;
   h += `<span class="enroute-label" style="color:var(--tint)">E.EXT</span>`;
   h += `<div style="display:flex;flex-direction:column;gap:2px">`;
   h += `<span class="enroute-value" style="color:var(--tint)">${etaStr}</span>`;
@@ -850,7 +850,7 @@ function renderEtopsExitV2(etaStr) {
  * BUG 4 fix: label and value use --tint (blue), matching ETOPS styling family.
  */
 function renderEtpEvent(evt, etaStr) {
-  let h = `<div class="enroute-row" style="align-items:flex-start;padding-top:11px;padding-bottom:11px">`;
+  let h = `<div class="enroute-row">`;
   h += `<span class="enroute-label" style="color:var(--tint)">${evt.label || 'ETP'}</span>`;
   h += `<div style="display:flex;flex-direction:column;gap:2px">`;
   h += `<span class="enroute-value" style="color:var(--tint)">${etaStr}</span>`;

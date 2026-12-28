@@ -1065,22 +1065,50 @@ body {
 .parking-pad:focus { border-bottom-color: var(--tint); }
 .parking-pad::placeholder { color: var(--label3); }
 
-/* ── Enroute computed time rows ── */
+/* ── Enroute rows: the label, then the time or waypoint with its smaller lines under it. The OFF row above them has the
+   same two columns ── */
 .enroute-row {
-  display: flex; align-items: center;
-  min-height: 40px; border-top: 0.5px solid var(--sep);
-  gap: var(--sp3);
+  display: flex; align-items: flex-start; position: relative;
+  padding: 9px 0 9px 12px; border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
 }
-.enroute-label {
-  font-size: var(--type-body-sm); color: var(--label2); min-width: 96px; flex-shrink: 0;
+.enroute-row > :first-child { width: 118px; flex: none; }
+.enroute-row.caution::before {   /* PRE-POR, RDA window, POR: an amber edge */
+  content: ''; position: absolute; left: 0; top: -1px; bottom: 0; width: 3px; background: var(--sys-yellow-mark);
 }
-.enroute-value {
-  font-family: var(--font-mono); font-size: 17px; color: var(--label); font-weight: 600;
+.enroute-label { font-size: 17px; line-height: 23px; color: var(--label2); }
+.enroute-value { font-size: 17px; color: var(--label); font-weight: 600; }
+.enroute-times-col .data-row { padding-left: 12px; }
+.enroute-times-col .data-label { width: 110px; min-width: 0; flex: none; }
+.enroute-times-col .field-editable { justify-content: center; }
+.basis-tag {   /* what the OFF time comes from */
+  flex-shrink: 0; padding: 4px var(--sp2); border-radius: var(--r-sm);
+  background: var(--well); color: var(--label2); font-size: 13px; font-variant-numeric: tabular-nums;
 }
-.enroute-value.dim { color: var(--label3); font-weight: 400; }
-.enroute-sub {
-  font-size: var(--type-overline); color: var(--label3); margin-left: auto;
-  font-family: var(--font-mono);
+@media (max-width: 759px) {
+  .enroute-row > :first-child { width: 112px; }
+  .enroute-times-col .data-label { width: 104px; }
+  @media (min-width: 401px) {   /* the times stand beside the scratchpad */
+    .enroute-times-col .data-row { gap: 6px; }
+    .enroute-times-col .data-label { width: 84px; }
+    .enroute-times-col .field-editable { min-width: 70px; padding: 0 6px; }
+    .basis-tag { padding: 4px 5px; }
+  }
+}
+@media (max-width: 560px) {
+  .enroute-times-col .data-row { flex-wrap: wrap; }
+  @media (min-width: 401px) {
+    .enroute-row, .enroute-times-col .data-row { padding-left: var(--sp2); }
+    .enroute-row > :first-child { width: 96px; }
+    .enroute-label { font-size: 15px; }
+    .enroute-times-col .data-label { width: 40px; }
+  }
+}
+@media (max-width: 374px) {
+  .enroute-row, .enroute-times-col .data-row { padding-left: var(--sp2); }
+  .enroute-row > :first-child { width: 88px; }
+  .enroute-label, .enroute-times-col .data-table .data-label { font-size: 15px; }
+  .enroute-times-col .data-label { width: 80px; }
 }
 /* ── Flight header block ── */
 .flt-id {
@@ -1435,12 +1463,29 @@ body {
 /* Track Message heading: the filed track and TMI take a second line, centred, when they do not fit beside the title;
    the arrow stays on the first. The heading reaches under the arrow (13 px: its 9 and the gap) so that the second line
    has the full width; the 13 px on each side of the track keep it clear of the arrow on the first line */
+.nat-tm-chev { color: var(--label3); }
 .nat-tm-head { display: contents; }
 @media (max-width: 560px) {
   .nat-tm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-right: -13px; }
   .nat-tm-head > span + span { margin: 0 auto !important; padding: 0 13px; }
   .nat-tm-head > span:first-child:not(:last-child) { margin-right: -7px; }
   .nat-tm-header .nat-tm-chev { align-self: flex-start; margin-top: 1px; }
+}
+/* Track Message card: a direction's row opens its tracks, a track's row its route */
+#nat-tm-body > .notam-group { border-top: 1px solid var(--line); }
+#nat-tm-body .notam-group-body { padding: 0 0 var(--sp2); }
+#nat-tm-body .notam-group-body .notam-group { border-top: none; }
+#nat-tm-body .notam-group-body .notam-group-hdr { padding: 0 10px; border-radius: 10px; }
+#nat-tm-body .notam-group-body .notam-group-label { font-size: 15px; }
+#nat-tm-body .notam-group-body .notam-group-body { padding: 4px 10px 10px 32px; }
+.nat-note { padding: 4px 10px 10px; font-size: 15px; color: var(--label3); }
+.nat-cmts { padding: 4px 6px 10px; }   /* a line of 80 characters stands on one line at 820 px */
+.nat-route { font-size: 15px; line-height: 1.7; font-variant-numeric: tabular-nums; }
+.nat-route > span:not(.nat-arrow) { white-space: nowrap; }   /* no break inside a waypoint */
+.nat-meta { font-size: 13px; color: var(--label2); font-variant-numeric: tabular-nums; }
+@media (max-width: 440px) {
+  #nat-tm-body .notam-group-body .notam-group-hdr { padding: 0 6px; }
+  #nat-tm-body .notam-group-body .notam-group-body { padding: 4px 6px 10px 28px; }
 }
 .curfew-row {
   display: flex; align-items: baseline; gap: var(--sp3);
@@ -2005,7 +2050,10 @@ body {
 
 /* ── Enroute split layout: times left, scratchpad right ── */
 .enroute-split {
-  display: flex; gap: var(--sp3); min-height: 200px;
+  display: flex; gap: 28px; min-height: 200px;
+}
+@media (max-width: 759px) {
+  .enroute-split { gap: var(--sp4); }
 }
 .enroute-times-col {
   flex: 1; min-width: 0;
@@ -2016,7 +2064,7 @@ body {
 /* Narrow / Slide Over: stack times above scratchpad so neither is squeezed */
 @media (max-width: 400px) {
   .enroute-split {
-    flex-direction: column;
+    flex-direction: column; gap: var(--sp3);
     min-height: unset;
   }
   .enroute-scratch-col {
@@ -2024,6 +2072,10 @@ body {
   }
   /* Narrow: show rest inside the split (below scratchpad), hide outer copy */
   .rest-module-narrow  { display: block; margin-top: var(--sp3); }
+  .rest-module-narrow .subcard {   /* a part of the card it stands in, not a card in a card */
+    margin: 0; border-radius: 0; border-top: 1px solid var(--line); background: none; box-shadow: none;
+  }
+  .rest-module-narrow .subcard-header, .rest-module-narrow .subcard-body { padding-left: 0; padding-right: 0; }
   .rest-module-regular { display: none; }
   /* 4-pilot schedule: stack halves above quarters in narrow mode */
   .rest-4pilot-grid { flex-direction: column; }
@@ -2047,8 +2099,82 @@ body {
   .rest-module-narrow  { display: none; }
   .rest-module-regular { display: block; }
 }
+/* ── Inflight Rest card ── */
+#inflightRestCard { font-variant-numeric: tabular-nums; }
+.rest-part { border-top: 1px solid var(--line); padding-top: var(--sp3); }
+.rest-head {
+  font-size: var(--type-overline); font-weight: 700; color: var(--label2);
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+/* the crew: one box each, four in a row, two below 760 px */
+.rest-crew { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp2); margin-bottom: var(--sp2); }
+.rest-chip {
+  display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 44px; padding: 4px 10px;
+  background: var(--fill3); border: 1px solid var(--edge); border-radius: var(--r-md);
+  font: 15px var(--font); color: var(--label3); text-align: left; cursor: pointer;
+}
+.rest-chip.on { background: var(--tint-bg); border-color: var(--tint); color: var(--tint); }
+.rest-chip.manual { padding: 4px 6px 4px 12px; background: var(--well); color: var(--label2); cursor: auto; }
+.rest-chip > span:first-child { flex: none; font-weight: 700; }
+.rest-chip > span + span { min-width: 0; overflow-wrap: anywhere; }
+.rest-chip-x {
+  width: 28px; height: 28px; flex-shrink: 0; margin-left: auto;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--fill); border: 0.5px solid var(--edge); border-radius: 50%;
+  color: var(--label); font-size: 15px; line-height: 1; cursor: pointer;
+}
+.rest-add {
+  display: flex; align-items: center; gap: 5px; min-height: 40px; padding: 4px 12px;
+  background: none; border: 1px dashed var(--edge); border-radius: var(--r-md);
+  font: 15px var(--font); color: var(--label2); cursor: pointer;
+}
+.rest-verify {
+  min-height: 40px; padding: 6px 14px;
+  background: var(--tint-fill); color: #fff; border: none; border-radius: var(--r-md);
+  font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+/* the rest window: TOC in a box, two values with − and + */
+.rest-window { display: flex; align-items: center; gap: var(--sp3); flex-wrap: wrap; font-size: 17px; }
+.rest-toc {
+  padding: 7px 12px; background: var(--well); border: 1px solid var(--edge); border-radius: var(--r-md);
+  color: var(--label); font-weight: 700;
+}
+.rest-total { margin-left: auto; font-size: 15px; color: var(--label2); }
+.rest-step { display: flex; align-items: center; gap: var(--sp2); margin-top: var(--sp3); }
+.rest-step > span:first-child { width: 160px; font-size: 15px; color: var(--label); }
+.rest-step > button {
+  width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+  background: var(--well); border: 1px solid var(--edge); border-radius: var(--r-md);
+  color: var(--label); font-size: 20px; font-weight: 500; cursor: pointer;
+}
+.rest-step > .ev {
+  min-width: 64px; border: none; text-align: center;
+  font-size: 17px; font-weight: 600; color: var(--tint);
+}
+/* Halves / Quarters */
+.rest-seg { display: flex; gap: 2px; margin-left: var(--sp2); padding: 3px; background: var(--bar); border-radius: 20px; }
+.rest-seg > button {
+  min-height: 34px; padding: 0 var(--sp4); background: none; border: none; border-radius: 18px;
+  font-size: 15px; font-weight: 400; color: var(--label2); white-space: nowrap; cursor: pointer; transition: all 0.15s;
+}
+.rest-seg > button.on { background: var(--lift); color: var(--label); font-weight: 600; box-shadow: 0 1px 3px rgba(18,37,75,.22); }
+.rest-block { border-top: 1px solid var(--line); padding: var(--sp2) 0; }
+@media (max-width: 759px) {
+  .rest-crew { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 440px) {
+  .rest-step > span:first-child { width: auto; flex: 1; }
+  .rest-step > .ev { min-width: 58px; }
+}
+@media (max-width: 400px) {
+  .rest-add { margin-right: 45%; }   /* "Confirm operating crew" and Verify start their own line together */
+  .rest-total { flex: 1 0 100%; margin-left: 0; text-align: center; }
+}
 /* 3-pilot schedule rows (D-TBD-2b-10): label, times, length; up to 400 px the label is on its own line above, as in the 4-pilot view (D-TBD-2b-12) */
-.rest-row { grid-template-columns: 52px 1fr auto; gap: var(--sp3); }
+.rest-row {
+  display: grid; align-items: center; grid-template-columns: 52px 1fr auto; gap: var(--sp3);
+  padding: var(--sp2) 0; border-top: 1px solid var(--line);
+}
 .rest-row > :first-child { white-space: nowrap; }
 @media (max-width: 400px) {
   .rest-row { grid-template-columns: 1fr auto; gap: 3px 6px; }
@@ -2062,8 +2188,8 @@ body {
 }
 .enroute-scratchpad {
   flex: 1; width: 100%; min-height: 180px; resize: none;
-  background: var(--fill4); color: var(--label);
-  border: 1px solid var(--border-interactive); border-radius: var(--r-md);
+  background: var(--sys-bg2); color: var(--label);
+  border: 1px solid var(--edge); border-radius: var(--r-md);
   padding: var(--sp3);
   font-family: var(--font); font-size: var(--type-body-sm); line-height: 1.6;
   outline: none; -webkit-appearance: none;
@@ -2071,11 +2197,11 @@ body {
   touch-action: none;
   pointer-events: auto;
 }
-.enroute-scratchpad:focus { border-color: var(--tint); background: var(--sys-bg2); }
+.enroute-scratchpad:focus { border-color: var(--tint); }
 .enroute-scratchpad::placeholder { color: var(--label3); }
 .enroute-scratch-label {
-  font-size: var(--type-overline); font-weight: 700; color: var(--label3);
-  text-transform: uppercase; letter-spacing: 0.06em;
+  font-size: var(--type-overline); font-weight: 700; color: var(--label2);
+  text-transform: uppercase; letter-spacing: 0.05em;
   margin-bottom: var(--sp2);
 }
 
