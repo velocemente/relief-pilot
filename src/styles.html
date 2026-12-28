@@ -2197,7 +2197,7 @@ body {
   .rest-step > .ev { min-width: 58px; }
 }
 @media (max-width: 400px) {
-  .rest-add { margin-right: 45%; }   /* "Confirm operating crew" and Verify start their own line together */
+  .rest-add { flex-shrink: 0; margin-right: calc(100% - 120px); }   /* alone on its line: "Confirm operating crew" and Verify, or the tick, "confirmed" and Edit, start the next together */
   .rest-total { flex: 1 0 100%; margin-left: 0; text-align: center; }
 }
 /* 3-pilot schedule rows (D-TBD-2b-10): label, times, length; up to 400 px the label is on its own line above, as in the 4-pilot view (D-TBD-2b-12) */
