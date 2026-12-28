@@ -16,7 +16,7 @@ function buildAirportCards() {
     const status = evalAirport(apt.icao, apt.eta, data.notams, data.weather, apt.wxWindow, apt.role, S.acftType);
     const sc = {green:'g',yellow:'y',red:'r',unknown:'u'}[status.color];
     const sl = {green:'CLEAR',yellow:'REVIEW',red:'ALERT',unknown:'NO DATA'}[status.color];
-    const dotColor = {green:'var(--sys-green)',yellow:'var(--sys-yellow-mark)',red:'var(--sys-red)',unknown:'var(--label3)'}[status.color];
+    // The status mark (.apt-status-indicator) takes its shape and colour from the card's class st-g / st-y / st-r / st-u.
     const etaDisplay = apt.role === 'ORIG'
       ? (apt.depTime ? `DEP ${apt.depTime}Z` : '')
       : (apt.eta    ? `ETA ${apt.eta}Z`      : '');
@@ -52,11 +52,11 @@ function buildAirportCards() {
     }
 
     const card = document.createElement('div');
-    card.className = 'apt-card section';
+    card.className = `apt-card section st-${sc}`;
     card.id = `apc-${apt.icao}`;
     card.innerHTML = `
       <div class="apt-card-header" onclick="toggleAptInputs('${apt.icao}')" aria-expanded="false" role="button">
-        <div class="apt-status-indicator" style="background:${dotColor}"></div>
+        <div class="apt-status-indicator"></div>
         <div class="apt-card-titles">
           ${causeLbl ? '<div class="apt-cause-row">' : ''}<div class="${['apt-card-icao', _aptAlertMark(apt.icao, status.color, cf.color)].filter(Boolean).join(' ')}">${apt.icao}</div>${causeLbl ? `<span>${causeLbl}</span></div>` : ''}
           <div class="apt-card-role">${apt.role}</div>
@@ -150,8 +150,8 @@ function refreshAptCard(icao) {
   const status = evalAirport(icao, apt.eta, data.notams, data.weather, apt.wxWindow, apt && apt.role, S.acftType);   // DEF-TBD-4-1: the OFP weather window, as built
   const sc = {green:'g',yellow:'y',red:'r',unknown:'u'}[status.color];
   const sl = {green:'CLEAR',yellow:'REVIEW',red:'ALERT',unknown:'NO DATA'}[status.color];
-  const dotColor={green:'var(--sys-green)',yellow:'var(--sys-yellow-mark)',red:'var(--sys-red)',unknown:'var(--label3)'}[status.color];
-  card.querySelector('.apt-status-indicator').style.background = dotColor;
+  // the status mark: the card's class, from the same status as the badge (as buildAirportCards)
+  card.classList.remove('st-g', 'st-y', 'st-r', 'st-u'); card.classList.add(`st-${sc}`);
   let badge = card.querySelector('.apt-badge'), next = badge.nextElementSibling; if (next && next.classList.contains('apt-badge')) badge = next;   // F-80: the status badge (an EWINS airport draws its EWINS badge first)
   badge.className = `apt-badge ${sc}`; badge.textContent = sl;
   const issuesList = document.getElementById(`api-${icao}`);

@@ -1,0 +1,110 @@
+'use strict';
+/**
+ * Sprint 2c PR 2 (the common look), acceptance criterion 4.
+ *
+ * Status shapes (rule 6): red an octagon, amber a triangle, green a round dot, no data a ring. Positive: each status draws
+ * its own shape, on the airport card, in NOTES and in Descent. Negative: never another's, and a mark without a status
+ * draws nothing. (The airport card after typing, also with EWINS: TC-198-015 and TC-198-016, card-refresh.test.js.)
+ *
+ * All flights, airports (XXX_ and ZZQ_) and NOTAM numbers are SYNTHETIC. All times are UTC.
+ */
+const test   = require('node:test');
+const assert = require('node:assert/strict');
+const fs     = require('fs');
+const path   = require('path');
+const vm     = require('vm');
+const { loadApp } = require('../harness');
+
+const HTML = fs.readFileSync(process.env.PB_INDEX_HTML || path.resolve(__dirname, '..', '..', 'index.html'), 'utf8');
+const CSS  = HTML.slice(HTML.indexOf('<style>'), HTML.indexOf('</style>')).replace(/\/\*[\s\S]*?\*\//g, '');
+const run  = (app, code) => vm.runInContext(code, app.sandbox);
+
+// ══ The shapes, read from the style sheet ═════════════════════════════════════
+// Every rule that draws a ::before of a status mark: { selector: declarations }.
+const MARKS = {};
+for (const [, sels, body] of CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+  for (const sel of sels.split(',').map(s => s.trim()))
+    if (/(apt-dot|notam-dot|apt-status-indicator)[^ ]*::/.test(sel)) (MARKS[sel] = MARKS[sel] || []).push(body);
+const shapeOf = body => {
+  const at = (body.match(/clip-path:\s*polygon\(([^)]*)\)/) || [])[1];
+  if (at) return { 3: 'triangle', 8: 'octagon' }[at.split(',').length];
+  if (!/border-radius:\s*50%/.test(body)) return 'square';
+  return /background:/.test(body) ? 'round dot' : /border:\s*2px solid/.test(body) ? 'ring' : 'nothing';
+};
+const colourOf = body => (body.match(/(?:background|border):[^;]*var\((--[\w-]+)\)/) || [])[1];
+const CARD = c => `.st-${c} > .apt-card-header .apt-status-indicator::before`;
+const WANT = {
+  '.apt-dot.red::before':    ['octagon', '--sys-red'],          '.notam-dot.r::before': ['octagon', '--sys-red'],          [CARD('r')]: ['octagon', '--sys-red'],
+  '.apt-dot.yellow::before': ['triangle', '--sys-yellow-mark'], '.notam-dot.y::before': ['triangle', '--sys-yellow-mark'], [CARD('y')]: ['triangle', '--sys-yellow-mark'],
+  '.apt-dot.green::before':  ['round dot', '--sys-green'],      '.notam-dot.g::before': ['round dot', '--sys-green'],      [CARD('g')]: ['round dot', '--sys-green'],
+  [CARD('u')]: ['ring', '--label3'],
+  '.notam-dot.b::before': ['round dot', '--tint'],              // Company Remarks: not a status
+};
+test('S2c criterion 4: each status has its own shape and colour; NEGATIVE: one rule each, and a mark with no status class draws nothing', () => {
+  assert.deepEqual(Object.keys(MARKS).sort(), Object.keys(WANT).sort(), 'no other rule draws a mark');
+  for (const [sel, want] of Object.entries(WANT)) {
+    assert.equal(MARKS[sel].length, 1, `${sel}: one rule`);
+    assert.deepEqual([shapeOf(MARKS[sel][0]), colourOf(MARKS[sel][0])], want, sel);
+  }
+  // The element itself has no ground: without a status class there is no mark, not a green one.
+  const base = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, s]) => s.split(',').some(x => /(apt-dot|notam-dot|apt-status-indicator)$/.test(x.trim())));
+  assert.ok(base.length >= 1);
+  base.forEach(([, s, b]) => assert.ok(!/background|border/.test(b), `no ground: ${s.trim()}`));
+});
+
+// ══ The marks drawn ═══════════════════════════════════════════════════════════
+// One airport, DEST XXXD, ETA 1500Z, in a given state.
+const TAF = v => `TAF XXXD 081100Z 0812/0918 27010KT ${v}`;
+const CLSD = '- XXXD A0001/26 08MAR0000-10MAR2359\nRWY 09L/27R CLSD\n';
+const FINE = TAF('9999 SCT040');
+const STATES = [
+  ['clear', { weather: FINE }, 'green'],
+  ['weather, amber', { weather: TAF('4SM BKN015') }, 'yellow'],
+  ['weather, red', { weather: TAF('1/2SM FG OVC002') }, 'red'],
+  ['NOTAM, red', { weather: FINE, notams: CLSD }, 'red'],
+  ['curfew, amber', { weather: FINE, curfew: 'CURFEW 1645Z-1800Z' }, 'yellow'],
+  ['curfew, red', { weather: FINE, curfew: 'CURFEW 1530Z-1700Z' }, 'red'],
+];
+function flight(data) {
+  const app = loadApp();
+  Object.assign(app.S, { origIcao: 'XXXO', destIcao: 'XXXD', descentAirport: 'XXXD', outZ: '1000', etaDest: '1500', destEtaOffsetMins: 300, altData: [], date: '08 MAR 26' });
+  run(app, 'window._flightDateISO = "2026-03-08"');
+  run(app, 'airportData').XXXD = Object.assign({ notams: '', weather: '', opsNotes: null }, data);
+  return app;
+}
+const dots = h => [...h.matchAll(/<span class="apt-dot ([^"]*)"([^>]*)><\/span>/g)].map(m => [m[1], m[2]]);
+test('S2c criterion 4: Descent and NOTES draw the shape of the airport\'s status, and no other', () => {
+  for (const [what, data, want] of STATES) {
+    const app = flight(data);
+    assert.deepEqual(dots(run(app, 'renderDescentAirportSummary()')), [[want, '']], `Descent, ${what}`);
+    const notes = run(app, 'renderNotesSection()');
+    const line = notes.split('<div class="apt-status-row notes-apt-row">').slice(1).find(l => l.includes('>XXXD<'));
+    assert.ok(line, `NOTES, ${what}: the airport has its line`);
+    assert.deepEqual(dots(line.slice(0, line.indexOf('</div>'))), [[want, '']], `NOTES, ${what}`);
+  }
+});
+
+// The airport card as first drawn: { classes, html }.
+function card(app) {
+  let c = null;
+  const grid = { querySelectorAll: () => [], appendChild: x => { if (x.id === 'apc-XXXD') c = x; } };
+  app.sandbox.document = new Proxy(app.sandbox.document, {
+    get: (t, p) => (p === 'getElementById' ? id => (id === 'airportGrid' ? grid : t.getElementById(id)) : p === 'createElement' ? () => ({}) : t[p]),
+  });
+  run(app, 'buildAirportCards()');
+  return { classes: c.className.split(' '), html: c.innerHTML };
+}
+test('S2c criterion 4: the airport card as first drawn: the shape of its status badge and no other, no data and EWINS included', () => {
+  const C = { green: ['st-g', 'CLEAR'], yellow: ['st-y', 'REVIEW'], red: ['st-r', 'ALERT'], unknown: ['st-u', 'NO DATA'] };
+  const cases = [...STATES.filter(([w]) => !/curfew/.test(w)), ['no data', {}, 'unknown'],
+    ['EWINS, clear', { weather: TAF('1/2SM FG OVC002'), ewinsWeather: FINE, ewinsWindow: '' }, 'green'],
+    ['EWINS, NOTAM red', { weather: FINE, ewinsWeather: FINE, ewinsWindow: '', notams: CLSD }, 'red']];
+  for (const [what, data, want] of cases) {
+    const { classes, html } = card(flight(data));
+    const badges = [...html.matchAll(/<(?:div|span) class="apt-badge ?(\w?)"[^>]*>([^<]*)</g)].map(m => m[2].trim());
+    assert.equal(badges[badges.length - 1], C[want][1], `${what}: premise: the status badge`);
+    assert.equal(badges.length, /EWINS/.test(what) ? 2 : 1, `${what}: premise: the badges`);
+    assert.deepEqual(classes.filter(c => /^st-/.test(c)), [C[want][0]], what);
+    assert.equal(html.split('<div class="apt-status-indicator"></div>').length, 2, `${what}: one mark, no colour written on it`);
+  }
+});

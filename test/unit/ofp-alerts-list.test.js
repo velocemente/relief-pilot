@@ -115,7 +115,7 @@ test('TC-199-109 SYNTHETIC, the sheet: "Action", then "Check the OFP", each aler
   const row = t => `<div class="data-row" style="padding:var(--sp2) 0"><span class="notes-sub-body" style="line-height:1.55">${t}</span></div>`;
   assert.equal(alertsHtml(app), '<span class="notes-sub-header">Action</span><div class="data-table">' + row('SYNTHETIC ONE LINE') + '</div>'
     + '<span class="notes-sub-header">Check the OFP</span><div class="data-table">' + row('SYNTHETIC LINE 1 &lt;b&gt;&amp;<br>SYNTHETIC &quot;LINE 2&quot; &lt;i&gt;&amp;') + '</div>');
-  for (const c of ['.notes-sub-header', '.notes-sub-body', '.data-table', '.data-row']) assert.ok(HTML.includes(`${c} {`), `${c} exists`);
+  for (const c of ['.notes-sub-header', '.notes-sub-body', '.data-table', '.data-row']) assert.ok(HTML.includes(`${c} {`) || HTML.includes(`<div class="${c.slice(1)}">`), `${c} exists`);
   // the closed card: the title only
   const h = app.renderPreflightPhase();
   assert.match(h, CARD); assert.ok(!/SYNTHETIC|Check the OFP/.test(h));

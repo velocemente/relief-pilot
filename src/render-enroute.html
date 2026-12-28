@@ -138,13 +138,13 @@ function renderEnroutePhase() {
 
     let h = `<div class="subcard">`;
     h += `<div class="subcard-header">Route NOTAMs</div>`;
-    h += `<div class="subcard-body" style="padding:0">`;
+    h += `<div class="subcard-body subcard-groups">`;
 
-    filled.forEach(([key, label], idx) => {
+    filled.forEach(([key, label]) => {
       const text  = en[key];
       const domId = `enr-notam-${key}`;
       const isWpt = key === 'waypoint';
-      h += `<div class="notam-group"${idx===0?' style="border-top:none"':''}>`;
+      h += `<div class="notam-group">`;
       h += `<div class="notam-group-hdr" onclick="(function(el){`;
       h += `var b=document.getElementById('${domId}');`;
       h += `var ch=el.querySelector('svg');`;
@@ -155,7 +155,7 @@ function renderEnroutePhase() {
       h += `<span class="notam-group-label">${label} Company NOTAMs</span>${CHEV}`;
       h += `</div>`;
       h += `<div id="${domId}" class="notam-group-body" hidden>`;
-      h += `<pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.55;color:var(--label)">`;
+      h += `<pre style="margin:0 0 0 -22px;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.55;color:var(--label)">`;
       h += isWpt ? highlightWpts(text) : esc(text);
       h += `</pre>`;
       h += `</div>`;

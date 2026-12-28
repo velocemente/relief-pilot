@@ -440,7 +440,7 @@ function renderPreflightPhase() {
   h += `<div class="subcard-header">Departure</div>`;
   h += `<div class="subcard-body">`;
   h += renderAtisParking('Pre');
-  h += `<div class="data-table data-table-lg" style="margin-top:var(--sp2)">`;
+  h += `<div class="data-table data-table-lg">`;
 
   if (S.oeiData && S.oeiData.length) {
     const sel = S.oeiData.find(d => d.rwy === S.oeiSelectedRwy);

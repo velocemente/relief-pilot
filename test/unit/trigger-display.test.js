@@ -493,9 +493,10 @@ test('TC-194-018 redraw while pending (tab switch and back; buildAirportCards): 
 function refreshCard(app, icao) {
   const fakes = withDoc(app);
   const dot = { style: {} }, badge = { className: '', textContent: '' }, list = { innerHTML: null };
-  fakes[`apc-${icao}`] = { querySelector: s => (s === '.apt-status-indicator' ? dot : s === '.apt-badge' ? badge : null) };
+  const classes = new Set(['apt-card', 'section', 'st-g']);   // refreshAptCard sets the status class
+  fakes[`apc-${icao}`] = { classList: { add: c => classes.add(c), remove: (...c) => c.forEach(x => classes.delete(x)) }, querySelector: s => (s === '.apt-status-indicator' ? dot : s === '.apt-badge' ? badge : null) };
   fakes[`api-${icao}`] = list;
-  return { dot, badge, list };
+  return { dot, badge, list, classes };
 }
 test('TC-194-019 F-82: a paste into a pending card (refreshAptCard) keeps the cause drawn open', () => {
   const app = sketch(); page(app);
@@ -725,7 +726,8 @@ test('TC-194-029 the label carries no apt-badge class; refreshAptCard writes the
   const r = refreshCard(app, 'XXXA');
   run(app, 'updateApt')('XXXA', 'weather', TAF_A + ' ');
   assert.deepEqual([r.badge.className, r.badge.textContent], ['apt-badge r', 'ALERT'], 'the status badge, as main writes it');
-  assert.equal(r.dot.style.background, 'var(--sys-red)');
+  assert.deepEqual([...r.classes], ['apt-card', 'section', 'st-r'], 'the status mark: red, and no other status');
+  assert.deepEqual(r.dot.style, {}, 'the mark takes nothing but the class');
 });
 
 // ══ TC-194-030 ══════════════════════════════════════════════════════════════

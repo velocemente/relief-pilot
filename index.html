@@ -82,6 +82,14 @@
   --sys-yellow-bg:    rgba(255,159,10,0.1);
   --sys-red-bg:       rgba(255,55,95,0.1);  /* appDestructive bg */
 
+  /* Values, lines and switches (Sprint 2c) */
+  --well:             #f1f4f9;   /* ground of a value the crew can change */
+  --edge:             #798390;   /* its edge — 3:1 on every ground */
+  --line:             #dfe3eb;   /* thin line between rows */
+  --bar:              #dfe2ea;   /* ground of the phase tabs and other switches */
+  --lift:             #ffffff;   /* the chosen part of a switch */
+  --cardsh:           0 2px 5px rgba(18,37,75,.03), 0 0 0 1px rgba(32,55,102,.03);   /* card edge */
+
   /* Typography — SF Pro stack */
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -132,6 +140,18 @@
   --type-status: 15px;   /* NOTAM, WX, CURFEW, EWINS AUTH, "4-pilot confirmed", CAT II/III runways */
   --type-gate: 17px;     /* Gate / stand box */
   --type-apt: 17px;      /* Airport code in the Descent airport row */
+  /* Briefing page and sheets: the side margin inside the safe area, and the space between cards */
+  --gut: 24px;
+  --gap: 16px;
+}
+@media (min-width: 1048px) {   /* the content stays 1000 px wide, in the middle of what the safe areas leave */
+  :root { --gut: max(24px, calc((100vw - var(--sal) - var(--sar) - 1000px) / 2)); }
+}
+@media (max-width: 759px) {
+  :root { --gut: 16px; }
+}
+@media (max-width: 550px) {
+  :root { --gut: 12px; --gap: 12px; }
 }
 @media (max-width: 440px) {
   :root { --type-status: 13px; --type-gate: 15px; }
@@ -169,6 +189,12 @@
     --sys-green-bg:     rgba(48,209,88,0.15);
     --sys-yellow-bg:    rgba(255,159,10,0.12); /* appWarning bg */
     --sys-red-bg:       rgba(255,55,95,0.15); /* appDestructive bg */
+    --well:             #2c2c2e;
+    --edge:             #818897;
+    --line:             #38383a;
+    --bar:              #282b33;
+    --lift:             #4a4d57;
+    --cardsh:           none;
     --brand-navy-adaptive: #6ea8e8; /* legible on dark bg — desaturated blue */
     --brand-gold:          #d4ab12; /* slightly brighter gold for dark mode */
   }
@@ -188,6 +214,8 @@ html[data-theme="light"] {
   --sys-green: #007049; --sys-yellow: #946200; --sys-yellow-mark: #c07a00; --sys-orange: #b34700; --sys-red: #BB2336;
   --sys-green-bg: rgba(52,199,89,0.1); --sys-yellow-bg: rgba(255,159,10,0.1);
   --sys-red-bg: rgba(255,55,95,0.1);
+  --well: #f1f4f9; --edge: #798390; --line: #dfe3eb; --bar: #dfe2ea; --lift: #ffffff;
+  --cardsh: 0 2px 5px rgba(18,37,75,.03), 0 0 0 1px rgba(32,55,102,.03);
   --brand-navy-adaptive: #002D62;
 }
 html[data-theme="dark"] {
@@ -202,6 +230,7 @@ html[data-theme="dark"] {
   --sys-green: #30d158; --sys-yellow: #FF9F0A; --sys-yellow-mark: #FF9F0A; --sys-orange: #ff8a3d; --sys-red: #FF848E;
   --sys-green-bg: rgba(48,209,88,0.15); --sys-yellow-bg: rgba(255,159,10,0.12);
   --sys-red-bg: rgba(255,55,95,0.15);
+  --well: #2c2c2e; --edge: #818897; --line: #38383a; --bar: #282b33; --lift: #4a4d57; --cardsh: none;
   --brand-navy-adaptive: #6ea8e8; --brand-gold: #d4ab12;
 }
 /* cell-icon hardcoded colours for manual dark override */
@@ -397,7 +426,7 @@ body {
    GROUPED TABLE SECTIONS — iOS UITableView.Style.grouped
    ═══════════════════════════════════════════════════════ */
 .section {
-  margin-bottom: var(--sp5);
+  margin-bottom: var(--sp4);
 }
 .section-header {
   font-family: var(--font);
@@ -416,6 +445,7 @@ body {
   background: var(--sys-grouped2);
   border-radius: var(--r-lg);
   overflow: hidden;
+  box-shadow: var(--cardsh);
 }
 .cell {
   display: flex; align-items: center;
@@ -589,8 +619,8 @@ body {
 .dz-sub { font-size: 15px; color: var(--label2); text-align: center; line-height: 1.4; }
 
 .callout {
-  background: var(--tint-bg);
-  border-radius: var(--r-md);
+  background: linear-gradient(var(--tint-bg), var(--tint-bg)), var(--sys-bg2);
+  border-radius: var(--r-lg);
   padding: var(--sp3) var(--sp4);
   display: flex; gap: var(--sp3); align-items: flex-start;
 }
@@ -701,7 +731,7 @@ body {
 /* ═══════════════════════════════════════════════════════
 /* ── Flight screen: unified tab container ── */
 #screen-flight {
-  background: var(--sys-bg2);
+  background: var(--sys-grouped);
   display: flex; flex-direction: column;
 }
 #screen-flight .nav-bar {
@@ -760,6 +790,7 @@ body {
 .flight-panel.active {
   display: flex;
 }
+#fpanel-ofp { background: var(--sys-bg2); }   /* the OFP page keeps its ground */
 /* briefing-outer and briefing-scroll live inside the note panel */
 .flight-panel .briefing-outer {
   flex: 1; min-height: 0;
@@ -940,10 +971,10 @@ body {
 }
 .briefing-scroll {
   flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
-  padding: var(--sp4)
-    calc(var(--sar) + var(--sp5))
+  padding: var(--sp2)
+    calc(var(--sar) + var(--gut))
     calc(var(--sab) + var(--sp10))
-    calc(var(--sal) + var(--sp5));
+    calc(var(--sal) + var(--gut));
 }
 
 /* ── Phase tab pills ── */
@@ -969,15 +1000,20 @@ body {
   background: var(--sys-bg2);
   border-radius: var(--r-lg);
   overflow: hidden;
-  margin-bottom: var(--sp4);
-  box-shadow: var(--shadow-sm);
+  margin-bottom: var(--gap);
+  box-shadow: var(--cardsh);
 }
 .subcard-header {
-  font-size: var(--type-overline); font-weight: 700; color: var(--label3);
-  text-transform: uppercase; letter-spacing: 0.06em;
-  padding: var(--sp3) var(--sp4) var(--sp2);
+  font-size: var(--type-caption); font-weight: 700; color: var(--label);
+  text-transform: uppercase; letter-spacing: 0.035em;
+  padding: var(--sp3) var(--sp4) 6px;
 }
-.subcard-body { padding: 0 var(--sp4) var(--sp3); }
+.subcard-body { padding: 0 var(--sp4) var(--sp2); }
+.subcard-groups { padding-bottom: 6px; }   /* a card that holds only rows that open (Route NOTAMs, Track Message) */
+@media (max-width: 440px) {
+  .subcard-header { padding: 10px var(--sp3) var(--sp1); }
+  .subcard-body { padding: 0 var(--sp3) 6px; }
+}
 
 /* ── Arrival ATIS row ── */
 .atis-row {
@@ -1207,9 +1243,6 @@ body {
   margin-left: auto;
 }
 /* ── Data rows (Block/MIN/FRES/GA) ── */
-.data-table {
-  margin: var(--sp4) 0;
-}
 /* 10% larger font variant — used for STAB and fuel sections */
 .data-table-lg .data-label {
   font-size: var(--type-body);
@@ -1218,13 +1251,14 @@ body {
   font-size: var(--type-body);
 }
 .data-row {
-  display: flex; align-items: baseline; gap: var(--sp3);
-  min-height: 32px; align-items: center;
+  display: flex; align-items: center; gap: var(--sp2);
+  min-height: 48px;
 }
 .data-label {
-  font-size: 17px; color: var(--label); min-width: 60px; font-weight: 400;
+  font-size: 17px; color: var(--label); min-width: 74px; font-weight: 400;
+  flex-shrink: 0; white-space: nowrap;
 }
-.data-value { font-size: 17px; font-family: var(--font-mono); }
+.data-value { font-size: 17px; font-family: var(--font); font-variant-numeric: tabular-nums; }
 /* ── Fuel & Weight: two columns; up to 440 px as wide as their content, so no weight is cut at the card edge ── */
 .fw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp4); align-items: start; }
 .fw-ballast { padding: var(--sp2) var(--sp3); }
@@ -1244,12 +1278,17 @@ body {
 .data-value.c-green  { color: var(--sys-green); font-weight: 600; }
 .data-value.c-yellow { color: var(--sys-yellow); font-weight: 600; }
 .data-value.c-red    { color: var(--sys-red);    font-weight: 600; }
+/* A value the crew can change stands in a box */
 .field-editable {
-  border-bottom: 1.5px solid var(--tint);
-  padding-bottom: 1px;
-  cursor: pointer;
+  min-width: 102px; min-height: 40px; padding: 0 13px; justify-content: flex-end;
+  background: var(--well); border: 1px solid var(--edge); border-radius: var(--r-md);
+  font-weight: 600;
 }
 .field-editable:active { opacity: 0.6; }
+@media (max-width: 440px) {
+  .data-label { min-width: 56px; }
+  .field-editable { min-width: 68px; padding: 0 var(--sp2); }
+}
 /* ── Divider ── */
 .note-rule {
   height: 0.5px; background: var(--sep); margin: var(--sp4) 0;
@@ -1289,12 +1328,28 @@ body {
 .apt-status-row + .apt-status-row {
   border-top: none;
 }
-.apt-dot {
-  width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+/* ── Status shapes: red an octagon, amber a triangle, green a round dot, no data a ring; blue (Company Remarks) a
+   round dot. Each shape hangs on its own status class: a mark without one draws nothing, never another status ── */
+.apt-dot, .notam-dot, .apt-status-indicator {
+  position: relative; width: 14px; height: 14px; flex-shrink: 0; align-self: center;
 }
-.apt-dot.green  { background: var(--sys-green); }
-.apt-dot.yellow { background: var(--sys-yellow-mark); }
-.apt-dot.red    { background: var(--sys-red); }
+.apt-dot.green::before, .notam-dot.g::before, .st-g > .apt-card-header .apt-status-indicator::before {
+  content: ''; position: absolute; inset: 2px; border-radius: 50%; background: var(--sys-green);
+}
+.apt-dot.yellow::before, .notam-dot.y::before, .st-y > .apt-card-header .apt-status-indicator::before {
+  content: ''; position: absolute; inset: 0 0 1px; background: var(--sys-yellow-mark);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.apt-dot.red::before, .notam-dot.r::before, .st-r > .apt-card-header .apt-status-indicator::before {
+  content: ''; position: absolute; inset: 0; background: var(--sys-red);
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+}
+.st-u > .apt-card-header .apt-status-indicator::before {
+  content: ''; position: absolute; inset: 1px; border-radius: 50%; border: 2px solid var(--label3);
+}
+.notam-dot.b::before {
+  content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--tint);
+}
 
 /* Curfew row */
 /* Descent airport card: a long CAT II/III restriction wraps beside its label on a narrow screen */
@@ -1371,8 +1426,8 @@ body {
 .apt-card {
   background: var(--sys-grouped2);
   border-radius: var(--r-lg);
-  overflow: hidden; margin-bottom: var(--sp4);
-  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  box-shadow: var(--cardsh);
 }
 .apt-card-header {
   display: flex; align-items: center; gap: var(--sp3);
@@ -1381,9 +1436,6 @@ body {
   transition: background 0.12s;
 }
 .apt-card-header:active { background: var(--fill3); }
-.apt-status-indicator {
-  width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
-}
 .apt-card-titles { flex: 1; }
 .apt-card-icao { font-size: 17px; font-weight: 600; }
 .apt-card-role { font-size: var(--type-overline); color: var(--label2); text-transform: uppercase; letter-spacing: 0.06em; }
@@ -1427,21 +1479,27 @@ body {
 
 /* ── NOTAM group display in airport card ─────────────────────────── */
 .notam-groups { margin: 0; }
-.notam-group  { border-top: 0.5px solid var(--sep); }
+.notam-group  { border-top: 0.5px solid var(--line); }
 .notam-group:first-child { border-top: none; }
+.subcard-body > .notam-group:first-child { border-top: 1px solid var(--line); }   /* under the card's heading */
 .notam-group-hdr {
   display: flex; align-items: center; gap: var(--sp2);
-  padding: var(--sp2) 0; min-height: 36px;
+  padding: 0 3px 0 0; min-height: 44px;
   cursor: pointer; user-select: none; -webkit-user-select: none;
 }
+.notam-group-hdr > svg { color: var(--label3); }
 .notam-group-label {
-  flex: 1; font-size: 15px; font-weight: 600; color: var(--label);
+  flex: 1; font-size: 17px; font-weight: 600; color: var(--label);
 }
-.notam-group-body { padding: 0 0 var(--sp2) 18px; font-size: 15px; }
+.notam-group-body { padding: 0 0 var(--sp2) 22px; font-size: 15px; }
+.notam-group-body .data-row { align-items: baseline; min-height: 0; padding: var(--sp1) 0 6px; }   /* Dispatch contact */
+@media (max-width: 440px) {
+  .notam-group-label { font-size: 15px; }
+}
 .notam-item { margin: 1px 0; }
 .notam-item-hdr {
   display: flex; align-items: center; gap: var(--sp2);
-  padding: 3px 0; min-height: 32px;
+  padding: 3px 0; min-height: 40px;
   cursor: pointer; user-select: none; -webkit-user-select: none;
 }
 .notam-item-label {
@@ -1450,18 +1508,12 @@ body {
 .notam-raw-text {
   font-family: var(--font-mono); font-size: var(--type-caption); line-height: 1.5;
   color: var(--label2); white-space: pre-wrap; word-break: break-all;
-  background: var(--fill4); border-radius: var(--r-sm);
+  background: var(--well); border-radius: var(--r-md);
   padding: var(--sp2) 6px; margin: 2px 0 var(--sp2);   /* D-TBD-2b-15: a line of 80 characters stands on one line at 820 px */
 }
+.notam-group-body .notam-raw-text { margin-left: -22px; }   /* the full width of the card */
 /* The printed texts that open the pop-out (openRawText); Safari sends their taps to the page only with this */
 .notam-raw-text, [id^="enr-notam-"] > pre { cursor: pointer; }
-.notam-dot {
-  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
-}
-.notam-dot.r { background: var(--sys-red); }
-.notam-dot.y { background: var(--sys-yellow-mark); }
-.notam-dot.g { background: var(--sys-green); }
-.notam-dot.b { background: var(--tint); }
 .notam-chev {
   width: 9px; height: 14px; flex-shrink: 0; color: var(--label3);
   transition: transform 0.18s var(--spring);
@@ -1514,7 +1566,8 @@ body {
 /* ── Alternates screen ────────────────────────────────── */
 .altroute-card {
   background: var(--sys-bg2); border-radius: var(--r-lg);
-  padding: var(--sp4); margin-bottom: var(--sp3);
+  padding: var(--sp2) var(--sp4) var(--sp4); margin-bottom: var(--gap);
+  box-shadow: var(--cardsh);
 }
 .altroute-card-header {
   display: flex; align-items: center; justify-content: space-between;
@@ -1543,7 +1596,8 @@ body {
 /* ── ETP coordinate points (bottom of Alternates tab) ── */
 .etp-section {
   background: var(--sys-bg2); border-radius: var(--r-lg);
-  padding: var(--sp4); margin-bottom: var(--sp3);
+  padding: var(--sp2) var(--sp4) var(--sp4); margin-bottom: var(--gap);
+  box-shadow: var(--cardsh);
 }
 .etp-section-title {
   font-size: var(--type-overline); font-weight: 700; color: var(--label3);
@@ -16379,7 +16433,7 @@ function renderPreflightPhase() {
   h += `<div class="subcard-header">Departure</div>`;
   h += `<div class="subcard-body">`;
   h += renderAtisParking('Pre');
-  h += `<div class="data-table data-table-lg" style="margin-top:var(--sp2)">`;
+  h += `<div class="data-table data-table-lg">`;
 
   if (S.oeiData && S.oeiData.length) {
     const sel = S.oeiData.find(d => d.rwy === S.oeiSelectedRwy);
@@ -16972,13 +17026,13 @@ function renderEnroutePhase() {
 
     let h = `<div class="subcard">`;
     h += `<div class="subcard-header">Route NOTAMs</div>`;
-    h += `<div class="subcard-body" style="padding:0">`;
+    h += `<div class="subcard-body subcard-groups">`;
 
-    filled.forEach(([key, label], idx) => {
+    filled.forEach(([key, label]) => {
       const text  = en[key];
       const domId = `enr-notam-${key}`;
       const isWpt = key === 'waypoint';
-      h += `<div class="notam-group"${idx===0?' style="border-top:none"':''}>`;
+      h += `<div class="notam-group">`;
       h += `<div class="notam-group-hdr" onclick="(function(el){`;
       h += `var b=document.getElementById('${domId}');`;
       h += `var ch=el.querySelector('svg');`;
@@ -16989,7 +17043,7 @@ function renderEnroutePhase() {
       h += `<span class="notam-group-label">${label} Company NOTAMs</span>${CHEV}`;
       h += `</div>`;
       h += `<div id="${domId}" class="notam-group-body" hidden>`;
-      h += `<pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.55;color:var(--label)">`;
+      h += `<pre style="margin:0 0 0 -22px;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.55;color:var(--label)">`;
       h += isWpt ? highlightWpts(text) : esc(text);
       h += `</pre>`;
       h += `</div>`;
@@ -17899,7 +17953,7 @@ function renderDescentAirportSummary() {
 
   // Summary row
   h += `<div class="apt-status-row desc-apt-row" style="min-height:44px;align-items:center;flex-wrap:nowrap">`;
-  h += `<span class="apt-dot ${dotCls}" style="flex-shrink:0;margin-top:0"></span>`;
+  h += `<span class="apt-dot ${dotCls}"></span>`;
   h += `<span style="font-weight:600;font-family:var(--font-mono);font-size:var(--type-apt);min-width:44px">${esc(selApt.icao)}</span>`;
   if (badges.length) {
     h += `<span style="color:var(--label3);margin:0 3px">·</span>`;
@@ -18243,7 +18297,7 @@ function buildAptStatusLines() {
     if (curfewLevel)          badges.push(_badge('CURFEW', curfewLevel));
 
     const icaoSpan = `<span style="font-weight:600;min-width:38px;display:inline-block">${apt.icao}</span>`;
-    const dot      = `<span class="apt-dot ${dotCls}" style="flex-shrink:0;margin-top:3px"></span>`;
+    const dot      = `<span class="apt-dot ${dotCls}"></span>`;
 
     const ewinsTag = status.isEwins ? `<span class="ewins-sep" style="color:var(--label3);margin:0 3px">·</span><span style="color:var(--sys-yellow);font-weight:600;font-size:var(--type-status)">EWINS AUTH</span>` : '';
     const label = badges.length
@@ -19370,7 +19424,7 @@ function buildAirportCards() {
     const status = evalAirport(apt.icao, apt.eta, data.notams, data.weather, apt.wxWindow, apt.role, S.acftType);
     const sc = {green:'g',yellow:'y',red:'r',unknown:'u'}[status.color];
     const sl = {green:'CLEAR',yellow:'REVIEW',red:'ALERT',unknown:'NO DATA'}[status.color];
-    const dotColor = {green:'var(--sys-green)',yellow:'var(--sys-yellow-mark)',red:'var(--sys-red)',unknown:'var(--label3)'}[status.color];
+    // The status mark (.apt-status-indicator) takes its shape and colour from the card's class st-g / st-y / st-r / st-u.
     const etaDisplay = apt.role === 'ORIG'
       ? (apt.depTime ? `DEP ${apt.depTime}Z` : '')
       : (apt.eta    ? `ETA ${apt.eta}Z`      : '');
@@ -19406,11 +19460,11 @@ function buildAirportCards() {
     }
 
     const card = document.createElement('div');
-    card.className = 'apt-card section';
+    card.className = `apt-card section st-${sc}`;
     card.id = `apc-${apt.icao}`;
     card.innerHTML = `
       <div class="apt-card-header" onclick="toggleAptInputs('${apt.icao}')" aria-expanded="false" role="button">
-        <div class="apt-status-indicator" style="background:${dotColor}"></div>
+        <div class="apt-status-indicator"></div>
         <div class="apt-card-titles">
           ${causeLbl ? '<div class="apt-cause-row">' : ''}<div class="${['apt-card-icao', _aptAlertMark(apt.icao, status.color, cf.color)].filter(Boolean).join(' ')}">${apt.icao}</div>${causeLbl ? `<span>${causeLbl}</span></div>` : ''}
           <div class="apt-card-role">${apt.role}</div>
@@ -19504,8 +19558,8 @@ function refreshAptCard(icao) {
   const status = evalAirport(icao, apt.eta, data.notams, data.weather, apt.wxWindow, apt && apt.role, S.acftType);   // DEF-TBD-4-1: the OFP weather window, as built
   const sc = {green:'g',yellow:'y',red:'r',unknown:'u'}[status.color];
   const sl = {green:'CLEAR',yellow:'REVIEW',red:'ALERT',unknown:'NO DATA'}[status.color];
-  const dotColor={green:'var(--sys-green)',yellow:'var(--sys-yellow-mark)',red:'var(--sys-red)',unknown:'var(--label3)'}[status.color];
-  card.querySelector('.apt-status-indicator').style.background = dotColor;
+  // the status mark: the card's class, from the same status as the badge (as buildAirportCards)
+  card.classList.remove('st-g', 'st-y', 'st-r', 'st-u'); card.classList.add(`st-${sc}`);
   let badge = card.querySelector('.apt-badge'), next = badge.nextElementSibling; if (next && next.classList.contains('apt-badge')) badge = next;   // F-80: the status badge (an EWINS airport draws its EWINS badge first)
   badge.className = `apt-badge ${sc}`; badge.textContent = sl;
   const issuesList = document.getElementById(`api-${icao}`);

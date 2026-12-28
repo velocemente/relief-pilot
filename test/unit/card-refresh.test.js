@@ -152,22 +152,21 @@ function page(app) {
   return { card: icao => cards.get(`apc-${icao}`) };
 }
 
-// What the crew sees of a card: its markup, with the status dot in the colour it shows (refreshAptCard sets the
-// dot through .style, the build through the style attribute; the small DOM serializes only the attribute), and
-// without the whitespace-only text between the items of the issues list (a flex column: such text is never
+// What the crew sees of a card: its markup, with the card's own classes (its status class st-g / st-y / st-r / st-u
+// gives the status mark its shape and colour), and without the whitespace-only text between the items of the issues list (a flex column: such text is never
 // drawn; the build's template indents the list, refreshAptCard writes it unindented).
 function view(card) {
   const dot = card.querySelector('.apt-status-indicator');
-  const was = dot.getAttribute('style');
-  const shown = dot.style.background || (was.match(/background:([^;]*)/) || [])[1];
-  dot.setAttribute('style', `background:${shown}`);
+  assert.ok(!dot.hasAttribute('style') && !dot.style.background, 'the mark has no colour of its own beside the class');
   const lists = card.querySelectorAll('.apt-issues-list').map(l => [l, l.childNodes]);
   lists.forEach(([l, kids]) => { l.childNodes = kids.filter(n => n instanceof El || /\S/.test(n.text)); });
   const html = card.outerHTML;
   lists.forEach(([l, kids]) => { l.childNodes = kids; });
-  dot.setAttribute('style', was);
   return html;
 }
+// The card's status classes: exactly one, the one of its status (S2c criterion 4: the shape of the mark hangs on it).
+const marks = card => card.className.split(/\s+/).filter(c => /^st-/.test(c));
+const ST = { green: ['st-g'], yellow: ['st-y'], red: ['st-r'], unknown: ['st-u'] };
 // The header's badges, as text and class: [[class, text], …].
 const badges = card => card.querySelectorAll('.apt-badge').map(b => [b.className, b.textContent]);
 // The weather rows: the flat .apt-issue rows of the issues list, as drawn.
@@ -180,11 +179,11 @@ const wxWorst = rows => rows.reduce((w, r) => Math.max(w, RANK[(r.match(/class="
 function type(app, pg, icao, field, value) {
   run(app, 'updateApt')(icao, field, value);
   const card = pg.card(icao);
-  const typed = { html: view(card), badges: badges(card), rows: wxRows(card) };
+  const typed = { html: view(card), marks: marks(card), badges: badges(card), rows: wxRows(card) };
   app.switchFlightTab('airports');
   const b = pg.card(icao);
   assert.notEqual(b, card, 'premise: the tab switch built a new card');
-  const built = { html: view(b), badges: badges(b), rows: wxRows(b) };
+  const built = { html: view(b), marks: marks(b), badges: badges(b), rows: wxRows(b) };
   return { typed, built };
 }
 
@@ -257,6 +256,7 @@ test('TC-198-015 equivalence, not EWINS: every role, with and without an OFP win
       const at = `${a.role} ${i}${a.win ? ' (OFP window)' : ''}, ${what} (${field})`;
       assert.equal(built.badges[built.badges.length - 1][1], LBL[color], `${at}: premise: the built status`);
       assert.equal(typed.html, built.html, `${at}: the typed card is the built card`);
+      assert.deepEqual([typed.marks, built.marks], [ST[color], ST[color]], `${at}: the mark: this status's shape and no other, as typed and as built`);
     }
   }
 });
@@ -287,6 +287,9 @@ test('TC-198-016 equivalence, EWINS: every role, with and without a window; a no
       assert.equal(built.badges[0][1], 'EWINS', `${at}: premise: built with the EWINS badge`);
       if (color) assert.equal(built.badges[built.badges.length - 1][1], LBL[color], `${at}: premise: the built status`);
       assert.equal(typed.html, built.html, `${at}: the typed card is the built card`);
+      // the mark follows the status badge (the last one), never the EWINS badge
+      const status = Object.keys(LBL).find(k => LBL[k] === built.badges[built.badges.length - 1][1]);
+      assert.deepEqual([typed.marks, built.marks], [ST[status], ST[status]], `${at}: the mark: the status's shape and no other, as typed and as built`);
     }
   }
 });
@@ -318,7 +321,7 @@ test('TC-198-018 F-80 negative: a non-EWINS airport has its single badge, writte
   assert.deepEqual(badges(pg.card('ZZRB')), [['apt-badge y', 'REVIEW']], 'red → yellow');
   run(app, 'updateApt')('ZZRB', 'weather', '');
   assert.deepEqual(badges(pg.card('ZZRB')), [['apt-badge u', 'NO DATA']], 'yellow → unknown');
-  assert.equal(pg.card('ZZRB').querySelector('.apt-status-indicator').style.background, 'var(--label3)', 'the dot as main writes it');
+  assert.deepEqual(marks(pg.card('ZZRB')), ['st-u'], 'the mark: the no-data ring, no other status left on the card');
 });
 
 // ══ TC-198-019 ════════════════════════════════════════════════════════════════

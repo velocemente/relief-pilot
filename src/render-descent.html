@@ -193,7 +193,7 @@ function renderDescentAirportSummary() {
 
   // Summary row
   h += `<div class="apt-status-row desc-apt-row" style="min-height:44px;align-items:center;flex-wrap:nowrap">`;
-  h += `<span class="apt-dot ${dotCls}" style="flex-shrink:0;margin-top:0"></span>`;
+  h += `<span class="apt-dot ${dotCls}"></span>`;
   h += `<span style="font-weight:600;font-family:var(--font-mono);font-size:var(--type-apt);min-width:44px">${esc(selApt.icao)}</span>`;
   if (badges.length) {
     h += `<span style="color:var(--label3);margin:0 3px">·</span>`;
@@ -537,7 +537,7 @@ function buildAptStatusLines() {
     if (curfewLevel)          badges.push(_badge('CURFEW', curfewLevel));
 
     const icaoSpan = `<span style="font-weight:600;min-width:38px;display:inline-block">${apt.icao}</span>`;
-    const dot      = `<span class="apt-dot ${dotCls}" style="flex-shrink:0;margin-top:3px"></span>`;
+    const dot      = `<span class="apt-dot ${dotCls}"></span>`;
 
     const ewinsTag = status.isEwins ? `<span class="ewins-sep" style="color:var(--label3);margin:0 3px">·</span><span style="color:var(--sys-yellow);font-weight:600;font-size:var(--type-status)">EWINS AUTH</span>` : '';
     const label = badges.length
