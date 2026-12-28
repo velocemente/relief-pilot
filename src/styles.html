@@ -1278,7 +1278,7 @@ body {
 @media (min-width: 601px) {
   /* where the share button starts, from the page's left margin: beside the callsign, 206 px left of the middle of what the
      safe areas leave, and never on a Flight ID of ten characters */
-  :root { --share-at: max(94px, calc((100vw - var(--sal) - var(--sar)) / 2 - var(--gut) - 206px)); }
+  :root { --share-at: max(92px, calc((100vw - var(--sal) - var(--sar)) / 2 - var(--gut) - 206px)); }
   #briefingStickyHeader {
     display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
     column-gap: var(--sp3); padding-top: 10px;
@@ -1914,15 +1914,15 @@ body {
 .rev-new  { color: var(--label); font-weight: 700; }
 .rev-new.rev-wide { grid-column: 3 / -1; }
 .rev-text { grid-column: 2 / -1; color: var(--label); }
-/* D-TBD-2b-11: no number and no word breaks inside itself on a narrow screen */
+/* D-TBD-2b-11: no number and no word breaks inside itself on a narrow screen; the Original column grows for an old slot time */
 @media (max-width: 480px) {
-  .rev-grid { grid-template-columns: 1fr 70px 76px 66px; column-gap: 4px; padding: var(--sp2) 10px; }
+  .rev-grid { grid-template-columns: 1fr minmax(min-content, 70px) 76px 66px; column-gap: 4px; padding: var(--sp2) 10px; }
 }
 @media (max-width: 470px) {
   .rev-grid { font-size: 13px; }
 }
 @media (max-width: 374px) {
-  .rev-grid { grid-template-columns: 1fr 63px 66px 56px; padding: var(--sp2); }
+  .rev-grid { grid-template-columns: 1fr minmax(min-content, 63px) 66px 56px; padding: var(--sp2); }
 }
 
 /* OEI row of the Departure card: the runway, its procedure and the blue arrow that says the row opens a list */

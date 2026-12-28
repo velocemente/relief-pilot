@@ -174,3 +174,11 @@ test('S2c (rule 6): in NOTES the two times of a curfew stay on one line; text of
   assert.match(run(app, 'renderNotesSection()'), /<span class="curfew-hours">[^\n]*<span class="nb">1530Z-1700Z<\/span>/);
   assert.ok(!/curfew-hours/.test(run(flight({ weather: FINE }), 'renderNotesSection()')), 'NEGATIVE: no curfew, no row');
 });
+
+test('S2c (rule 6): in the change list the old and the new slot time each stay on one line; NEGATIVE: an added slot has no old time, a single time gets no mark', () => {
+  const list = r => run(loadApp(), `renderRevisionChanges(${JSON.stringify({ status: 'changes', rows: [{ group: 'Times', field: 'slotTime', ...r }] })}, 'KGS')`);
+  const both = list({ code: 'changed', old: '1740Z–1755Z', new: '1810Z–1825Z' });
+  assert.ok(both.includes('<span><span class="nb">1740Z–1755Z</span></span><span class="rev-new rev-wide"><span class="nb">1810Z–1825Z</span></span>'), both);
+  assert.ok(list({ code: 'added', old: '', new: '1810Z–1825Z' }).includes('<span>—</span><span class="rev-new rev-wide">Added · <span class="nb">1810Z–1825Z</span></span>'));
+  assert.ok(!list({ code: 'changed', old: 'NOT BEFORE 1627Z', new: 'NOT BEFORE 1700Z' }).includes('class="nb"'));
+});
