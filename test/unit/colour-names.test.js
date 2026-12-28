@@ -118,7 +118,7 @@ test('S2b criterion 4: a CAT II/III restriction is red and at full strength; an 
     Object.assign(app.S, { origIcao: 'XXXO', destIcao: icao, descentAirport: icao, outZ: '1000', etaDest: '1500', altData: [] }, o);
     return run(app, 'renderDescentAirportSummary()');
   };
-  const span = (h, text) => { const m = h.match(new RegExp(`<span style="([^"]*)">${text}`)); assert.ok(m, text); return m[1]; };
+  const span = (h, text) => { const m = h.match(new RegExp(`<span(?: class="desc-cat-label")? style="([^"]*)">${text}`)); assert.ok(m, text); return m[1]; };
   const ok = { XXXD: [{ cat: 'II/III', rwys: '09L' }], KXXX: [{ cat: 'II/III', rwys: '09L' }] };
   const r = card('XXXD', { catIiIiiApproaches: {}, catIiIiiRestrictions: [{ airport: 'XXXD', category: 'III', text: 'SYNTHETIC LIMIT' }] });
   const us = card('KXXX', { catIiIiiApproaches: ok, catIiIiiRestrictions: [] });

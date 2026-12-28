@@ -287,11 +287,12 @@ test('S2b PR 2 and 3, D-TBD-2b-10 and -12: crew rest rows of a 3-pilot flight: u
   assert.ok(col.includes('Rest 1') && !col.includes('rest-row'), 'negative: the 4-pilot view does not use these rules');
 });
 
-test('S2b PR 2, D-TBD-2b-11: change list of a revised OFP: 13 px up to 470 px, own column shares up to 374 px, from 471 px as before (S2-F20)', () => {
+test('S2b PR 2, D-TBD-2b-11: change list of a revised OFP: 13 px up to 470 px; S2c (Sketch 24): own columns up to 480 and up to 374 px, so that no flight ID, time or fuel is broken (S2-F20)', () => {
   each(320, 1180, w => {
     const g = css('.rev-grid', w);
     assert.equal(g['font-size'], w <= 470 ? '13px' : '15px', `${w}`);
-    assert.deepEqual([g['grid-template-columns'], g['column-gap']], w <= 374 ? ['1.4fr 1fr .9fr .9fr', '6px'] : ['1.55fr 1fr 1fr 0.75fr', 'var(--sp2)'], `${w}`);
+    assert.deepEqual([g['grid-template-columns'], g['column-gap']],
+      w <= 374 ? ['1fr 63px 66px 56px', '4px'] : w <= 480 ? ['1fr 70px 76px 66px', '4px'] : ['1.55fr 1fr 1fr 0.75fr', 'var(--sp2)'], `${w}`);
     assert.equal(css('.rev-head', w)['font-size'], 'var(--type-overline)', 'the headings keep their size');
   });
 });

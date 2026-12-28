@@ -1398,7 +1398,8 @@ body {
 .notes-sub-body {
   font-size: 17px; color: var(--label); line-height: 1.6;
 }
-#ofpAlertsBody .notes-sub-body { font-size: var(--type-caption); }   /* the lines of the OFP Alerts sheet */
+#ofpAlertsBody .notes-sub-body { font-size: var(--type-caption); line-height: 1.55; }   /* the lines of the OFP Alerts sheet */
+#ofpAlertsBody .data-row { min-height: 44px; padding: var(--sp2) 0; border-top: 1px solid var(--line); }
 .notes-sub-empty { color: var(--label3); font-size: 17px; }
 /* DEF-015: a permit type under the Permits heading; the space above it falls away directly under Permits */
 .notes-permit-head { display: block; font-size: 15px; font-weight: 600; color: var(--label); margin-top: var(--sp2); }
@@ -1437,17 +1438,44 @@ body {
 }
 
 /* Curfew row */
-/* Descent airport card: a long CAT II/III restriction wraps beside its label on a narrow screen */
+/* Descent airport card: the CAT II/III rows, label and text in two columns; a long restriction wraps beside its label
+   on a narrow screen */
+.desc-apt-row { min-height: 44px; align-items: center; }
+.desc-cat {
+  display: flex; flex-direction: column; gap: 6px;
+  margin-top: var(--sp2); padding-top: 10px; border-top: 1px solid var(--line);
+}
+.desc-cat span + span { font-size: 15px; font-variant-numeric: tabular-nums; }
+.desc-cat-label {
+  min-width: 80px; flex-shrink: 0; font-size: var(--type-overline); font-weight: 700; color: var(--label3);
+  text-transform: uppercase; letter-spacing: 0.04em;
+}
 .cat-restr-row { display: flex; align-items: baseline; gap: var(--sp2); flex-wrap: wrap; }
 @media (max-width: 440px) {
   .cat-restr-row { flex-wrap: nowrap; }
   .desc-apt-row { gap: 4px; }
 }
-.desc-apt-role { flex-shrink: 0; text-align: center; }
+.desc-apt-role {
+  display: flex; align-items: center; gap: 3px; flex-shrink: 0; min-height: 44px;
+  margin-left: auto; padding: 0 0 0 var(--sp2); background: none; border: none; cursor: pointer;
+  text-align: center; color: var(--tint);
+}
+.desc-apt-role > span {
+  font-size: var(--type-overline); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+}
 .desc-apt-role svg { flex-shrink: 0; }
 @media (max-width: 560px) {
   .desc-apt-role { flex-shrink: 1; }   /* DEST ALT, EN ROUTE ALT: a second line instead of a cut label */
 }
+@media (max-width: 374px) {   /* S2-F4: NOTAM, WX and CURFEW together leave no room for the role: it stands under them, so no word is cut */
+  .desc-apt-role { padding-left: 2px; }
+  .desc-apt-row.three-words { flex-wrap: wrap; padding-top: var(--sp2); }
+  .three-words > .desc-apt-role { flex: 1 0 100%; justify-content: center; margin: 0; min-height: 36px; white-space: nowrap; }
+}
+/* Arrival Fuel: every number at the right with the same space after it, in a box or not (as Fuel & Weight) */
+.arr-fuel .data-row { justify-content: space-between; min-height: 50px; border-top: 1px solid var(--line); }
+.arr-fuel .data-value { font-weight: 600; padding-right: 14px; }
+.arr-fuel .field-editable { margin-right: -14px; }
 .notes-apt-row > span { white-space: nowrap; }
 /* Up to 440 px a NOTES status row with NOTAM, WX, CURFEW and EWINS AUTH takes a second line instead of being cut.
    What stands alone on a second line is centred; on one line nothing moves: the row is then as wide as its content,
@@ -1784,33 +1812,31 @@ body {
 .edit-overlay.open { display: flex; }
 .edit-panel {
   background: var(--sys-bg2);
-  border-radius: var(--r-xl) var(--r-xl) 0 0;
-  padding: var(--sp5) var(--sp4) var(--sp6);
+  border-radius: 20px 20px 0 0;
+  padding: var(--sp5) calc(var(--sar) + var(--gut)) var(--sp6) calc(var(--sal) + var(--gut));
   width: 100%; display: flex; flex-direction: column; gap: var(--sp4);
   box-shadow: var(--shadow-lg);
 }
 .edit-label {
-  font-size: 15px; font-weight: 600; color: var(--label2);
-  text-transform: uppercase; letter-spacing: 0.06em;
+  font-size: 15px; font-weight: 600; color: var(--label);
+  text-transform: uppercase; letter-spacing: 0.035em;
 }
 .edit-input {
-  font-family: var(--font-mono); font-size: var(--type-h3); font-weight: 500;
-  color: var(--label); background: var(--fill4);
-  border: 1px solid var(--border-interactive); border-radius: var(--r-md);
-  padding: var(--sp3) var(--sp4); outline: none;
+  font-family: var(--font); font-variant-numeric: tabular-nums; font-size: var(--type-h3); font-weight: 600;
+  color: var(--label); background: var(--well);
+  border: 2px solid var(--tint); border-radius: var(--r-md);
+  padding: var(--sp3) var(--sp4); outline: none; min-height: 52px;
   width: 100%; -webkit-appearance: none;
-  letter-spacing: 0.05em;
   /* Apple Pencil / Scribble: allow stylus input on this field */
   -apple-pencil-interaction: auto;
   touch-action: none;          /* let Pencil handle raw pointer events */
   pointer-events: auto;
 }
-.edit-input:focus { border-color: var(--tint); }
 .edit-actions {
   display: flex; gap: var(--sp3);
 }
 .edit-btn {
-  flex: 1; min-height: var(--touch); border-radius: var(--r-md);
+  flex: 1; min-height: 48px; border-radius: var(--r-md);
   font-family: var(--font); font-size: 17px; font-weight: 500;
   border: none; cursor: pointer; transition: opacity 0.1s;
   background: var(--fill2); color: var(--label);
@@ -1832,32 +1858,32 @@ body {
 .oei-overlay.open { display: flex; }
 .oei-sheet {
   background: var(--sys-bg2);
-  border-radius: var(--r-xl) var(--r-xl) 0 0;
-  padding: var(--sp3) var(--sp4) var(--sp5);
+  border-radius: 20px 20px 0 0;
+  padding: var(--sp3) calc(var(--sar) + var(--gut)) var(--sp5) calc(var(--sal) + var(--gut));
   width: 100%; display: flex; flex-direction: column; gap: 0;
   max-height: 70vh; overflow-y: auto;
   box-shadow: var(--shadow-lg);
 }
 .oei-sheet-title {
-  font-size: 15px; font-weight: 600; color: var(--label2);
-  text-transform: uppercase; letter-spacing: 0.06em;
+  font-size: 15px; font-weight: 600; color: var(--label);
+  text-transform: uppercase; letter-spacing: 0.035em;
   padding: var(--sp2) 0 var(--sp3);
 }
 .oei-rwy-row {
   display: flex; align-items: center; justify-content: space-between;
-  min-height: var(--touch); padding: 0 var(--sp2);
-  border-bottom: 0.5px solid var(--sep);
+  min-height: 52px; padding: 0 var(--sp2);
+  border-bottom: 1px solid var(--line);
   cursor: pointer; gap: var(--sp3);
 }
 .oei-rwy-row:last-child { border-bottom: none; }
 .oei-rwy-row:active { background: var(--fill2); }
-.oei-rwy-row.selected { background: var(--fill4); }
+.oei-rwy-row.selected { background: var(--tint-bg); border-radius: var(--r-md); }
 .oei-rwy-id {
-  font-family: var(--font-mono); font-size: 17px; font-weight: 700;
+  font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 700;
   color: var(--label); min-width: 52px;
 }
 .oei-rwy-proc {
-  font-family: var(--font-mono); font-size: var(--type-caption); color: var(--label2);
+  font-variant-numeric: tabular-nums; font-size: var(--type-caption); color: var(--label2);
   flex: 1; text-align: right; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1868,7 +1894,7 @@ body {
   color: var(--tint); font-size: 20px; min-width: 22px; text-align: right;
 }
 .oei-cancel-btn {
-  margin-top: var(--sp3); min-height: var(--touch);
+  margin-top: var(--sp3); min-height: 48px;
   background: var(--fill2); color: var(--label);
   border: none; border-radius: var(--r-md);
   font-family: var(--font); font-size: 17px; font-weight: 500;
@@ -1879,20 +1905,24 @@ body {
 /* ── Item 6 PR 3: the revised OFP's change list — Field / Original / Revised / Δ, in the bottom sheet ── */
 .rev-grid {
   display: grid; grid-template-columns: 1.55fr 1fr 1fr 0.75fr;
-  column-gap: var(--sp2); row-gap: 2px;
-  font-family: var(--font-mono); font-size: 15px; line-height: 1.4;
+  column-gap: var(--sp2); row-gap: 6px; padding: var(--sp2) 14px;
+  background: var(--well); border-radius: var(--r-md);
+  font-variant-numeric: tabular-nums; font-size: 15px; line-height: 1.4;
   color: var(--label2); overflow-wrap: anywhere;
 }
-.rev-head { font-size: var(--type-overline); color: var(--label3); text-transform: uppercase; }
+.rev-head { font-size: var(--type-overline); color: var(--label2); text-transform: uppercase; }
 .rev-new  { color: var(--label); font-weight: 700; }
 .rev-new.rev-wide { grid-column: 3 / -1; }
 .rev-text { grid-column: 2 / -1; color: var(--label); }
 /* D-TBD-2b-11: no number and no word breaks inside itself on a narrow screen */
+@media (max-width: 480px) {
+  .rev-grid { grid-template-columns: 1fr 70px 76px 66px; column-gap: 4px; padding: var(--sp2) 10px; }
+}
 @media (max-width: 470px) {
   .rev-grid { font-size: 13px; }
 }
 @media (max-width: 374px) {
-  .rev-grid { grid-template-columns: 1.4fr 1fr .9fr .9fr; column-gap: 6px; }
+  .rev-grid { grid-template-columns: 1fr 63px 66px 56px; padding: var(--sp2); }
 }
 
 /* OEI row of the Departure card: the runway, its procedure and the blue arrow that says the row opens a list */
@@ -2207,11 +2237,11 @@ body {
 
 /* ── FCIR narrative subcard (appears on all phases) ── */
 .fcir-subcard {
-  background: rgba(255, 159, 10, 0.08);
+  background: linear-gradient(rgba(255,159,10,.08), rgba(255,159,10,.08)), var(--sys-bg2);
   border: 1px solid rgba(255, 159, 10, 0.25);
   border-radius: var(--r-lg);
   overflow: hidden;
-  margin-bottom: var(--sp4);
+  margin-bottom: var(--gap);
 }
 .fcir-subcard .subcard-header {
   color: var(--sys-yellow);

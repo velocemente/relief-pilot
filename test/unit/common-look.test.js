@@ -139,3 +139,26 @@ test('S2-F30: the filed track starts open with its arrow open; NEGATIVE: a track
   assert.match(CSS, /\.nat-route > span:not\(\.nat-arrow\) \{ white-space: nowrap; \}/);
   assert.match(rows[0], /<div class="nat-route">/);
 });
+
+// ══ Descent ═══════════════════════════════════════════════════════════════════
+const descent = o => { const app = flight({ weather: FINE }); Object.assign(app.S, o); return run(app, 'renderDescentAirportSummary()'); };
+const cat = h => h.split('<div class="desc-cat">').slice(1).map(b => [...b.matchAll(/<span class="desc-cat-label"[^>]*>([^<]*)<\/span><span[^>]*>([^<]*)<\/span>/g)].map(m => [m[1], m[2]]));
+test('S2c (Sketch 23; rule 6): CAT II/III: every approach and restriction of the airport, label and value; NEGATIVE: none of its own, no box and no line', () => {
+  const rwys = '15L/15R/16L/16R/33L/33R/34L/34R', limit = 'SYNTHETIC LIMIT RUNWAY 09L ONLY UNTIL 1800Z & <NOT> AFTER';
+  assert.deepEqual(cat(descent({ catIiIiiApproaches: { XXXD: [{ cat: 'II', rwys: '09L' }, { cat: 'III', rwys }] },
+    catIiIiiRestrictions: [{ airport: 'XXXD', category: 'II/III', text: limit }] })),
+    [[['CAT II', '09L'], ['CAT III', rwys]], [['CAT II/III', limit.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')]]]);
+  for (const o of [{}, { catIiIiiApproaches: { XXXA: [{ cat: 'II', rwys: '09L' }] }, catIiIiiRestrictions: [{ airport: 'XXXA', category: 'III', text: 'SYNTHETIC LIMIT' }] }])
+    assert.ok(!/desc-cat|CAT I/.test(descent(o)), 'nothing drawn');
+});
+
+test('S2-F4 (rule 6): NOTAM, WX and CURFEW together: up to 374 px the airport role stands under them, so CURFEW is whole; NEGATIVE: with fewer words the row stays as it is', () => {
+  const row = data => run(flight(data), 'renderDescentAirportSummary()').match(/<div class="apt-status-row ([^"]*)">([\s\S]*?)<\/div>/);
+  const three = row({ weather: TAF('1/2SM FG OVC002'), notams: CLSD, curfew: 'CURFEW 1530Z-1700Z' });
+  assert.equal(three[1], 'desc-apt-row three-words');
+  assert.deepEqual([...three[2].matchAll(/>(NOTAM|WX|CURFEW)</g)].map(m => m[1]), ['NOTAM', 'WX', 'CURFEW']);
+  assert.equal(row({ weather: FINE, notams: CLSD, curfew: 'CURFEW 1530Z-1700Z' })[1], 'desc-apt-row');
+  assert.equal(row({ weather: FINE })[1], 'desc-apt-row');
+  const narrow = CSS.match(/@media \(max-width: 374px\) \{[^@]*\.desc-apt-row\.three-words \{ flex-wrap: wrap;[^@]*\.three-words > \.desc-apt-role \{ flex: 1 0 100%;/);
+  assert.ok(narrow, 'the role takes the second line');
+});

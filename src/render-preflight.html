@@ -331,7 +331,7 @@ const _OFP_ALERT_GROUPS = [['ACTION', 'Action'], ['CHECK', 'Check the OFP']];
 function renderOfpAlertsList() {
   if (Array.isArray(S.ofpAlerts)) return _OFP_ALERT_GROUPS.map(([group, name]) => {
     const rows = S.ofpAlerts.filter(a => a && a.group === group).map(a =>
-      `<div class="data-row" style="padding:var(--sp2) 0"><span class="notes-sub-body" style="line-height:1.55">${a.lines.map(esc).join('<br>')}</span></div>`);
+      `<div class="data-row"><span class="notes-sub-body">${a.lines.map(esc).join('<br>')}</span></div>`);
     return rows.length ? `<span class="notes-sub-header">${name}</span><div class="data-table">${rows.join('')}</div>` : '';
   }).join('');
   return _ofpShownFindings(_ofpAlertFindings()).map(f => esc(f.message)).join('<br>');   // F-3: with the card's own NAT parses
