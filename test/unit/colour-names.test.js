@@ -192,10 +192,13 @@ test('S2b criterion 4: NOTAM dots: a runway closure is red, a caution NOTAM is c
   assert.ok(caution.includes('y') && !caution.includes('r'), `PAPI: ${caution}`);
 });
 
+const ruleOf = sel => { const m = HTML.match(new RegExp(`\\n${sel.replace(/\./g, '\\.')} \\{([^}]*)\\}`)); assert.ok(m, `rule: ${sel}`); return m[1]; };
 test('S2b: white text and white icons sit on --tint-fill, never on --tint (the light blue of dark mode)', () => {
   const bad = HTML.split('\n').filter(l => /background(?:-color)?:\s*var\(--tint\)/.test(l) && /(?:^|[^-])color:\s*(?:#fff|white)/i.test(l));
   assert.deepEqual(bad, []);
-  assert.ok((HTML.match(/background:\s*var\(--tint-fill\)/g) || []).length >= 9, 'the fills use the new name');
+  assert.ok((HTML.match(/background:\s*var\(--tint-fill\)/g) || []).length >= 8, 'the fills use the new name');
+  // Sprint 2c: the open phase tab is no longer filled: the page's text colour on a lifted ground, the ninth of the fills
+  assert.ok(/background:\s*var\(--lift\)/.test(ruleOf('.phase-tab.active')) && !/color:\s*(?:#fff|white)|--tint/.test(ruleOf('.phase-tab.active')), 'the open phase tab');
 });
 
 test('S2b D-TBD-2b-1: the texts the first table did not cover use an approved colour', () => {

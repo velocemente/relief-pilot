@@ -2,7 +2,7 @@
  "_about": "TC-182-050: SHA-256 of each NavBlue / eOFP screen (raw markup, no mapping) as main 0b5ed1d (label 1.10.0, before DEF-017) renders it in the test harness after the real import path: Preflight, Enroute, Descent, NOTES, and per airport the card (issues, RAW groups; the Company Remarks subsection is left out since DEF-017 changes it, see TC-186) and the Descent summary. Hashes only; no fixture text. Re-recorded for the Sprint 2b colours: with the new colour settings mapped back and the three removed fades put back, every hash was the one before. Re-recorded for the Sprint 2b text sizes: with the sizes and the named spacing (airport header, Fuel & Weight, Descent and NOTES rows, both header wordings) taken out of the old and the new screens, every hash was the one before. Re-recorded for the second-row rule (D-TBD-2b-8): with the span round the Track Message heading and the class on the dot before EWINS AUTH taken out, every hash was the one before. Re-recorded for the 3-pilot crew rest rows (D-TBD-2b-10): with the layout of those rows (class and column style) put back, every hash was the one before. Re-recorded for the Sprint 2c common look: on all 56 packages the visible words of every screen, in order, and every tap and label equal those of main 4a800af.",
  "screens": {
   "EOFP_UAAA-EHAM_27OCT26_matchedpair_rev11": {
-   "pre": "d89f5b2ff53516eebfbc4bcd358d880bfefc8df55fe75bc2c734355bffb8ed28",
+   "pre": "f3ff9704d1dd3a42dcebfea76ff812f80e754867a868f04939f50732782ebbaf",
    "enr": "59167ce195caa783379438c9e62bdcf5bf35ea359ab19a3828f4e03562fe9183",
    "des": "d039226b106c8992effbf561dc21077d833f838c28f21eab639c2a1bbbd916a5",
    "notes": "adfaac1e16e74a68427b45040c04eb9b8192734d7bd8bd59edd0a6ba539b4bc4",
@@ -18,7 +18,7 @@
    "desc:EDDP": "89e12f835eded8c42a969d4117e02250fa053ccdda3ffc6b89191cecefa4c991"
   },
   "NB_EBLG-KORD_12OCT26_remarksdump_rev11": {
-   "pre": "f2531917c4e01b8d1f2c4b720a297dae143351c6f897f4fb1dece6183b0bdf65",
+   "pre": "819a6576940f65e00d59bf50b5c62b8d302859c49710df185f27188ecc9109ae",
    "enr": "3a0d67adba7dac7ea4c9aaf61ea159ab8fbfd5353c5ad0a8c27a7143af11b9af",
    "des": "7565004b19fc42999d1f489c9848ba88b514cbf3a7b0b95da1105f90ac95e78c",
    "notes": "3c7782902ad6751575e012dd4032c6092aca1e03ef74632195c3580ac6d0406d",
@@ -34,7 +34,7 @@
    "desc:KBGR": "bd9b58f9edccb875aa50cf04eccc42bb26fcb550c085f972b62e84f1990c900c"
   },
   "NB_KCHS-LIBG_12MAR26_lcf_rev16": {
-   "pre": "45ed3a0d6b6eef9459a1afb08f18a79843dc1c89244498d4acc161c1c87819d5",
+   "pre": "ed32beb8ce89feb2dbb0ad4ccb29c62a2cc692fde473f55c4f035c14f98beaf1",
    "enr": "bf2f5a77a16a50b0716f88b3fd169abdd60ad55b878bf937ad020cd9de20936c",
    "des": "b89f979962e74f1730db738ad9649d60a26f11a484f9d03e964f3503ff489c14",
    "notes": "e5a8333e778bbfec385d0c60933ac36787aecc62e09f553a96f2bb04a2f39d6e",
@@ -54,7 +54,7 @@
    "desc:EIDW": "63bb90c75b081c4c9ef90e9e6855fcb7cf19ecba77834937546cead46b2c9ce9"
   },
   "NB_KWRI-EPRZ_08APR26_cmb-nat_rev30": {
-   "pre": "82f1eec1c3c6e7aa8999b203cc83b0dac5ffb3e6f0298a89ee77d25b1af1a634",
+   "pre": "3126a410a182d4c9cc864a0743911cb81aacd2466d0f56bef1dfb5ac4f53c08b",
    "enr": "6e1f3850c8541002f3ad3f5a8c650ea0cd7fbe8d15bbbe7111dea616ad2e27e7",
    "des": "05ff944f9ff8d523c8e20c9ac6d00742ecced29d40f05b24e5d43af42e01f49f",
    "notes": "a29fb0f604105f0adc82bf535cf82d7449eee489b60726c6c638174456b49670",
@@ -70,7 +70,7 @@
    "desc:BIKF": "693990b8b28994107e6fd82c6330d4dcc33cd420385521c81b20515df69f14e6"
   },
   "NB_RODN-PANC_13MAR26_etops_rev16": {
-   "pre": "e8c52fe97b108fa516da255a07681b45dce25349669dd0deb60e2636812d1140",
+   "pre": "b892f6b68062c0c7272ead787e1848ff76797180e00771bb38ef780d87e21ca7",
    "enr": "c642bd0a79bdc899f7a3d6fdb603c63d56eb772dbcd657bccab5b3955cc74d51",
    "des": "7aa7084c49a44c54e32067bdce35f22e2ff68c6d17dd2cea5f260bdb22f81c92",
    "notes": "d88fe251f5140019e9b785d6f16fb28520eba6695d13013a2d11730909f79dc9",
@@ -90,7 +90,7 @@
    "desc:PASY": "80a841a9d7e5e53d452f4dfef8879652affc41135e000e5f769b7341077cdbae"
   },
   "NB_YPDN-PHNL_11MAR26_etops_rev16": {
-   "pre": "2fdafbab174f27e39f5bbf5a30bccb023310f13893c9282a667c0f1d99d1e142",
+   "pre": "27ac4803dfba061b194f33b430da8a7f1dfd5e7ddd7aca61d7fb74b0d1701965",
    "enr": "666231601a145705384b6bab3db27a4c5cc2182f9bab8b26320532b9c57e74cd",
    "des": "a237dd9fdbe8b68c70cc51f5deb0da9688041ef291f4d4ad2945806c640f544b",
    "notes": "e805966f7a935a5cf1934ca5bf4ce95e1bb0fc63a61698af6fefc3b81cde527f",
@@ -106,7 +106,7 @@
    "desc:PKMJ": "e52ef131cd1af8b97f3f62ac93f72524ac503b03536a569b49bfc7fd862c171e"
   },
   "NB_EHAM-RKSI_08MAY26_exemption_rev11": {
-   "pre": "6c433304603448204442c71e567781e033e7c633ed9f14c252af0658943592a3",
+   "pre": "985ffbab66a25cbb4f6fd9747460643aa3c07372bd3eb7d6aadf646cb2270442",
    "enr": "e1d473a431035396e62e267cf278b7b5dc85407326eb9038c357ca3897ebc2cc",
    "des": "6f90962811787c92851cfc04bbbaa6704bb805a6ded37c7c57b20c4f21a2511f",
    "notes": "7368e7a17658dcd25f1a4cba43d245bf6e31a9e29aac5344efda95395a92a6f6",
@@ -122,7 +122,7 @@
    "desc:UAAA": "c6cbfc880817e1904580f2f951caa8e9b61ca7b8c4dca90d3093eeca65e8c98d"
   },
   "NB_RJAA-PANC_11APR26_notamschedule_rev5": {
-   "pre": "969df4da34e9d6e97db724f9ec4a7eeb8531de375318ee7dbbd1bf28a253d36e",
+   "pre": "c2d723e7249197887bb25333bc2a851297058004c396b1a4284d92afd2d97177",
    "enr": "29bceb32a10004eb5db685de70b9b12d3306150a9a2197db220499138af7c45c",
    "des": "40808402750f4a258a4dd4d20e826e801a43ef13b1a150b61f8b008aa9f24b46",
    "notes": "e90f48010771cfd3a14d8f43fc2e14d8bbf876c1403dd4133a891d0993e9bc53",
@@ -134,7 +134,7 @@
    "desc:PAFA": "612f5730b5457485afd834dc3be756e9321d146fedd9d3eaf71d5dbc79a6d346"
   },
   "NB_KGTB-EDDN_13MAR26_cmb_rev17": {
-   "pre": "f560f64538c396a482764fd67f00451857ebf03fa9edf2f6ccd481ec84cad033",
+   "pre": "0aa7afd847149e63afb1287efb2c222d2e96c347ff85c7922a286badebb7965d",
    "enr": "4481596f9a0c4ac345a91ca79f5ecd31ea956cf317120eb882db9ba3d92658f2",
    "des": "0c36b31f3c618db85657a0db2c481ee95b9f12e492e45d25bf88147c2bff48dc",
    "notes": "fa719e1521e051a483d89aab80aa60029e6e83331cef212c25858402c4ae8677",
@@ -146,7 +146,7 @@
    "desc:EDDS": "a1ee6f6d54ae5bc5e3909ee38f43cc87726bb244d31d96877fc1780b2c6167e9"
   },
   "NB_VHHH-PANC_11MAR26_perishables_rev6": {
-   "pre": "b992cec946b2206a1cf46f125412596cbfe3c45c3a7432967a1416fa841cafeb",
+   "pre": "18f64a73ac7612e980938db32195deb71b332643db9128f4b2de63c2c068237f",
    "enr": "8113505d0fdfa285dc0bc4281cd61973c3f79882e3bbfbf1054b1ec06152745c",
    "des": "8c55bcc35343352856d9461f7a35a0ae546ab02fd444aaa624caf2304753e1e6",
    "notes": "15605c410bd200c28bc77827a5c46338428248689b320121d151e24498a98e7c",
@@ -158,7 +158,7 @@
    "desc:PAED": "d09fd3406639f2dfe66e56f713b6f9dbd9972556ff52fbd686e3d52dfb33f1af"
   },
   "NB_VHHH-PANC_05APR26_vzfw_rev29": {
-   "pre": "e60bffe32d363c5be52e14cea91506c7997bff4ec8b3ab86ceb2c0737cf5fa2e",
+   "pre": "322efa86980b204be792797851fc412f0779e149b3c393e3fb2a61eaef5b871f",
    "enr": "58c8132d9fc6695e1a33f16b1936f8aef2f50d52b9b680fba4a97e51eb88e734",
    "des": "b07763768d8cb03b57b715a5e72b3b851796e67fc616e7ab2c52f36ea7b8ba9a",
    "notes": "6cc8105bf84704b2083cfaff67a9093b4960d6aa7d0bd6cea6bdb16b896331fd",
@@ -172,7 +172,7 @@
    "desc:RJTT": "b139ddfe15f842cc4118becd24fef852ce848bca3f3b74dcfebdbe774c7d6f50"
   },
   "NB_VHHH-PANC_11MAY26_wheelsup_rev23": {
-   "pre": "d1df48c10cd101a9348a1083451039047b91800f386777f4f97fe1b833d4a9a5",
+   "pre": "821610057b28b4aeae27b53f8b6a08d037fb528d49ccd655660326438f1a51be",
    "enr": "583ef48c26c13a0a0bc24c2ba577b04fe3fc7a838b3ef3325538b95706dbcc42",
    "des": "c3f59d6049bce62148be0f08608355bf3020da0e6bc4e1750bf17ffe884eee73",
    "notes": "1969ddfb322a13c06e8ac6c62cc073f9a94c096cf00a8e2d4f6c826db908ea9c",
@@ -192,7 +192,7 @@
    "desc:PACD": "a529bff59dfca555f4b1d454026206ef82d6763151fc8918d50e8503e67ebe1f"
   },
   "NB_KORD-EDDF_06MAY26_notam_rev10": {
-   "pre": "1bfb8197605a37017ec4172e0c0b717418feadf51ed84bad2febf473e43e3424",
+   "pre": "fae68f51b65c93d85463788c956c751806f88571d772445a2ac22f92ef4116fa",
    "enr": "a4e5ea1a782f552ee8045ae10232942bdfb4d1021ace6df7bc7caebd08a240a1",
    "des": "cead103eb9269185783d2612ed90fbcc3f57073d7dcaf5aa3388c268691cfb48",
    "notes": "52467c7c43814d211dcd696a4496d7b74ff08d6f2f4fdccafebcaba8344c7624",
@@ -208,7 +208,7 @@
    "desc:EINN": "264318b660cf1dd269caf2accb5044e8182aff36617893692d4ed7d9672e8aa8"
   },
   "NB_ELLX-KHSV_08MAR26_baseline_rev16": {
-   "pre": "c1d6f93719dc8450ac9ccbe312aa68a72977f14eb4050d0df2b7f607f605f878",
+   "pre": "dbf1a970d379c7655599abacfd03094e6d44782f0ce323bdbcd7955009a922bc",
    "enr": "51716cd86d7436b4072944083915218abf5c5c9d0c90670a83046e027aff28f3",
    "des": "a78da63ed0828f272e348f0e77e694cebf59278732f68216047b5e74a2873ac0",
    "notes": "3a495f470399947e45ac0deb4a5fc5faf1ac2f97bbc60574eb5f1393eea73364",
@@ -224,7 +224,7 @@
    "desc:KCVG": "599d081489333b43627ede276f0aedec6809b733ce483365bed952c26a200b23"
   },
   "NB_KLAX-RJAA_01MAY26_notam_rev5": {
-   "pre": "7d7be1e0edc2f87d982f168d4be88a008f1c90c94fbd4c9439a1e2aa6d56de95",
+   "pre": "96a0c53f758fbc11b38d92186259ca323c8276f9f50474bb72ee57a23d7aa503",
    "enr": "023c862b5051e7ee853b0a60b25ead5d0dcbebaa4c1bdc1f508f9c271d9ac82b",
    "des": "c651f86698acc8fbb04e139544663198aa5a6c40b2ae08631a354d0e82fd7769",
    "notes": "4358a5009173789932c92eff0e53093ad1ffb740f1d3eb6277700e3ce4711bfe",
@@ -240,7 +240,7 @@
    "desc:PANC": "a14515932839688323197ccf99e4118dd31fefbaf10407b5c69ec9b79ccc161b"
   },
   "NB_KLAX-ZSAM_11MAR26_etops-rda_rev6": {
-   "pre": "5823449cd41dbc05c2eb2e3ed18564f0b971bf67778cfe7314170c1c15fb9954",
+   "pre": "3e5cd710c17b58737dd71b3733a2fd5dc5719bf56670a5e87eb4491570d6fad3",
    "enr": "de89f1421387ba45ca040ef2265dfdbeafbd5f68ead9f3d495fcae50e66943bd",
    "des": "f8a6ab4c17de6577589a281eee8d1ec0205b2724175114249cc91abc2a37666b",
    "notes": "f0f9ae85b759a3530685ac6cd880c306ad6ab96f396b8c8c1944e16c6bd322ac",
@@ -264,7 +264,7 @@
    "desc:RJCC": "bd8b13f00d191e83d5f15c9ebd72e396409560e9e83a4efcd9edca92427266f9"
   },
   "NB_KMIA-EHAM_12MAR26_etp_rev8": {
-   "pre": "2329f82d5428e555ab701fe83481a68a4bd1f7f72f019ac7b735f466efd614b1",
+   "pre": "f88791f387cf48a6d512969a4906eaa1493e55abf6a0d4646cca13abb153c909",
    "enr": "c1d7bcb248ba51c7c7a728fe296dd3a9eadd3cd2694afdbc81b3b3f44fff2f43",
    "des": "228a09771b43be4177bffa823e67dfd0774b3737f0476347cc70d1e512e37d78",
    "notes": "dd366f75a82d5f5239737a431775a0d61fa5b44d8638e665313b755684dea1cd",
@@ -280,7 +280,7 @@
    "desc:LPLA": "a5a7754408ac0bf2a3fff54f8ddce9f520ec35a96be09a9b3aa2342406535b80"
   },
   "NB_PANC-KORD_10APR26_maxldgw_rev6": {
-   "pre": "2e6565026a313f8407f2b1fa3f3f51095c05a52d41278f0f0a1b00ec50af8d95",
+   "pre": "841b8429c8f09f05e9f3dd736e533c7e35333304f5d8e411c3058ce3f003b073",
    "enr": "ce63caa6ced1dfa3efb50f0e582eac28811221da069fa523a4e7b7e5a3072db0",
    "des": "db5914e7486002e8ac07a86fc1b571fdf263235a8da0b91a561630819689c52a",
    "notes": "f63cb8db5eba57838e0d9a56f736ba8694b4b8823fedcd23fefcdbdf32991030",
@@ -292,7 +292,7 @@
    "desc:KRFD": "9209f5173d5e11470778d87a06560722446af618b65ea0b2b6cf3bc5fcd7149c"
   },
   "NB_ZSNB-PANC_12MAR26_baseline_rev6": {
-   "pre": "61bb9d44b945f8cfd877a877ee50cff11229ccb3deb3977cc38c08bd7388c653",
+   "pre": "1dd0731647a1b206c11ff24940ba2a38b819527bf2734d6417e79356828032e0",
    "enr": "51b20517cac35ccdcbeddf664fc0f58adba294f4dab20893d29a0186566e6507",
    "des": "7e93970df69552d666af1e33be5f28a9278945b53beabb0c24d7b6b181a1bc84",
    "notes": "eca85a3b03f9f9007196ccb32daf07508eee25c6c855a1fa2210d8f862434d5b",
@@ -304,7 +304,7 @@
    "desc:PAED": "d09fd3406639f2dfe66e56f713b6f9dbd9972556ff52fbd686e3d52dfb33f1af"
   },
   "NB_KORD-RKSI_31MAY26_altroute_rev10": {
-   "pre": "dec5107996d3ef34538d10fd614b839702ba3b218f106a79df8a6da6d902e520",
+   "pre": "a1284f092f08b54d644f57c0b4e8192e903694aac3d820f4da256b952c128bd1",
    "enr": "a496bece471a7fb33a4669d0af84ceae9f03adc4917010dc8b562f9fa1049cab",
    "des": "632be34b5308061bc8a17b21ec31b140de4b4d7d00682f539b892c548e09eaa6",
    "notes": "f9a61fe40f2d3af589b6a6c81b4871f6f500a787c62c1cac923ec7c935a2178e",
@@ -320,7 +320,7 @@
    "desc:RJAA": "5716e512556a3d75c2e437f08dc2b7fdd8a9b544fe9946d60968071efca53c69"
   },
   "NB_KORD-RKSI_08APR26_catii_rev14": {
-   "pre": "46ceb02c4185d151f15c23c281f4efc9430aa63aa3fef835a0053c438efc61e7",
+   "pre": "5a3954c0d68910b78982ad26781dcad83bc23e5f925174d8f9e91048a7240ebf",
    "enr": "3b3d378b13f96d4e3c991676fda65a5dc40b7846c404a456d8e594bfe44c15f4",
    "des": "3ecc9e98e5c6e655b0e7f2472b9d2bf13c10b61e7209cee709d7e0aa5fa7f8e3",
    "notes": "6054fc329182cae3d5b14a95a26ea339db9d5bb5eaf67b5c19ff3a3fb6a68fcd",
@@ -336,7 +336,7 @@
    "desc:RJAA": "1b54efc4b20f06f68b08887f97f43546d4310a4fad6ba8248ec9d85ec12396f8"
   },
   "NB_KORD-RJAA_05APR26_tempcontrol_rev8": {
-   "pre": "12c0aeb1e3064927645c8deca1315af5194d9d88acc2f0931000368c77ce17ce",
+   "pre": "c892a2a42a9f4f60bcdfe4998779d35ebbb4e1d1c7d6b195fb3e6225da5296e3",
    "enr": "d2c6395957d3e2c1e95613025311e2a3e6d39bda327cd073bc5bc8542d62d3ff",
    "des": "880b982a81c432e0cd444a81b85174722bfcc15a5a5fe38bb16f384100ec9989",
    "notes": "93652c8f0df1f0e154ea60508a4e3553a18d0a51e934fd00c951fa94d6ec5b4b",
@@ -352,7 +352,7 @@
    "desc:PANC": "a14515932839688323197ccf99e4118dd31fefbaf10407b5c69ec9b79ccc161b"
   },
   "NB_KPSM-ETAR_19APR26_nat_rev12": {
-   "pre": "82b8240993ca4299ddca8680c8637dcb68fef492a9d8b5bddedd228f5580a77e",
+   "pre": "39d858f0836b9ade6adf1ffeb0f22068ef4cf6d9a486df2fc988c51939545e15",
    "enr": "3ee7ab1f28ed6c1000316be993a4e78b1ba71f01c12f1b065e9b8b16e1389c4f",
    "des": "1fcfa2c68a5687a118c2a4387cbe4d770210bc43a4363a405e412fdbb38b8a70",
    "notes": "6b83539c43da38c16e86fced1d1178d9145caa236f52a965dd91db8927185bf3",
@@ -370,7 +370,7 @@
    "desc:EINN": "a59085b45646223d6638917b9502afd9d12c46a58c90a357ce346050f8d86148"
   },
   "EOFP_KMIA-EHAM_06SEP26_pkgA_rev7": {
-   "pre": "f99c8496585dc8d0eb5f64a5162bf0f11eb66674988a9689f4f64045eeb80661",
+   "pre": "cb0ab8b0b25d23b4118d2453a0f0bf0b998df3233db2c98ca1dc8d5c3c4afbaf",
    "enr": "b52c176891e68c386cbca20bb79f93a9037c7e5c723de02e5ca8231d6786b324",
    "des": "595cc4e23447991f449a007023958361696003dc3f13eac1d9e32fe3d254ff60",
    "notes": "f5577a855a6364222b558133c7bf44406ae45616eea0196a7d78834aaea01069",
@@ -386,7 +386,7 @@
    "desc:EINN": "e230f6d9d26d7887ad8ddd5574fe77f2ebbdd8d875696afd8f15871c26c1eca0"
   },
   "EOFP_RJAA-PANC_12SEP26_pkgB_rev3": {
-   "pre": "f884c12604d108fa9b14daa950dadb9cd2fa4976ed6ab5193a00df6e48f2cb04",
+   "pre": "4b3c449db43a77c6bcdbe42d37f7761e4946d2badaded9655761c0ac3f219671",
    "enr": "3248de7f611a0314331572bdf082d74e08243bbe2f37006da10c192c5e902117",
    "des": "335d18d2b3ec81e589360f0a77215e605dc09f4e2f346649b682ed26c0055e88",
    "notes": "8e89e4b50c083896a54cc9968f977d7c50b3efc9c739a90eed543208804df2bc",
@@ -398,7 +398,7 @@
    "desc:PAED": "d09fd3406639f2dfe66e56f713b6f9dbd9972556ff52fbd686e3d52dfb33f1af"
   },
   "EOFP_EHBK-RKSI_09SEP26_pkgC_rev16": {
-   "pre": "c8268a1a160eb912c32401614c4cd15b92f11a9f4aef1af052d7d4a5e9713d72",
+   "pre": "c46821a24492be83d3977080908346837e3d6c21025ddfc52225cce6dffed9e3",
    "enr": "7b8f8a65286fcffdb989f5790e58f22d6eb09a19953923f1cf081bc65db43c48",
    "des": "64701c7766cc0b80e0f303ca913249804022ad0122109a690f3c0da040fe93ca",
    "notes": "6cff4b530878b4dc50987d5c3afbf4bbfa1f8bfb32fc3ae6f3bf8c9431afc348",
@@ -414,7 +414,7 @@
    "desc:ZUUU": "cb185b152e10b0867a05fba90c45978257b9134a71efe7b1e8bb2bc47e685e9e"
   },
   "NB_NZAA-YSSY_06APR26_qfa_rev3": {
-   "pre": "60c934e547a15bc2d2930f00f5d3f088d5fce2b26a5115a7762d578039ff8d36",
+   "pre": "031c3656ac3ac88e5550a2f4013f618090f887e4f3141e86d0f75ad26c06b0bf",
    "enr": "e35dc30480b3425e6ca6344a9af0b5af425e16615259e7cbd27faf8c150d0c80",
    "des": "b1c3a75f38a0084dadac562b71197d27b81cdba9ef9a32597e0382a98b9fd4ce",
    "notes": "80477b44fc09b565a3f62fe49083e0f14e7a69e5f51cf8e3d1e390e39930306d",
@@ -426,7 +426,7 @@
    "desc:YMML": "8dd05bbf48e00b89c5a5a85ce91cd746efc708d80892a4f8f07f6116220790ab"
   },
   "NB_YSSY-RKSI_11MAR26_rda_rev6": {
-   "pre": "eb61ce95a5fb1a94291e9ba88551bc1bc60ff28b309b263236db93319291a30d",
+   "pre": "8250f1446f1d5763fc2b7648931c684210482cf8027f5ca99e6c485064f16275",
    "enr": "ddf8c57691d29af46a26dd98613fe79aa683dfe2bfb25d40a34ccf70ba7629f3",
    "des": "ab24980439032ad40771cc091b244907440087c4f997d67bc2874e0659277703",
    "notes": "747a9056d68535cdd968394b7b077bc98d59554b8b8aed66876574a9564e691b",
@@ -442,7 +442,7 @@
    "desc:RJGG": "2487bf2c367fe82474de4a69b9ec87545b3affefd251c743bbd37b86f1e4fa43"
   },
   "NB_LTFM-EBLG_11MAR26_thy_rev10": {
-   "pre": "4d7cec660812a6f1284f27703f91ea6e749f96792c159acb4499b27563b9bbf4",
+   "pre": "e5b65a0385c6998bacb9932495f4d340681e2974dfcb9322d27648c2115767d7",
    "enr": "fd023741681946511c95006a6a9496dc2843560352f3cad8d7087f4f23653e91",
    "des": "83e04ae064272a13421aeef33fcddd4b445e47085690c66d8313df77100636bf",
    "notes": "a9d64c0f6124dc647c099bed34160e917298b9b8b4fd33114d727b1eddeb6c18",
@@ -456,7 +456,7 @@
    "desc:LHBP": "600957b973fb5fe9b5fd5a8349c946aab5f6c8ba08e2d969b607767c466b05ed"
   },
   "NB_PGUA-RKSO_05JUN26_dod_rev5": {
-   "pre": "c533cb96faa635191a72a5a22a08d82b60cc6308503308dc5958e57f29221c94",
+   "pre": "00764f4a4595248e6e8f72a42bd1eb8569d0530e2255d34d89301757be3a8ab4",
    "enr": "9ebfc622d5f0930899d7e73c40be67de2ea3b14ab1bbe4297997224707b5b03b",
    "des": "3168a79c144bc31899415dee22765ef5ddf2aee3ef1f05a3c3a5a3da53380b80",
    "notes": "9dc39a9a59ff7491705811136cb7d3b18ee263ce65c9c6b241a23bd446bbe9e4",

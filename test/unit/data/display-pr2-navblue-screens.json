@@ -2,7 +2,7 @@
  "_about": "TC-177-040: SHA-256 (first 16 hex) of each NavBlue / eOFP screen as main (0b5ed1d, before DEF-017) renders it in the test harness: Preflight, Enroute, Descent, NOTES, and per airport the card (issues + RAW groups; the Company Remarks subsection is left out since DEF-017 changes it, see TC-186) and the Descent summary. Hashes only; no fixture text. Re-recorded for the Sprint 2b colours: with the new colour settings mapped back and the three removed fades put back, every hash was the one before. Re-recorded for the Sprint 2b text sizes: with the sizes and the named spacing (airport header, Fuel & Weight, Descent and NOTES rows, both header wordings) taken out of the old and the new screens, every hash was the one before. Re-recorded for the second-row rule (D-TBD-2b-8): with the span round the Track Message heading and the class on the dot before EWINS AUTH taken out, every hash was the one before. Re-recorded for the 3-pilot crew rest rows (D-TBD-2b-10): with the layout of those rows (class and column style) put back, every hash was the one before. Re-recorded for the Sprint 2c common look: on all 56 packages the visible words of every screen, in order, and every tap and label equal those of main 4a800af.",
  "screens": {
   "EOFP_UAAA-EHAM_27OCT26_matchedpair_rev11": {
-   "pre": "d89f5b2ff53516ee",
+   "pre": "f3ff9704d1dd3a42",
    "enr": "59167ce195caa783",
    "des": "d039226b106c8992",
    "notes": "adfaac1e16e74a68",
@@ -18,7 +18,7 @@
    "desc:EDDP": "89e12f835eded8c4"
   },
   "NB_EBLG-KORD_12OCT26_remarksdump_rev11": {
-   "pre": "f2531917c4e01b8d",
+   "pre": "819a6576940f65e0",
    "enr": "3a0d67adba7dac7e",
    "des": "7565004b19fc4299",
    "notes": "3c7782902ad67515",
@@ -34,7 +34,7 @@
    "desc:KBGR": "bd9b58f9edccb875"
   },
   "NB_KCHS-LIBG_12MAR26_lcf_rev16": {
-   "pre": "45ed3a0d6b6eef94",
+   "pre": "ed32beb8ce89feb2",
    "enr": "bf2f5a77a16a50b0",
    "des": "b89f979962e74f17",
    "notes": "e5a8333e778bbfec",
@@ -54,7 +54,7 @@
    "desc:EIDW": "63bb90c75b081c4c"
   },
   "NB_KWRI-EPRZ_08APR26_cmb-nat_rev30": {
-   "pre": "82f1eec1c3c6e7aa",
+   "pre": "3126a410a182d4c9",
    "enr": "6e1f3850c8541002",
    "des": "05ff944f9ff8d523",
    "notes": "a29fb0f604105f0a",
@@ -70,7 +70,7 @@
    "desc:BIKF": "693990b8b2899410"
   },
   "NB_RODN-PANC_13MAR26_etops_rev16": {
-   "pre": "e8c52fe97b108fa5",
+   "pre": "b892f6b68062c0c7",
    "enr": "c642bd0a79bdc899",
    "des": "7aa7084c49a44c54",
    "notes": "d88fe251f5140019",
@@ -90,7 +90,7 @@
    "desc:PASY": "80a841a9d7e5e53d"
   },
   "NB_YPDN-PHNL_11MAR26_etops_rev16": {
-   "pre": "2fdafbab174f27e3",
+   "pre": "27ac4803dfba061b",
    "enr": "666231601a145705",
    "des": "a237dd9fdbe8b68c",
    "notes": "e805966f7a935a5c",
@@ -106,7 +106,7 @@
    "desc:PKMJ": "e52ef131cd1af8b9"
   },
   "NB_EHAM-RKSI_08MAY26_exemption_rev11": {
-   "pre": "6c43330460344820",
+   "pre": "985ffbab66a25cbb",
    "enr": "e1d473a431035396",
    "des": "6f90962811787c92",
    "notes": "7368e7a17658dcd2",
@@ -122,7 +122,7 @@
    "desc:UAAA": "c6cbfc880817e190"
   },
   "NB_RJAA-PANC_11APR26_notamschedule_rev5": {
-   "pre": "969df4da34e9d6e9",
+   "pre": "c2d723e724919788",
    "enr": "29bceb32a10004eb",
    "des": "40808402750f4a25",
    "notes": "e90f48010771cfd3",
@@ -134,7 +134,7 @@
    "desc:PAFA": "612f5730b5457485"
   },
   "NB_KGTB-EDDN_13MAR26_cmb_rev17": {
-   "pre": "f560f64538c396a4",
+   "pre": "0aa7afd847149e63",
    "enr": "4481596f9a0c4ac3",
    "des": "0c36b31f3c618db8",
    "notes": "fa719e1521e051a4",
@@ -146,7 +146,7 @@
    "desc:EDDS": "a1ee6f6d54ae5bc5"
   },
   "NB_VHHH-PANC_11MAR26_perishables_rev6": {
-   "pre": "b992cec946b2206a",
+   "pre": "18f64a73ac7612e9",
    "enr": "8113505d0fdfa285",
    "des": "8c55bcc353433528",
    "notes": "15605c410bd200c2",
@@ -158,7 +158,7 @@
    "desc:PAED": "d09fd3406639f2df"
   },
   "NB_VHHH-PANC_05APR26_vzfw_rev29": {
-   "pre": "e60bffe32d363c5b",
+   "pre": "322efa86980b204b",
    "enr": "58c8132d9fc6695e",
    "des": "b07763768d8cb03b",
    "notes": "6cc8105bf84704b2",
@@ -172,7 +172,7 @@
    "desc:RJTT": "b139ddfe15f842cc"
   },
   "NB_VHHH-PANC_11MAY26_wheelsup_rev23": {
-   "pre": "d1df48c10cd101a9",
+   "pre": "821610057b28b4ae",
    "enr": "583ef48c26c13a0a",
    "des": "c3f59d6049bce621",
    "notes": "1969ddfb322a13c0",
@@ -192,7 +192,7 @@
    "desc:PACD": "a529bff59dfca555"
   },
   "NB_KORD-EDDF_06MAY26_notam_rev10": {
-   "pre": "1bfb8197605a3701",
+   "pre": "fae68f51b65c93d8",
    "enr": "a4e5ea1a782f552e",
    "des": "cead103eb9269185",
    "notes": "52467c7c43814d21",
@@ -208,7 +208,7 @@
    "desc:EINN": "264318b660cf1dd2"
   },
   "NB_ELLX-KHSV_08MAR26_baseline_rev16": {
-   "pre": "c1d6f93719dc8450",
+   "pre": "dbf1a970d379c765",
    "enr": "51716cd86d7436b4",
    "des": "a78da63ed0828f27",
    "notes": "3a495f470399947e",
@@ -224,7 +224,7 @@
    "desc:KCVG": "599d081489333b43"
   },
   "NB_KLAX-RJAA_01MAY26_notam_rev5": {
-   "pre": "7d7be1e0edc2f87d",
+   "pre": "96a0c53f758fbc11",
    "enr": "023c862b5051e7ee",
    "des": "c651f86698acc8fb",
    "notes": "4358a50091737899",
@@ -240,7 +240,7 @@
    "desc:PANC": "a145159328396883"
   },
   "NB_KLAX-ZSAM_11MAR26_etops-rda_rev6": {
-   "pre": "5823449cd41dbc05",
+   "pre": "3e5cd710c17b5873",
    "enr": "de89f1421387ba45",
    "des": "f8a6ab4c17de6577",
    "notes": "f0f9ae85b759a353",
@@ -264,7 +264,7 @@
    "desc:RJCC": "bd8b13f00d191e83"
   },
   "NB_KMIA-EHAM_12MAR26_etp_rev8": {
-   "pre": "2329f82d5428e555",
+   "pre": "f88791f387cf48a6",
    "enr": "c1d7bcb248ba51c7",
    "des": "228a09771b43be41",
    "notes": "dd366f75a82d5f52",
@@ -280,7 +280,7 @@
    "desc:LPLA": "a5a7754408ac0bf2"
   },
   "NB_PANC-KORD_10APR26_maxldgw_rev6": {
-   "pre": "2e6565026a313f84",
+   "pre": "841b8429c8f09f05",
    "enr": "ce63caa6ced1dfa3",
    "des": "db5914e7486002e8",
    "notes": "f63cb8db5eba5783",
@@ -292,7 +292,7 @@
    "desc:KRFD": "9209f5173d5e1147"
   },
   "NB_ZSNB-PANC_12MAR26_baseline_rev6": {
-   "pre": "61bb9d44b945f8cf",
+   "pre": "1dd0731647a1b206",
    "enr": "51b20517cac35ccd",
    "des": "7e93970df69552d6",
    "notes": "eca85a3b03f9f900",
@@ -304,7 +304,7 @@
    "desc:PAED": "d09fd3406639f2df"
   },
   "NB_KORD-RKSI_31MAY26_altroute_rev10": {
-   "pre": "dec5107996d3ef34",
+   "pre": "a1284f092f08b54d",
    "enr": "a496bece471a7fb3",
    "des": "632be34b5308061b",
    "notes": "f9a61fe40f2d3af5",
@@ -320,7 +320,7 @@
    "desc:RJAA": "5716e512556a3d75"
   },
   "NB_KORD-RKSI_08APR26_catii_rev14": {
-   "pre": "46ceb02c4185d151",
+   "pre": "5a3954c0d68910b7",
    "enr": "3b3d378b13f96d4e",
    "des": "3ecc9e98e5c6e655",
    "notes": "6054fc329182cae3",
@@ -336,7 +336,7 @@
    "desc:RJAA": "1b54efc4b20f06f6"
   },
   "NB_KORD-RJAA_05APR26_tempcontrol_rev8": {
-   "pre": "12c0aeb1e3064927",
+   "pre": "c892a2a42a9f4f60",
    "enr": "d2c6395957d3e2c1",
    "des": "880b982a81c432e0",
    "notes": "93652c8f0df1f0e1",
@@ -352,7 +352,7 @@
    "desc:PANC": "a145159328396883"
   },
   "NB_KPSM-ETAR_19APR26_nat_rev12": {
-   "pre": "82b8240993ca4299",
+   "pre": "39d858f0836b9ade",
    "enr": "3ee7ab1f28ed6c10",
    "des": "1fcfa2c68a5687a1",
    "notes": "6b83539c43da38c1",
@@ -370,7 +370,7 @@
    "desc:EINN": "a59085b45646223d"
   },
   "EOFP_KMIA-EHAM_06SEP26_pkgA_rev7": {
-   "pre": "f99c8496585dc8d0",
+   "pre": "cb0ab8b0b25d23b4",
    "enr": "b52c176891e68c38",
    "des": "595cc4e23447991f",
    "notes": "f5577a855a636422",
@@ -386,7 +386,7 @@
    "desc:EINN": "e230f6d9d26d7887"
   },
   "EOFP_RJAA-PANC_12SEP26_pkgB_rev3": {
-   "pre": "f884c12604d108fa",
+   "pre": "4b3c449db43a77c6",
    "enr": "3248de7f611a0314",
    "des": "335d18d2b3ec81e5",
    "notes": "8e89e4b50c083896",
@@ -398,7 +398,7 @@
    "desc:PAED": "d09fd3406639f2df"
   },
   "EOFP_EHBK-RKSI_09SEP26_pkgC_rev16": {
-   "pre": "c8268a1a160eb912",
+   "pre": "c46821a24492be83",
    "enr": "7b8f8a65286fcffd",
    "des": "64701c7766cc0b80",
    "notes": "6cff4b530878b4dc",
@@ -414,7 +414,7 @@
    "desc:ZUUU": "cb185b152e10b086"
   },
   "NB_NZAA-YSSY_06APR26_qfa_rev3": {
-   "pre": "60c934e547a15bc2",
+   "pre": "031c3656ac3ac88e",
    "enr": "e35dc30480b3425e",
    "des": "b1c3a75f38a0084d",
    "notes": "80477b44fc09b565",
@@ -426,7 +426,7 @@
    "desc:YMML": "8dd05bbf48e00b89"
   },
   "NB_YSSY-RKSI_11MAR26_rda_rev6": {
-   "pre": "eb61ce95a5fb1a94",
+   "pre": "8250f1446f1d5763",
    "enr": "ddf8c57691d29af4",
    "des": "ab24980439032ad4",
    "notes": "747a9056d68535cd",
@@ -442,7 +442,7 @@
    "desc:RJGG": "2487bf2c367fe824"
   },
   "NB_LTFM-EBLG_11MAR26_thy_rev10": {
-   "pre": "4d7cec660812a6f1",
+   "pre": "e5b65a0385c6998b",
    "enr": "fd02374168194651",
    "des": "83e04ae064272a13",
    "notes": "a9d64c0f6124dc64",
@@ -456,7 +456,7 @@
    "desc:LHBP": "600957b973fb5fe9"
   },
   "NB_PGUA-RKSO_05JUN26_dod_rev5": {
-   "pre": "c533cb96faa63519",
+   "pre": "00764f4a4595248e",
    "enr": "9ebfc622d5f09308",
    "des": "3168a79c144bc318",
    "notes": "9dc39a9a59ff7491",

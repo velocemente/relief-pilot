@@ -454,14 +454,14 @@ function renderPreflightPhase() {
                    + `<span style="color:var(--label2);font-size:15px;margin-left:8px">SPECIAL ▾</span>`;
       } else {
         oeiDisplay = `<span style="color:var(--tint);font-weight:700">${esc(sel.rwy)}</span>`
-                   + `<span style="color:var(--label2);font-size:17px;margin-left:8px">${esc(sel.efp)}</span>`;
+                   + `<span style="font-size:17px;margin-left:8px">${esc(sel.efp)}</span>`;
       }
     } else {
       oeiDisplay = `<span style="color:var(--label3)">Tap to select runway…</span>`;
     }
-    h += `<div class="data-row" style="cursor:pointer;min-height:44px;align-items:flex-start;padding-top:11px" onclick="openOeiPicker()" aria-label="Select OEI runway">`;
+    h += `<div class="data-row oei-row" onclick="openOeiPicker()" aria-label="Select OEI runway">`;
     h += `<span class="data-label">OEI</span>`;
-    h += `<span class="data-value" style="font-family:var(--font-mono);display:flex;align-items:baseline;flex-wrap:wrap;gap:0">${oeiDisplay}</span>`;
+    h += `<span class="data-value${sel && !sel.coChart && sel.special && sel.proc ? '' : ' oei-open'}">${oeiDisplay}</span>`;
     h += `</div>`;
     if (sel && sel.special && sel.proc && !sel.coChart) {
       h += `<div style="padding:2px var(--sp4) var(--sp3)">`;
@@ -478,7 +478,7 @@ function renderPreflightPhase() {
     h += `<div class="data-row"><span class="data-label">OEI</span><span class="data-value">${ev('oeiVal', S.oeiVal||'___')}</span></div>`;
   }
 
-  h += `<div class="data-row"><span class="data-label">STAB</span><span class="data-value">${ev('stabTrim', S.stabTrim||'___/___')}</span></div>`;
+  h += `<div class="data-row stab-row"><span class="data-label">STAB</span><span class="data-value">${ev('stabTrim', S.stabTrim||'___/___')}</span></div>`;
   h += `</div>`; // data-table
   h += `</div></div>`; // subcard-body + subcard
 
@@ -513,7 +513,7 @@ function renderPreflightPhase() {
   h += `<div class="subcard-body">`;
 
   // Two-column layout: Fuel (left) | Weights (right)
-  h += `<div class="fw-grid${S.ballastFuel ? ' has-ballast' : ''}">`;
+  h += `<div class="fw-grid">`;
 
   // ── Left: Fuel ──
   // PATCH 6 — FUEL column header tap toggles raw display (8s auto-dismiss)
@@ -521,7 +521,7 @@ function renderPreflightPhase() {
     ? 'cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--tint)'
     : 'cursor:pointer';
   h += `<div>`;
-  h += `<div style="font-size:var(--type-overline);font-weight:700;color:var(--label3);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:var(--sp2);${_fuelHdrStyle}" onclick="S.showFuelRaw=!S.showFuelRaw;renderNote();if(S.showFuelRaw){clearTimeout(window._fuelRawTimer);window._fuelRawTimer=setTimeout(function(){S.showFuelRaw=false;renderNote();},8000);}">Fuel</div>`;
+  h += `<div class="fw-head" style="${_fuelHdrStyle}" onclick="S.showFuelRaw=!S.showFuelRaw;renderNote();if(S.showFuelRaw){clearTimeout(window._fuelRawTimer);window._fuelRawTimer=setTimeout(function(){S.showFuelRaw=false;renderNote();},8000);}">Fuel</div>`;
   h += `<div class="data-table data-table-lg">`;
   // PATCH 4 — Block fuel: cascade effective value
   const _bClass = wClass(_togwEff, S.togwLimit);
@@ -539,7 +539,7 @@ function renderPreflightPhase() {
   const _remfDisp = S.blockFuelRaw ? _fuelDisp(_remfEff) : (S.destRemf||'___');
   h += `<div class="data-row"><span class="data-label">REMF</span><span class="data-value">${S.blockFuelRaw ? _remfDisp : ev('destRemf', S.destRemf||'___')}</span></div>`;
   if (S.ballastFuel) {
-    h += `<div class="data-row fw-ballast" style="margin-top:var(--sp2);background:rgba(255,204,0,0.10);border-radius:6px">`;
+    h += `<div class="data-row fw-ballast">`;
     h += `<span class="data-label" style="color:var(--sys-yellow);font-weight:700">BALLAST</span>`;
     h += `<span class="data-value" style="color:var(--sys-yellow);font-weight:700">${S.ballastFuel.toLocaleString()}</span>`;
     h += `</div>`;
@@ -557,7 +557,7 @@ function renderPreflightPhase() {
     ? 'cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--tint)'
     : 'cursor:pointer';
   h += `<div>`;
-  h += `<div style="font-size:var(--type-overline);font-weight:700;color:var(--label3);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:var(--sp2);${_wtHdrStyle}" onclick="S.showWeightRaw=!S.showWeightRaw;renderNote();if(S.showWeightRaw){clearTimeout(window._wtRawTimer);window._wtRawTimer=setTimeout(function(){S.showWeightRaw=false;renderNote();},8000);}">Weight (${_wtUnit})</div>`;
+  h += `<div class="fw-head" style="${_wtHdrStyle}" onclick="S.showWeightRaw=!S.showWeightRaw;renderNote();if(S.showWeightRaw){clearTimeout(window._wtRawTimer);window._wtRawTimer=setTimeout(function(){S.showWeightRaw=false;renderNote();},8000);}">Weight (${_wtUnit})</div>`;
   h += `<div class="data-table data-table-lg">`;
   // PATCH 4 — ZFW: cascade effective value
   const _zClass = wClass(_zfwEff, S.zfwLimit);
@@ -587,7 +587,7 @@ function renderPreflightPhase() {
   h += `<div class="data-row"><span class="data-label">LDGW</span>`;
   h += `<span class="data-value ${_lClass}">${_ldgwDisp}</span></div>`;
   if (S.hasVzfwCkLimit) {
-    h += `<div class="data-row" style="padding-top:var(--sp2)"><span class="data-value" style="font-size:13px;font-weight:600;color:var(--sys-red)">⚠ MTOW LTD BY VZFW/CK</span></div>`;
+    h += `<div class="data-row"><span class="data-value" style="font-size:13px;font-weight:600;color:var(--sys-red)">⚠ MTOW LTD BY VZFW/CK</span></div>`;
   }
   h += `</div>`;
   h += `</div>`;

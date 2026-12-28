@@ -19,7 +19,7 @@ const { loadApp } = require('../harness');
 
 const HTML = fs.readFileSync(process.env.PB_INDEX_HTML || path.resolve(__dirname, '..', '..', 'index.html'), 'utf8');
 const SRC  = path.resolve(__dirname, '..', '..', 'src');
-const WIDTHS = [320, 350, 351, 374, 375, 390, 440, 441, 520, 521, 560, 561, 600, 601, 820, 1180];
+const WIDTHS = [320, 350, 351, 374, 375, 390, 440, 441, 520, 521, 560, 561, 600, 601, 759, 760, 820, 1180];
 
 // ══ The style rules at a width ════════════════════════════════════════════════
 const RULES = [];   // { sels, decl: [[prop, value]], min, max, at }
@@ -86,7 +86,7 @@ test('S2b PR 2 part 1: the sizes that step down on a narrow screen, and the prin
   for (const w of WIDTHS) {
     const root = n => css(':root', w)[`--type-${n}`];
     assert.equal(root('status'), w <= 440 ? '13px' : '15px', `status words at ${w}`);
-    assert.equal(root('gate'), w <= 440 ? '15px' : '17px', `gate box at ${w}`);
+    assert.equal(size('.data-value', w), '17px', `every value on a card, the gate included, at ${w}`);
     assert.equal(root('callsign'), w <= 350 ? '20px' : '28px', `callsign at ${w}`);
     assert.equal(root('apt'), w <= 350 ? '15px' : '17px', `Descent airport code at ${w}`);
     for (const sel of ['.notam-raw-text', '#ofpAlertsBody .notes-sub-body']) assert.equal(size(sel, w), '15px', `${sel} at ${w}`);
@@ -101,28 +101,26 @@ function preflight(o) {
     togwActual: 299000, togwLimit: 310000, ldgwLimit: 220000, zfwIncrFactor: 0, addlFfAdj: null }, o);
   return app.renderPreflightPhase();
 }
-test('S2b PR 2 part 2 (rule 6): Fuel & Weight columns are as wide as their content up to 440 px; ballast has its own sizes up to 374', () => {
-  const label = '.fw-grid .data-label', b = '.fw-grid.has-ballast';
-  each(441, 1180, w => {
-    assert.equal(css('.fw-grid', w)['grid-template-columns'], '1fr 1fr'); assert.equal(px(css('.fw-grid', w).gap, w), '16px');
-    assert.deepEqual([css(label, w), css(`${b} .data-value`, w)], [{}, {}], `${w}: nothing special to this card`);
-    assert.deepEqual([size('.data-label', w), size('.data-value', w)], ['17px', '17px']);
-  });
-  each(320, 440, w => {
-    assert.equal(css('.fw-grid', w)['grid-template-columns'], 'auto auto', `${w}`); assert.equal(px(css('.fw-grid', w).gap, w), '8px');
-    assert.equal(css('.fw-grid .data-row', w).gap, '6px'); assert.equal(css(label, w)['white-space'], 'nowrap');
-    assert.equal(css(label, w)['min-width'], w <= 350 ? '44px' : '48px');
-  });
-  each(351, 440, w => assert.equal(css(label, w)['font-size'], undefined, `${w}: 17 px`));
-  each(320, 350, w => assert.equal(size(label, w), '15px'));
-  each(375, 440, w => assert.deepEqual([css(`${b} .data-label`, w), css(`${b} .data-value`, w)], [{}, {}], `${w}: 17 px with ballast too`));
+test('S2c (Sketch 19; rule 6): Fuel & Weight: two columns with a line between, one column up to 374 px; no value is cut or takes a smaller size; ballast is in its own row', () => {
+  const card = '.fw-grid', label = '.fw-grid .data-label', value = '.fw-grid .data-value';
+  each(375, 1180, w => assert.equal(css(card, w)['grid-template-columns'], '1fr 1fr', `${w}: two columns`));
   each(320, 374, w => {
-    assert.deepEqual([size(`${b} .data-label`, w), css(`${b} .data-label`, w)['min-width'], size(`${b} .data-value`, w)], ['13px', '40px', '15px']);
-    assert.deepEqual(sides('.fw-ballast', w), ['6px', '6px']);
+    assert.equal(css(card, w)['grid-template-columns'], '1fr', `${w}: one column`);
+    assert.ok(/^none/.test(css('.fw-grid > div + div', w)['border-left']) && css('.fw-grid > div + div', w)['border-top'], `${w}: the line lies between them`);
+  });
+  each(320, 1180, w => {
+    // the sizes of every card, with ballast too: nothing of this card's own, and nothing that hides or shortens a value
+    assert.deepEqual([size('.data-label', w), size('.data-value', w), css(label, w)['font-size'], css(value, w)['font-size']], ['17px', '17px', undefined, undefined], `${w}`);
+    for (const s of ['.data-row', '.data-label', '.data-value', '.fw-grid .data-row', label, value, '.fw-ballast', '.fw-grid > div'])
+      assert.ok(!Object.keys(css(s, w)).some(p => /^(overflow|text-overflow|max-width|max-height)$/.test(p)), `${s} at ${w}: nothing cuts it`);
+    // a number in a box and one without keep one line: the box reaches as far to the right as the space the others leave
+    assert.equal(sides(value, w)[1], css('.fw-grid .field-editable', w)['margin-right'].slice(1), `${w}: numbers under each other`);
   });
   const withB = preflight({ ballastFuel: 12888 }), without = preflight({});
-  assert.ok(withB.includes('<div class="fw-grid has-ballast">') && withB.includes('class="data-row fw-ballast"'));
-  assert.ok(without.includes('<div class="fw-grid">') && !without.includes('ballast'), 'negative: no ballast, none of its sizes');
+  const row = withB.match(/<div class="data-row fw-ballast">([\s\S]*?)<\/div>/);
+  assert.ok(row && /BALLAST/.test(row[1]) && /12[.,]?888/.test(row[1]), 'BALLAST and its value in one row');
+  assert.ok(withB.includes('<div class="fw-grid">') && without.includes('<div class="fw-grid">'), 'the same card with and without');
+  assert.ok(!/ballast/i.test(without), 'negative: no ballast, no row');
 });
 
 // ══ Criterion 4 (rule 6): MINF ADJ and CHECK BLOCK FUEL ═══════════════════════
@@ -169,10 +167,11 @@ test('S2b PR 2 part 3 (rule 6): on a narrow screen the airport words stand under
 });
 
 // ══ Criteria 5 and 7, part 4: the flight header and the top bars ══════════════
-test('S2b PR 2 part 4: the flight header has 20 px on each side, and its narrow layout up to 600 px', () => {
+test('S2b PR 2 part 4, S2c (Sketch 19): the flight header has the page\'s margins and the safe areas; its narrow layout up to 600 px, two rows of three from 601', () => {
   const pad = css('.briefing-sticky-header', 820).padding;
-  assert.equal(pad, 'var(--sp1) calc(var(--sar) + var(--sp5)) 0 calc(var(--sal) + var(--sp5))');
-  assert.equal(px('var(--sp5)', 820), '20px');
+  assert.equal(pad, 'var(--sp1) calc(var(--sar) + var(--gut)) 0 calc(var(--sal) + var(--gut))');
+  each(320, 600, w => assert.equal(css(':root', w)['--gut'], w <= 550 ? '12px' : '16px'));
+  each(601, 1180, w => assert.equal(css(':root', w)['--gut'], w <= 759 ? '16px' : w < 1048 ? '24px' : 'max(24px, calc((100vw - var(--sal) - var(--sar) - 1000px) / 2))', `${w}`));
   assert.ok(!RULES.some(r => r.decl.some(([, v]) => /calc\([^;]*\)[+]|calc\([^;]*[+]var/.test(v))), 'no calc() without spaces round its +: the browser drops the whole line');
   each(320, 600, w => {
     assert.deepEqual([css('.hdr-wide', w).display, css('.hdr-narrow', w).display], ['none', 'inline'], `${w}: REV, OFP REV`);
@@ -185,10 +184,17 @@ test('S2b PR 2 part 4: the flight header has 20 px on each side, and its narrow 
     assert.deepEqual([at('.flt-id-row'), at(spec), at('.flt-date-row'), at(`${spec} + .etops-hdr-inline`)], ['1 / 1', '1 / 2', '2 / 1', '2 / 2'], 'Flight ID with ETOPS, date with ENTRY');
     for (const s of ['.flt-id', '.flt-date', spec]) assert.equal(css(s, w)['line-height'], '22px');
     assert.equal(css('.flt-rev-pill::after', w).position, 'absolute', 'the tap area is larger than the pill');
+    assert.equal(css('.time-row .pb-share-btn', w).position, undefined, 'the share button stays in the OUT / IN row');
   });
   each(601, 1180, w => {
     assert.deepEqual([css('.hdr-wide', w).display, css('.hdr-narrow', w).display], [undefined, 'none'], `${w}: REVISION, Revised OFP`);
-    assert.deepEqual([css('.flt-hero-row', w).display, css('.flt-rev-stack', w)['justify-self'], css('.flt-header-row', w).display], ['grid', 'end', 'flex'], 'as before');
+    const at = sel => css(sel, w)['grid-area'];
+    assert.equal(css('#briefingStickyHeader', w).display, 'grid');
+    assert.deepEqual(['.flt-header-left', '.flt-callsign-hero', '.flt-rev-stack', '.time-row', '.etops-date-stack', '.phase-tabs'].map(at),
+      ['1 / 1 / 3 / 2', '1 / 2', '1 / 3', '2 / 2', '2 / 3', '3 / 1 / 4 / 4'], `${w}: Flight ID over date; callsign over OUT / IN; revision over ETOPS; the tabs under them`);
+    // the share button: beside the callsign, its place from the page's left margin with the safe area; the Flight ID ends before it
+    assert.equal(css('.time-row .pb-share-btn', w).left, 'calc(var(--sal) + var(--gut) + var(--share-at))');
+    assert.equal(css('.flt-header-left', w)['max-width'], 'calc(var(--share-at) - 8px)');
   });
 });
 
@@ -219,9 +225,9 @@ test('S2b PR 2 part 4c, D-TBD-2b-8 points 1 to 3: the two-row top bar up to 520 
   assert.ok(HTML.includes('<div id="flightNavRight">'), 'no style of its own that would win over the rules');
 });
 
-test('S2b PR 2, D-TBD-2b-8 point 4: EWINS AUTH alone on the second row of a NOTES status row is centred; from 375 px one row as before', () => {
+test('S2b PR 2, D-TBD-2b-8 point 4: EWINS AUTH alone on the second row of a NOTES status row is centred, up to 440 px (S2c: the row grew); no break inside a word; wider, one row', () => {
   const last = '.notes-apt-row > :last-child', sep = '.notes-apt-row > .ewins-sep';
-  each(320, 374, w => {
+  each(320, 440, w => {
     // as wide as its content on one line: the auto margins are 0 and nothing moves; full width once it wraps
     assert.deepEqual([css('.notes-apt-row', w)['flex-wrap'], css('.notes-apt-row', w).width], ['wrap', 'fit-content'], `${w}`);
     assert.deepEqual([css(last, w)['margin-left'], css(last, w)['margin-right']], ['auto', 'auto']);
@@ -230,7 +236,8 @@ test('S2b PR 2, D-TBD-2b-8 point 4: EWINS AUTH alone on the second row of a NOTE
     assert.equal(css(sep, w)['margin-right'], '-15px !important'); assert.deepEqual(sides(`${sep} + span`, w), ['18px', '18px']);
   });
   each(351, 1180, w => assert.deepEqual([css(sep, w), css(`${sep} + span`, w)], [{}, {}]));
-  each(375, 1180, w => assert.deepEqual([css('.notes-apt-row', w), css(last, w)], [{}, {}], `${w}: as before`));
+  each(441, 1180, w => assert.deepEqual([css('.notes-apt-row', w), css(last, w)], [{}, {}], `${w}: one row`));
+  each(320, 1180, w => assert.equal(css('.notes-apt-row > span', w)['white-space'], 'nowrap', `${w}: EWINS AUTH is never broken`));
 });
 
 test('S2b PR 2, D-TBD-2b-8 point 5: the filed track and TMI on a second row are centred, the arrow stays on the first', () => {

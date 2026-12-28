@@ -138,7 +138,6 @@
   /* Sizes that step down on a narrow screen (the two blocks below) */
   --type-callsign: 28px; /* Callsign in the flight header */
   --type-status: 15px;   /* NOTAM, WX, CURFEW, EWINS AUTH, "4-pilot confirmed", CAT II/III runways */
-  --type-gate: 17px;     /* Gate / stand box */
   --type-apt: 17px;      /* Airport code in the Descent airport row */
   /* Briefing page and sheets: the side margin inside the safe area, and the space between cards */
   --gut: 24px;
@@ -154,7 +153,7 @@
   :root { --gut: 12px; --gap: 12px; }
 }
 @media (max-width: 440px) {
-  :root { --type-status: 13px; --type-gate: 15px; }
+  :root { --type-status: 13px; }
 }
 @media (max-width: 350px) {
   :root { --type-callsign: 20px; --type-apt: 15px; }
@@ -966,8 +965,8 @@ body {
 .briefing-sticky-header {
   flex-shrink: 0;
   background: var(--sys-grouped);
-  padding: var(--sp1) calc(var(--sar) + var(--sp5)) 0 calc(var(--sal) + var(--sp5));
-  border-bottom: 0.5px solid var(--sep);
+  padding: var(--sp1) calc(var(--sar) + var(--gut)) 0 calc(var(--sal) + var(--gut));
+  position: relative;   /* the share button from 601 px up */
 }
 .briefing-scroll {
   flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
@@ -979,20 +978,22 @@ body {
 
 /* ── Phase tab pills ── */
 .phase-tabs {
-  display: flex; gap: 6px;
-  padding: var(--sp1) 0 var(--sp2);
+  display: flex;
+  width: min(510px, 100%); height: 44px; margin: 6px auto var(--sp2); padding: 3px;
+  background: var(--bar); border-radius: 22px;
 }
 .phase-tab {
-  flex: 1; height: 32px;
-  border-radius: 10px;
+  flex: 1; height: 38px;
+  border-radius: 19px;
   border: none; cursor: pointer;
   font-family: var(--font); font-size: 15px; font-weight: 600;
-  background: var(--fill4); color: var(--label2);
+  background: none; color: var(--label2);
   transition: background 0.15s, color 0.15s;
   -webkit-tap-highlight-color: transparent;
 }
 .phase-tab.active {
-  background: var(--tint-fill); color: #fff;
+  background: var(--lift); color: var(--label); font-weight: 700;
+  box-shadow: 0 1px 3px rgba(18,37,75,.22);
 }
 
 /* ── Subcard (Preflight > Departure / OFP Fuel, etc.) ── */
@@ -1104,8 +1105,8 @@ body {
 }
 /* ── ETOPS spec (ID row) / entry (date row) header inline labels ── */
 .etops-hdr-inline {
-  font-family: var(--font-mono); font-size: var(--type-caption); font-weight: 600;
-  color: var(--tint); letter-spacing: 0.04em;
+  font-family: var(--font); font-variant-numeric: tabular-nums; font-size: var(--type-caption); font-weight: 600;
+  color: var(--tint);
   margin-left: auto;
 }
 /* ── Editable inline value ── */
@@ -1235,8 +1236,53 @@ body {
   line-height: 1.2; color: var(--label);
   margin-bottom: 2px;
 }
-.time-row .pb-share-btn { margin-left: auto; }
-.time-row .ev { font-weight: 700; }
+.time-row .pb-share-btn { margin-left: auto; flex-shrink: 0; }
+.time-row .field-editable {   /* OUT and IN: blue, without an edge */
+  min-width: 0; padding: 0 14px; font-weight: 700;
+  background: var(--tint-bg); border: none; color: var(--tint);
+}
+@media (max-width: 600px) {
+  .time-row .field-editable { min-height: 36px; padding: 0 10px; }
+}
+/* ── Flight header from 601 px: two rows of three. Left the Flight ID over the date; in the middle the callsign over
+   OUT / IN; right revision and pill over ETOPS and ENTRY. The phase tabs under them, the share button on the left of
+   the callsign ── */
+@media (min-width: 601px) {
+  :root { --share-at: 88px; }   /* where the share button starts, from the page's left margin */
+  #briefingStickyHeader {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
+    column-gap: var(--sp3); padding-top: 10px;
+  }
+  .flt-hero-row, .flt-header-row { display: contents; }
+  .flt-callsign-hero { grid-area: 1 / 2; width: auto; padding: 0; }
+  .flt-header-left { grid-area: 1 / 1 / 3 / 2; max-width: calc(var(--share-at) - 8px); }
+  .flt-rev-stack {
+    grid-area: 1 / 3; justify-self: stretch;
+    flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px 10px; padding: 0;
+  }
+  .etops-date-stack {
+    grid-area: 2 / 3;
+    flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 2px 10px; margin: 0; flex-shrink: 1;
+  }
+  .etops-hdr-inline { margin: 0; }
+  .time-row {
+    grid-area: 2 / 2; justify-content: center; margin: 4px 0 0;
+    font-size: 15px; color: var(--label2);
+  }
+  .time-row .field-editable { font-size: 20px; min-height: 42px; }
+  .time-row .pb-share-btn {
+    position: absolute; top: 26px; left: calc(var(--sal) + var(--gut) + var(--share-at));
+    background: var(--sys-bg2); border-radius: 50%; box-shadow: var(--cardsh);
+  }
+  .phase-tabs { grid-area: 3 / 1 / 4 / 4; margin-top: 10px; }
+  @media (max-width: 759px) {
+    .flt-rev-stack, .etops-date-stack { gap: 0 10px; }
+    .flt-id, .flt-date { font-size: 15px; }
+  }
+}
+@media (min-width: 760px) {   /* beside the callsign, 206 px left of the middle of what the safe areas leave */
+  :root { --share-at: calc((100vw - var(--sal) - var(--sar)) / 2 - var(--gut) - 206px); }
+}
 .etops-inline {
   font-family: var(--font-mono); font-size: var(--type-caption); font-weight: 600;
   color: var(--tint); letter-spacing: 0.04em;
@@ -1259,21 +1305,32 @@ body {
   flex-shrink: 0; white-space: nowrap;
 }
 .data-value { font-size: 17px; font-family: var(--font); font-variant-numeric: tabular-nums; }
-/* ── Fuel & Weight: two columns; up to 440 px as wide as their content, so no weight is cut at the card edge ── */
-.fw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp4); align-items: start; }
-.fw-ballast { padding: var(--sp2) var(--sp3); }
+/* ── Fuel & Weight: two columns with a line between them, one under the other below 375 px. A number stands at the
+   right with the same space after it, in a box or not ── */
+.fw-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+.fw-grid > div { min-width: 0; padding-right: 20px; }
+.fw-grid > div + div { padding: 0 0 0 20px; border-left: 1px solid var(--line); }
+.fw-head {
+  padding: 6px 0; font-size: var(--type-overline); font-weight: 600; color: var(--label3);
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+.fw-grid .data-row { border-top: 1px solid var(--line); justify-content: space-between; gap: var(--sp1); }
+.fw-grid .data-label { min-width: 0; }
+.fw-grid .data-value { font-weight: 600; padding-right: 14px; text-align: right; }
+.fw-grid .data-value:only-child { padding-right: 0; text-align: left; }   /* CHECK BLOCK FUEL, MTOW LTD */
+.fw-grid .field-editable { margin-right: -14px; }   /* 13 px and the edge: the number in the box keeps the line of the others */
+.fw-ballast { margin: 0 -8px; padding: 0 var(--sp2); background: rgba(255,204,0,0.10); }
 @media (max-width: 440px) {
-  .fw-grid { grid-template-columns: auto auto; gap: var(--sp2); }
-  .fw-grid .data-row { gap: 6px; }
-  .fw-grid .data-label { min-width: 48px; white-space: nowrap; }
+  .fw-grid > div { padding-right: var(--sp2); }
+  .fw-grid > div + div { padding-left: var(--sp2); }
+  .fw-grid .data-value { padding-right: 9px; }
+  .fw-grid .field-editable { margin-right: -9px; }
+  .fw-ballast { margin: 0 -4px; padding: 0 var(--sp1); }
 }
-@media (max-width: 350px) {
-  .fw-grid .data-label { font-size: var(--type-caption); min-width: 44px; }
-}
-@media (max-width: 374px) {   /* with ballast, 17 px values need a 375 px screen */
-  .fw-grid.has-ballast .data-label { font-size: var(--type-overline); min-width: 40px; }
-  .fw-grid.has-ballast .data-value { font-size: var(--type-caption); }
-  .fw-ballast { padding: var(--sp2) 6px; }
+@media (max-width: 374px) {
+  .fw-grid { grid-template-columns: 1fr; }
+  .fw-grid > div { padding-right: 0; }
+  .fw-grid > div + div { padding: 6px 0 0; border-left: none; border-top: 1px solid var(--line); }
 }
 .data-value.c-green  { color: var(--sys-green); font-weight: 600; }
 .data-value.c-yellow { color: var(--sys-yellow); font-weight: 600; }
@@ -1296,11 +1353,11 @@ body {
 /* ── NOTES section ── */
 .notes-section-title {
   font-family: var(--font-display);
-  font-size: 20px; font-weight: 700; letter-spacing: -0.01em;
-  color: var(--label); margin-bottom: var(--sp4); display: block;
+  font-size: 17px; font-weight: 700; letter-spacing: -0.01em;
+  color: var(--label); margin: var(--sp1) 0 var(--sp2); display: block;
 }
 .notes-sub-header {
-  font-size: 15px; font-weight: 600; color: var(--label2);
+  font-size: 13px; font-weight: 600; color: var(--label2);
   text-transform: uppercase; letter-spacing: 0.05em;
   margin-bottom: var(--sp1); display: block;
   margin-top: var(--sp4);
@@ -1363,10 +1420,11 @@ body {
 @media (max-width: 560px) {
   .desc-apt-role { flex-shrink: 1; }   /* DEST ALT, EN ROUTE ALT: a second line instead of a cut label */
 }
-/* Under 375 px a NOTES status row with NOTAM, WX, CURFEW and EWINS AUTH takes a second line instead of being cut.
+.notes-apt-row > span { white-space: nowrap; }
+/* Up to 440 px a NOTES status row with NOTAM, WX, CURFEW and EWINS AUTH takes a second line instead of being cut.
    What stands alone on a second line is centred; on one line nothing moves: the row is then as wide as its content,
    so the auto margins are 0 */
-@media (max-width: 374px) {
+@media (max-width: 440px) {
   .notes-apt-row { flex-wrap: wrap; width: fit-content; }
   .notes-apt-row > :last-child { margin-left: auto; margin-right: auto; }
 }
@@ -1389,13 +1447,13 @@ body {
   font-size: 17px; padding: var(--sp1) 0;
 }
 .curfew-icao { font-weight: 600; min-width: 50px; }
-.curfew-hours { color: var(--label2); font-family: var(--font-mono); font-size: 15px; }
+.curfew-hours { color: var(--label2); font-variant-numeric: tabular-nums; font-size: 15px; }
 
 /* Notes notepad — keyboard AND Apple Pencil Scribble */
 .notes-pad {
   width: 100%; min-height: 90px; resize: none;
-  background: var(--fill4); color: var(--label);
-  border: 0.5px solid var(--sep); border-radius: var(--r-md);
+  background: var(--sys-bg2); color: var(--label);
+  border: 1px solid var(--edge); border-radius: var(--r-md);
   padding: var(--sp3) var(--sp4); margin-top: var(--sp2);
   font-family: var(--font); font-size: 17px; line-height: 1.7;
   outline: none; -webkit-appearance: none;
@@ -1404,12 +1462,12 @@ body {
   touch-action: none;
   pointer-events: auto;
 }
-.notes-pad:focus { border-color: var(--tint); background: var(--sys-bg2); }
+.notes-pad:focus { border-color: var(--tint); }
 .notes-pad::placeholder { color: var(--label3); }
 
 /* Perishables banner */
 .perishables-banner {
-  background: var(--sys-yellow-bg);
+  background: linear-gradient(var(--sys-yellow-bg), var(--sys-yellow-bg)), var(--sys-bg2);
   border-radius: var(--r-sm);
   padding: var(--sp2) var(--sp4);
   font-size: var(--type-body-sm); font-weight: 600; color: var(--sys-yellow);
@@ -1792,6 +1850,14 @@ body {
   .rev-grid { grid-template-columns: 1.4fr 1fr .9fr .9fr; column-gap: 6px; }
 }
 
+/* OEI row of the Departure card: the runway, its procedure and the blue arrow that says the row opens a list */
+.oei-row { min-height: 44px; cursor: pointer; }
+.oei-row .data-value { display: flex; align-items: baseline; flex-wrap: wrap; }
+.oei-row .oei-open::after {
+  content: ''; align-self: center; width: 7px; height: 7px; margin-left: 12px;
+  border: solid var(--tint); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-3px, -1px);
+}
+.stab-row .field-editable { justify-content: center; }
 /* OEI display row in briefing note */
 .oei-display-row {
   display: flex; flex-direction: column; gap: var(--sp2);
@@ -1880,7 +1946,7 @@ body {
   letter-spacing: 0.03em; border-radius: 4px;
   padding: 2px 6px; align-self: flex-start;
 }
-.ddg-tlr-badge.tkoff  { color: var(--sys-yellow); background: var(--sys-yellow-bg); }
+.ddg-tlr-badge.tkoff  { color: var(--sys-yellow); background: linear-gradient(var(--sys-yellow-bg), var(--sys-yellow-bg)), var(--sys-bg2); }
 .ddg-tlr-badge.land   { color: var(--tint);       background: var(--tint-bg); }
 .ddg-tlr-badge.both   { color: var(--sys-orange);  background: rgba(255,107,0,0.10); }
 .ddg-tlr-badge.cdl    { color: var(--sys-green);   background: var(--sys-green-bg); }
@@ -1888,32 +1954,30 @@ body {
 
 /* ── Compact ATIS + Parking row (single line) ── */
 .compact-atis-row {
-  display: flex; align-items: center; gap: var(--sp3);
-  min-height: 44px; padding: var(--sp1) 0;
+  display: flex; align-items: center; gap: var(--sp2);
+  padding: 0 0 var(--sp2);
 }
 .compact-atis-label {
-  font-size: var(--type-overline); font-weight: 700; color: var(--label3);
-  text-transform: uppercase; letter-spacing: 0.05em;
-  min-width: 32px; flex-shrink: 0;
+  font-size: 17px; color: var(--label);
+  width: 74px; flex-shrink: 0;
 }
 .compact-atis-box {
-  width: 42px; height: 42px; border-radius: var(--r-md);
-  border: 1.5px solid var(--border-interactive);
+  width: 46px; height: 44px; border-radius: var(--r-md);
   display: flex; align-items: center; justify-content: center;
-  font-family: var(--font-mono); font-size: var(--type-body-lg); font-weight: 700;
+  font-family: var(--font); font-size: var(--type-body-lg); font-weight: 700;
   color: var(--tint); cursor: pointer; flex-shrink: 0;
   transition: background 0.12s, border-color 0.12s;
   -webkit-tap-highlight-color: transparent;
-  background: transparent;
+  background: var(--tint-bg);
 }
-.compact-atis-box:active { background: var(--tint-bg); border-color: var(--tint); }
+.compact-atis-box:active { opacity: 0.6; }
 .compact-atis-box:empty::after { content: '—'; color: var(--label3); font-weight: 400; }
 .compact-atis-notes {
-  flex: 1; min-width: 0; height: 42px; max-height: 42px; resize: none;
-  background: var(--fill4); color: var(--label);
-  border: 0.5px solid var(--sep); border-radius: var(--r-sm);
+  flex: 1; min-width: 0; height: 44px; resize: none;
+  background: var(--well); color: var(--label);
+  border: 1px solid var(--edge); border-radius: var(--r-md);
   padding: var(--sp2) var(--sp3);
-  font-family: var(--font); font-size: var(--type-body-sm); line-height: 1.5;
+  font-family: var(--font); font-size: var(--type-body-sm); line-height: 26px;
   outline: none; -webkit-appearance: none;
   -apple-pencil-interaction: auto; touch-action: none;
 }
@@ -1921,23 +1985,23 @@ body {
 .compact-atis-notes::placeholder { color: var(--label3); }
 
 .compact-parking-row {
-  display: flex; align-items: center; gap: var(--sp3);
-  min-height: 44px; padding: var(--sp1) 0;
-  border-top: 0.5px solid var(--sep);
+  display: flex; align-items: center; gap: var(--sp2);
+  padding: 0 0 var(--sp2);
 }
 .compact-parking-box {
-  flex: 1; min-width: 0; height: 42px; max-height: 42px; resize: none;
-  /* offset = ATIS letter box (42px) + gap (var(--sp3)) — aligns left edge with ATIS notes textarea */
-  margin-left: calc(42px + var(--sp3));
-  background: var(--fill4); color: var(--label);
-  border: 0.5px solid var(--sep); border-radius: var(--r-sm);
+  flex: 1; min-width: 0; height: 44px; resize: none;
+  background: var(--well); color: var(--label);
+  border: 1px solid var(--edge); border-radius: var(--r-md);
   padding: var(--sp2) var(--sp3);
-  font-family: var(--font-mono); font-size: var(--type-gate); line-height: 1.5;
+  font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 17px; line-height: 26px;
   outline: none; -webkit-appearance: none;
   -apple-pencil-interaction: auto; touch-action: none;
 }
 .compact-parking-box:focus { border-color: var(--tint); }
 .compact-parking-box::placeholder { color: var(--label3); }
+@media (max-width: 440px) {
+  .compact-atis-label { width: 56px; }
+}
 
 /* ── Enroute split layout: times left, scratchpad right ── */
 .enroute-split {
@@ -16447,14 +16511,14 @@ function renderPreflightPhase() {
                    + `<span style="color:var(--label2);font-size:15px;margin-left:8px">SPECIAL ▾</span>`;
       } else {
         oeiDisplay = `<span style="color:var(--tint);font-weight:700">${esc(sel.rwy)}</span>`
-                   + `<span style="color:var(--label2);font-size:17px;margin-left:8px">${esc(sel.efp)}</span>`;
+                   + `<span style="font-size:17px;margin-left:8px">${esc(sel.efp)}</span>`;
       }
     } else {
       oeiDisplay = `<span style="color:var(--label3)">Tap to select runway…</span>`;
     }
-    h += `<div class="data-row" style="cursor:pointer;min-height:44px;align-items:flex-start;padding-top:11px" onclick="openOeiPicker()" aria-label="Select OEI runway">`;
+    h += `<div class="data-row oei-row" onclick="openOeiPicker()" aria-label="Select OEI runway">`;
     h += `<span class="data-label">OEI</span>`;
-    h += `<span class="data-value" style="font-family:var(--font-mono);display:flex;align-items:baseline;flex-wrap:wrap;gap:0">${oeiDisplay}</span>`;
+    h += `<span class="data-value${sel && !sel.coChart && sel.special && sel.proc ? '' : ' oei-open'}">${oeiDisplay}</span>`;
     h += `</div>`;
     if (sel && sel.special && sel.proc && !sel.coChart) {
       h += `<div style="padding:2px var(--sp4) var(--sp3)">`;
@@ -16471,7 +16535,7 @@ function renderPreflightPhase() {
     h += `<div class="data-row"><span class="data-label">OEI</span><span class="data-value">${ev('oeiVal', S.oeiVal||'___')}</span></div>`;
   }
 
-  h += `<div class="data-row"><span class="data-label">STAB</span><span class="data-value">${ev('stabTrim', S.stabTrim||'___/___')}</span></div>`;
+  h += `<div class="data-row stab-row"><span class="data-label">STAB</span><span class="data-value">${ev('stabTrim', S.stabTrim||'___/___')}</span></div>`;
   h += `</div>`; // data-table
   h += `</div></div>`; // subcard-body + subcard
 
@@ -16506,7 +16570,7 @@ function renderPreflightPhase() {
   h += `<div class="subcard-body">`;
 
   // Two-column layout: Fuel (left) | Weights (right)
-  h += `<div class="fw-grid${S.ballastFuel ? ' has-ballast' : ''}">`;
+  h += `<div class="fw-grid">`;
 
   // ── Left: Fuel ──
   // PATCH 6 — FUEL column header tap toggles raw display (8s auto-dismiss)
@@ -16514,7 +16578,7 @@ function renderPreflightPhase() {
     ? 'cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--tint)'
     : 'cursor:pointer';
   h += `<div>`;
-  h += `<div style="font-size:var(--type-overline);font-weight:700;color:var(--label3);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:var(--sp2);${_fuelHdrStyle}" onclick="S.showFuelRaw=!S.showFuelRaw;renderNote();if(S.showFuelRaw){clearTimeout(window._fuelRawTimer);window._fuelRawTimer=setTimeout(function(){S.showFuelRaw=false;renderNote();},8000);}">Fuel</div>`;
+  h += `<div class="fw-head" style="${_fuelHdrStyle}" onclick="S.showFuelRaw=!S.showFuelRaw;renderNote();if(S.showFuelRaw){clearTimeout(window._fuelRawTimer);window._fuelRawTimer=setTimeout(function(){S.showFuelRaw=false;renderNote();},8000);}">Fuel</div>`;
   h += `<div class="data-table data-table-lg">`;
   // PATCH 4 — Block fuel: cascade effective value
   const _bClass = wClass(_togwEff, S.togwLimit);
@@ -16532,7 +16596,7 @@ function renderPreflightPhase() {
   const _remfDisp = S.blockFuelRaw ? _fuelDisp(_remfEff) : (S.destRemf||'___');
   h += `<div class="data-row"><span class="data-label">REMF</span><span class="data-value">${S.blockFuelRaw ? _remfDisp : ev('destRemf', S.destRemf||'___')}</span></div>`;
   if (S.ballastFuel) {
-    h += `<div class="data-row fw-ballast" style="margin-top:var(--sp2);background:rgba(255,204,0,0.10);border-radius:6px">`;
+    h += `<div class="data-row fw-ballast">`;
     h += `<span class="data-label" style="color:var(--sys-yellow);font-weight:700">BALLAST</span>`;
     h += `<span class="data-value" style="color:var(--sys-yellow);font-weight:700">${S.ballastFuel.toLocaleString()}</span>`;
     h += `</div>`;
@@ -16550,7 +16614,7 @@ function renderPreflightPhase() {
     ? 'cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--tint)'
     : 'cursor:pointer';
   h += `<div>`;
-  h += `<div style="font-size:var(--type-overline);font-weight:700;color:var(--label3);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:var(--sp2);${_wtHdrStyle}" onclick="S.showWeightRaw=!S.showWeightRaw;renderNote();if(S.showWeightRaw){clearTimeout(window._wtRawTimer);window._wtRawTimer=setTimeout(function(){S.showWeightRaw=false;renderNote();},8000);}">Weight (${_wtUnit})</div>`;
+  h += `<div class="fw-head" style="${_wtHdrStyle}" onclick="S.showWeightRaw=!S.showWeightRaw;renderNote();if(S.showWeightRaw){clearTimeout(window._wtRawTimer);window._wtRawTimer=setTimeout(function(){S.showWeightRaw=false;renderNote();},8000);}">Weight (${_wtUnit})</div>`;
   h += `<div class="data-table data-table-lg">`;
   // PATCH 4 — ZFW: cascade effective value
   const _zClass = wClass(_zfwEff, S.zfwLimit);
@@ -16580,7 +16644,7 @@ function renderPreflightPhase() {
   h += `<div class="data-row"><span class="data-label">LDGW</span>`;
   h += `<span class="data-value ${_lClass}">${_ldgwDisp}</span></div>`;
   if (S.hasVzfwCkLimit) {
-    h += `<div class="data-row" style="padding-top:var(--sp2)"><span class="data-value" style="font-size:13px;font-weight:600;color:var(--sys-red)">⚠ MTOW LTD BY VZFW/CK</span></div>`;
+    h += `<div class="data-row"><span class="data-value" style="font-size:13px;font-weight:600;color:var(--sys-red)">⚠ MTOW LTD BY VZFW/CK</span></div>`;
   }
   h += `</div>`;
   h += `</div>`;
@@ -20821,11 +20885,7 @@ function renderShareButton() {
     class="icon-btn pb-share-btn"
     onclick="shareNote()"
     aria-label="Share briefing"
-    title="Share briefing"
-    style="width:44px;height:44px;display:flex;align-items:center;
-           justify-content:center;flex-shrink:0;color:var(--tint);
-           background:none;border:none;
-           -webkit-tap-highlight-color:transparent;cursor:pointer">
+    title="Share briefing">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
       style="width:20px;height:20px" aria-hidden="true">
