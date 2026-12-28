@@ -175,8 +175,30 @@ test('S2-F28 (rule 6): up to 374 px the header gives way in an order that keeps 
     assert.equal(css('.apt-card-titles', w).flex, '1 1 auto'); assert.equal(css('.apt-eta-block', w)['flex-shrink'], '99999');
     assert.deepEqual([css('.apt-cause-row > span', w).display, css('.apt-cause-row > span', w)['flex-wrap'], css('.apt-cause-row > span', w)['white-space']], ['flex', 'wrap', 'nowrap'], 'between the words, never inside one');
   });
+  // the curfew time, to be read on one line: 13 px and no space of its own on the right
+  each(320, 374, w => assert.deepEqual([size('.apt-curfew-label', w), size('.apt-curfew-delta', w), css('.apt-curfew-delta', w)['padding-right']], ['13px', '13px', '0'], `${w}`));
+  each(375, 1180, w => assert.deepEqual([size('.apt-curfew-label', w), size('.apt-curfew-delta', w)], ['15px', '15px'], `${w}`));
   each(375, 1180, w => assert.deepEqual([css('.apt-card-titles', w).flex, css('.apt-eta-block', w)['flex-shrink'], css('.apt-cause-row > span', w)['flex-wrap']], ['1', undefined, undefined], `${w}`));
   for (const w of WIDTHS) assert.equal(css('.apt-eta-tag', w)['white-space'], 'nowrap', 'ETA and its time stay together');
+});
+
+// ══ Sprint 2c PR 3: the two lists, and Alternates (Sketch 25) ═══════════════════
+test('S2c PR 3: the airport and alternates lists have the page\'s margins inside the safe areas, left, right and bottom; NEGATIVE: no style of their own in the markup', () => {
+  for (const id of ['airportGrid', 'altRouteGrid']) {
+    for (const w of WIDTHS) assert.equal(css(`#${id}`, w).padding.replace(/\s+/g, ' '), 'var(--sp4) calc(var(--sar) + var(--gut)) calc(var(--sab) + var(--sp10)) calc(var(--sal) + var(--gut))', `${id} at ${w}`);
+    assert.ok(HTML.includes(`<div class="scroll-view" id="${id}">`), id);
+  }
+});
+
+test('S2c PR 3 (Sketch 25): an ETP row: coordinates 17 px, 15 up to 374; its copy button 44 px; the route keeps the typewriter font; NEGATIVE: the DDG copy buttons of the Briefing tab keep their size', () => {
+  each(320, 1180, w => {
+    assert.equal(size('.etp-point-coord', w), w <= 374 ? '15px' : '17px', `${w}`);
+    const b = css('.etp-point-row .etp-copy-btn', w);
+    assert.deepEqual([px(b.width, w), px(b.height, w), b.color], ['44px', '44px', 'var(--tint)']);
+    assert.deepEqual([css('.etp-copy-btn', w).width, css('.etp-copy-btn', w).height, css('.etp-copy-btn', w).color], ['36px', '36px', 'var(--label3)']);
+    assert.equal(css('.altroute-ta', w)['font-family'], 'var(--font-mono)');
+    assert.deepEqual([css('.etp-point-coord', w)['font-family'], css('.altroute-mora', w)['font-family']], [undefined, undefined]);
+  });
 });
 
 // ══ Criteria 5 and 7, part 4: the flight header and the top bars ══════════════

@@ -420,7 +420,7 @@ body {
     calc(var(--sal) + var(--sp4));
 }
 .scroll-view.no-padding { padding: 0; }
-#airportGrid {   /* the Briefing page's side margins, inside the safe areas */
+#airportGrid, #altRouteGrid {   /* the Briefing page's side margins, inside the safe areas */
   padding: var(--sp4)
     calc(var(--sar) + var(--gut))
     calc(var(--sab) + var(--sp10))
@@ -1719,21 +1719,21 @@ body {
 }
 .altroute-card-header {
   display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: var(--sp3);
+  margin-bottom: var(--sp1);
 }
 .altroute-title {
-  font-size: 15px; font-weight: 700; color: var(--label2);
-  text-transform: uppercase; letter-spacing: 0.04em;
+  font-size: 15px; font-weight: 600; color: var(--label);
+  text-transform: uppercase; letter-spacing: 0.035em;
   line-height: 1.3; flex: 1; padding-right: var(--sp3);
 }
 .altroute-mora {
-  font-size: var(--type-overline); font-family: var(--font-mono); color: var(--label3);
+  font-size: 15px; color: var(--label2);
   margin-bottom: var(--sp2);
 }
 .altroute-ta {
   width: 100%; box-sizing: border-box;
-  background: var(--fill4); color: var(--label);
-  border: 0.5px solid var(--sep); border-radius: var(--r-sm);
+  background: var(--well); color: var(--label);
+  border: 1px solid var(--edge); border-radius: var(--r-md);
   padding: var(--sp2) var(--sp3);
   font-family: var(--font-mono); font-size: var(--type-caption);
   outline: none; line-height: 1.6; resize: vertical;
@@ -1744,26 +1744,25 @@ body {
 /* ── ETP coordinate points (bottom of Alternates tab) ── */
 .etp-section {
   background: var(--sys-bg2); border-radius: var(--r-lg);
-  padding: var(--sp2) var(--sp4) var(--sp4); margin-bottom: var(--gap);
+  padding: var(--sp2) var(--sp4) var(--sp1); margin-bottom: var(--gap);
   box-shadow: var(--cardsh);
 }
 .etp-section-title {
-  font-size: var(--type-overline); font-weight: 700; color: var(--label3);
-  text-transform: uppercase; letter-spacing: 0.07em;
-  margin-bottom: var(--sp2);
+  font-size: 15px; font-weight: 600; color: var(--label);
+  text-transform: uppercase; letter-spacing: 0.035em;
+  padding: var(--sp2) 0 var(--sp1);
 }
 .etp-point-row {
   display: flex; align-items: center; gap: var(--sp2);
-  padding: 9px 0; border-top: 0.5px solid var(--sep);
+  min-height: 52px; border-top: 1px solid var(--line);
 }
-.etp-section .etp-point-row:first-of-type { border-top: none; }
 .etp-point-label {
-  font-size: var(--type-overline); font-weight: 700; color: var(--tint);
+  font-size: 15px; font-weight: 700; color: var(--tint);
   text-transform: uppercase; letter-spacing: 0.05em;
-  min-width: 38px; flex-shrink: 0;
+  min-width: 56px; flex-shrink: 0;
 }
 .etp-point-coord {
-  font-family: var(--font-mono); font-size: var(--type-caption);
+  font-size: 17px; font-variant-numeric: tabular-nums;
   color: var(--label); flex: 1; letter-spacing: 0.01em;
 }
 .etp-copy-btn {
@@ -1773,6 +1772,11 @@ body {
   color: var(--label3); border-radius: var(--r-sm);
   transition: color 0.15s, background 0.15s;
   -webkit-tap-highlight-color: transparent;
+}
+.etp-point-row .etp-copy-btn { width: var(--touch); height: var(--touch); color: var(--tint); }   /* not the DDG copy buttons of the Briefing tab */
+@media (max-width: 374px) {   /* a coordinate stays on one line */
+  .etp-point-coord { font-size: 15px; }
+  .etp-point-label { min-width: 46px; }
 }
 .etp-copy-btn:active { background: var(--fill3); color: var(--label); }
 .pb-copy-active { opacity:0.45; transition:opacity 0.15s; }
@@ -1822,6 +1826,7 @@ body {
   .apt-eta-block { flex-shrink: 99999; }
   .apt-cause-row > span { display: flex; flex-wrap: wrap; }
   .apt-curfew-label, .apt-curfew-delta { font-size: 13px; }
+  .apt-curfew-delta { padding-right: 0; }   /* 10 hr or more to the window: still on one line */
 }
 
 /* ═══════════════════════════════════════════════════════
