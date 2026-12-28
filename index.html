@@ -1276,16 +1276,13 @@ body {
    OUT / IN; right revision and pill over ETOPS and ENTRY. The phase tabs under them, the share button on the left of
    the callsign ── */
 @media (min-width: 601px) {
-  /* where the share button starts, from the page's left margin: beside the callsign, 206 px left of the middle of what the
-     safe areas leave, and never on a Flight ID of ten characters */
-  :root { --share-at: max(92px, calc((100vw - var(--sal) - var(--sar)) / 2 - var(--gut) - 206px)); }
   #briefingStickyHeader {
     display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
     column-gap: var(--sp3); padding-top: 10px;
   }
   .flt-hero-row, .flt-header-row { display: contents; }
   .flt-callsign-hero { grid-area: 1 / 2; width: auto; padding: 0; }
-  .flt-header-left { grid-area: 1 / 1 / 3 / 2; max-width: calc(var(--share-at) - 2px); }
+  .flt-header-left { grid-area: 1 / 1 / 3 / 2; }
   .flt-rev-stack {
     grid-area: 1 / 3; justify-self: stretch;
     flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px 10px; padding: 0;
@@ -1301,13 +1298,26 @@ body {
   }
   .time-row .field-editable { font-size: 20px; min-height: 42px; }
   .time-row .pb-share-btn {
-    position: absolute; top: 26px; left: calc(var(--sal) + var(--gut) + var(--share-at));
-    background: var(--sys-bg2); border-radius: 50%; box-shadow: var(--cardsh);
+    position: absolute; background: var(--sys-bg2); border-radius: 50%; box-shadow: var(--cardsh);
   }
   .phase-tabs { grid-area: 3 / 1 / 4 / 4; margin-top: 10px; }
   @media (max-width: 759px) {
     .flt-rev-stack, .etops-date-stack { gap: 0 10px; }
     .flt-id, .flt-date { font-size: 15px; }
+    /* The share button hangs on the left edge of the callsign and OUT / IN, 4 px away at 601 px, up to 12 px where there is
+       room. The Flight ID keeps the button's place free (its 44 px and 4 px, less the 12 px between the columns), and its
+       column never gets narrower than that: if both are too wide, the callsign moves to the right */
+    :root { --share-gap: clamp(4px, calc(4px + (100vw - var(--sal) - var(--sar) - 601px) / 8), 12px); }
+    #briefingStickyHeader { grid-template-columns: 1fr auto minmax(0, 1fr); }
+    .flt-header-left { padding-right: calc(36px + var(--share-gap)); }
+    .time-row { position: relative; }
+    .time-row .pb-share-btn { top: -22px; right: calc(100% + var(--share-gap)); }
+    .flt-no-callsign ~ .time-row .pb-share-btn { top: calc(50% - 22px); }   /* without a callsign: beside OUT / IN */
+  }
+  @media (min-width: 760px) {   /* beside the callsign, 206 px left of the middle of what the safe areas leave */
+    :root { --share-at: calc((100vw - var(--sal) - var(--sar)) / 2 - var(--gut) - 206px); }
+    .flt-header-left { max-width: calc(var(--share-at) - 2px); }
+    .time-row .pb-share-btn { top: 26px; left: calc(var(--sal) + var(--gut) + var(--share-at)); }
   }
 }
 .etops-inline {
@@ -18383,8 +18393,8 @@ function ev(field, displayVal) {
 function esc(s) {
   return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
-// Two times with a dash (2100-0500, 1810Z–1825Z) stay on one line. Takes text that esc() has already made safe.
-const _nbTimes = h => h.replace(/\d{4}Z?[-–]\d{4}Z?/g, '<span class="nb">$&</span>');
+// Two times with a dash (2100-0500, 1810Z – 1825Z) stay on one line. Takes text that esc() has already made safe.
+const _nbTimes = h => h.replace(/\d{4}Z? ?[-–] ?\d{4}Z?/g, '<span class="nb">$&</span>');
 
 // Airport status note lines (ORIG → DEST → ALTS, using currentEta from altData)
 // ── Airport status category classifier ───────────────────────────────────

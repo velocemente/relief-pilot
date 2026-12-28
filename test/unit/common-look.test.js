@@ -167,6 +167,7 @@ test('S2c (rule 6): in NOTES the two times of a curfew stay on one line; text of
   const nb = t => run(loadApp(), `_nbTimes(esc(${JSON.stringify(t)}))`);
   assert.equal(nb('MON 2100-0500 UTC <b>'), 'MON <span class="nb">2100-0500</span> UTC &lt;b&gt;');
   assert.equal(nb('1810Z–1825Z'), '<span class="nb">1810Z–1825Z</span>');
+  assert.equal(nb('1810Z – 1825Z'), '<span class="nb">1810Z – 1825Z</span>', 'S2-F36: also with spaces around the dash');
   for (const t of ['TEL 555-12345-6', 'UTC+1', '2100', 'A-B']) assert.equal(nb(t).replace(/<[^>]*>/g, ''), t, 'the words stay');
   assert.equal(nb('NOT BEFORE 1627Z'), 'NOT BEFORE 1627Z');
   assert.match(CSS, /\.nb \{ white-space: nowrap; \}/);
@@ -180,5 +181,6 @@ test('S2c (rule 6): in the change list the old and the new slot time each stay o
   const both = list({ code: 'changed', old: '1740Z–1755Z', new: '1810Z–1825Z' });
   assert.ok(both.includes('<span><span class="nb">1740Z–1755Z</span></span><span class="rev-new rev-wide"><span class="nb">1810Z–1825Z</span></span>'), both);
   assert.ok(list({ code: 'added', old: '', new: '1810Z–1825Z' }).includes('<span>—</span><span class="rev-new rev-wide">Added · <span class="nb">1810Z–1825Z</span></span>'));
+  assert.ok(list({ code: 'changed', old: '1740Z – 1755Z', new: '1810Z – 1825Z' }).includes('<span><span class="nb">1740Z – 1755Z</span></span><span class="rev-new rev-wide"><span class="nb">1810Z – 1825Z</span></span>'), 'S2-F36: with spaces');
   assert.ok(!list({ code: 'changed', old: 'NOT BEFORE 1627Z', new: 'NOT BEFORE 1700Z' }).includes('class="nb"'));
 });

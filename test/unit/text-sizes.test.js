@@ -192,11 +192,38 @@ test('S2b PR 2 part 4, S2c (Sketch 19): the flight header has the page\'s margin
     assert.equal(css('#briefingStickyHeader', w).display, 'grid');
     assert.deepEqual(['.flt-header-left', '.flt-callsign-hero', '.flt-rev-stack', '.time-row', '.etops-date-stack', '.phase-tabs'].map(at),
       ['1 / 1 / 3 / 2', '1 / 2', '1 / 3', '2 / 2', '2 / 3', '3 / 1 / 4 / 4'], `${w}: Flight ID over date; callsign over OUT / IN; revision over ETOPS; the tabs under them`);
-    assert.equal(css(':root', w)['--share-at'], 'max(92px, calc((100vw - var(--sal) - var(--sar)) / 2 - var(--gut) - 206px))', `${w}: never on a Flight ID of ten characters`);
-    // the share button: beside the callsign, its place from the page's left margin with the safe area; the Flight ID ends before it
-    assert.equal(css('.time-row .pb-share-btn', w).left, 'calc(var(--sal) + var(--gut) + var(--share-at))');
-    assert.equal(css('.flt-header-left', w)['max-width'], 'calc(var(--share-at) - 2px)');
   });
+  // the share button from 760 px: beside the callsign, its place from the page's left margin with the safe area; the Flight ID ends before it
+  each(760, 1180, w => {
+    assert.equal(css(':root', w)['--share-at'], 'calc((100vw - var(--sal) - var(--sar)) / 2 - var(--gut) - 206px)', `${w}`);
+    const b = css('.time-row .pb-share-btn', w);
+    assert.deepEqual([b.position, b.top, b.left, b.right], ['absolute', '26px', 'calc(var(--sal) + var(--gut) + var(--share-at))', undefined]);
+    assert.equal(css('.flt-header-left', w)['max-width'], 'calc(var(--share-at) - 2px)');
+    assert.equal(css('.time-row', w).position, undefined, 'the header places it');
+  });
+});
+
+test('S2-F35: from 601 to 759 px the share button hangs on the left edge of the callsign and OUT / IN, with 4 px or more to them and to the Flight ID, whatever their widths; NEGATIVE: no fixed place', () => {
+  const px = v => { assert.match(v, /^\d+px$/); return parseInt(v, 10); };
+  each(601, 759, w => {
+    const root = css(':root', w), b = css('.time-row .pb-share-btn', w), left = css('.flt-header-left', w);
+    // to the callsign and OUT / IN: the gap, never under 4 px
+    const m = /^clamp\((\d+)px, calc\((\d+)px \+ \(100vw - var\(--sal\) - var\(--sar\) - 601px\) \/ 8\), (\d+)px\)$/.exec(root['--share-gap']);
+    assert.ok(m && +m[1] >= 4 && +m[2] >= 4 && +m[3] >= +m[1], `${w}: ${root['--share-gap']}`);
+    assert.deepEqual([css('.time-row', w).position, b.position, b.right, b.left], ['relative', 'absolute', 'calc(100% + var(--share-gap))', undefined], `${w}: from their left edge, no fixed place`);
+    assert.equal(root['--share-at'], undefined);
+    assert.equal(left['max-width'], undefined);
+    // to the Flight ID: its padding and the space between the columns hold the button (44 px), the gap and 4 px
+    const pad = /^calc\((\d+)px \+ var\(--share-gap\)\)$/.exec(left['padding-right']);
+    assert.ok(pad, left['padding-right']);
+    assert.equal(css('#briefingStickyHeader', w)['column-gap'], 'var(--sp3)');
+    assert.ok(+pad[1] + px(css(':root', w)['--sp3']) - 44 >= 4, `${w}: 4 px to the Flight ID`);
+    // the Flight ID's column is never narrower than the Flight ID with that padding: the callsign moves instead
+    assert.equal(css('#briefingStickyHeader', w)['grid-template-columns'], '1fr auto minmax(0, 1fr)');
+    assert.equal(css('.flt-no-callsign ~ .time-row .pb-share-btn', w).top, 'calc(50% - 22px)', 'without a callsign: inside the OUT / IN row, never above the header');
+  });
+  // the tap area: 44 px
+  assert.deepEqual([css('.icon-btn', 601).width, css('.icon-btn', 601).height, css(':root', 601)['--touch']], ['var(--touch)', 'var(--touch)', '44px']);
 });
 
 test('S2b PR 2 part 4c, D-TBD-2b-8 points 1 to 3: the two-row top bar up to 520 px on the flight, 560 on the flight list, 400 elsewhere, and where each button stands', () => {
