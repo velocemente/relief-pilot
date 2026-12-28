@@ -24,17 +24,17 @@ function renderEnroutePhase() {
   // ── Timeline row renderer ────────────────────────────────────────
   const renderEvent = (evt) => {
     const etaStr = toZ(evt.elapsed) + 'Z';
-    let h = `<div class="enroute-row" style="align-items:flex-start;padding-top:11px;padding-bottom:11px">`;
+    let h = `<div class="enroute-row${['prePor', 'rda', 'por'].includes(evt.type) ? ' caution' : ''}">`;
 
     if (evt.type === 'coRpt') {
-      h += `<div style="display:flex;flex-direction:column;min-width:96px;flex-shrink:0;gap:1px">`;
+      h += `<div style="display:flex;flex-direction:column;gap:1px">`;
       h += `<span class="enroute-label">CO RPT</span>`;
-      if (evt.rptHours) h += `<span style="font-size:13px;color:var(--label3);font-family:var(--font-mono)">${evt.rptHours} HR</span>`;
+      if (evt.rptHours) h += `<span style="font-size:13px;color:var(--label3)">${evt.rptHours} HR</span>`;
       h += `</div>`;
       h += `<div style="display:flex;flex-direction:column;gap:2px">`;
       if (evt.wpt) {
-        h += `<span style="font-family:var(--font-mono);font-size:17px;font-weight:700;color:var(--label)">${esc(evt.wpt)}</span>`;
-        h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--label2)">ETA&nbsp;${etaStr}`;
+        h += `<span style="font-size:17px;font-weight:700;color:var(--label)">${esc(evt.wpt)}</span>`;
+        h += `<span style="font-size:15px;color:var(--label2)">ETA&nbsp;${etaStr}`;
         if (navLog.length) h += `<span style="color:var(--label3)">  T+${fmtE(evt.elapsed)}</span>`;
         h += `</span>`;
       } else {
@@ -43,14 +43,14 @@ function renderEnroutePhase() {
       h += `</div>`;
 
     } else if (evt.type === 'prePor') {
-      h += `<div style="display:flex;flex-direction:column;min-width:96px;flex-shrink:0;gap:1px">`;
+      h += `<div style="display:flex;flex-direction:column;gap:1px">`;
       h += `<span class="enroute-label" style="color:var(--sys-yellow)">CO RPT</span>`;
-      h += `<span style="font-size:13px;color:var(--sys-yellow);font-family:var(--font-mono)">PRE-POR</span>`;
+      h += `<span style="font-size:13px;color:var(--sys-yellow)">PRE-POR</span>`;
       h += `</div>`;
       h += `<div style="display:flex;flex-direction:column;gap:2px">`;
       if (evt.wpt) {
-        h += `<span style="font-family:var(--font-mono);font-size:17px;font-weight:700;color:var(--sys-yellow)">${esc(evt.wpt)}</span>`;
-        h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--label2)">ETA&nbsp;${etaStr}`;
+        h += `<span style="font-size:17px;font-weight:700;color:var(--sys-yellow)">${esc(evt.wpt)}</span>`;
+        h += `<span style="font-size:15px;color:var(--label2)">ETA&nbsp;${etaStr}`;
         if (navLog.length) h += `<span style="color:var(--label3)">  T+${fmtE(evt.elapsed)}</span>`;
         h += `</span>`;
       } else {
@@ -68,9 +68,9 @@ function renderEnroutePhase() {
     } else if (evt.type === 'por') {
       h += `<span class="enroute-label" style="color:var(--sys-yellow)">POR</span>`;
       h += `<div style="display:flex;flex-direction:column;gap:2px">`;
-      if (evt.wpt) h += `<span style="font-family:var(--font-mono);font-size:17px;font-weight:700;color:var(--sys-yellow)">${esc(evt.wpt)}</span>`;
-      h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--label2)">ETA&nbsp;${etaStr}</span>`;
-      if (S.porMinf) h += `<span style="font-family:var(--font-mono);font-size:15px;color:var(--label2)">MINF&nbsp;${esc(S.porMinf)}</span>`;
+      if (evt.wpt) h += `<span style="font-size:17px;font-weight:700;color:var(--sys-yellow)">${esc(evt.wpt)}</span>`;
+      h += `<span style="font-size:15px;color:var(--label2)">ETA&nbsp;${etaStr}</span>`;
+      if (S.porMinf) h += `<span style="font-size:15px;color:var(--label2)">MINF&nbsp;${esc(S.porMinf)}</span>`;
       h += `</div>`;
 
     } else if (evt.type === 'preEtops') {
@@ -138,13 +138,13 @@ function renderEnroutePhase() {
 
     let h = `<div class="subcard">`;
     h += `<div class="subcard-header">Route NOTAMs</div>`;
-    h += `<div class="subcard-body" style="padding:0">`;
+    h += `<div class="subcard-body subcard-groups">`;
 
-    filled.forEach(([key, label], idx) => {
+    filled.forEach(([key, label]) => {
       const text  = en[key];
       const domId = `enr-notam-${key}`;
       const isWpt = key === 'waypoint';
-      h += `<div class="notam-group"${idx===0?' style="border-top:none"':''}>`;
+      h += `<div class="notam-group">`;
       h += `<div class="notam-group-hdr" onclick="(function(el){`;
       h += `var b=document.getElementById('${domId}');`;
       h += `var ch=el.querySelector('svg');`;
@@ -155,7 +155,7 @@ function renderEnroutePhase() {
       h += `<span class="notam-group-label">${label} Company NOTAMs</span>${CHEV}`;
       h += `</div>`;
       h += `<div id="${domId}" class="notam-group-body" hidden>`;
-      h += `<pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.55;color:var(--label)">`;
+      h += `<pre style="margin:0 0 0 -22px;white-space:pre-wrap;font-family:var(--font-mono);font-size:15px;line-height:1.55;color:var(--label)">`;
       h += isWpt ? highlightWpts(text) : esc(text);
       h += `</pre>`;
       h += `</div>`;
@@ -178,17 +178,13 @@ function renderEnroutePhase() {
   // OFF time — pre-populated from OUT+taxi when not manually entered by crew.
   // Crew taps to override with actual wheels-off; basis tag reflects data source.
   h += `<div class="data-table data-table-lg">`;
-  h += `<div class="data-row" style="align-items:center;gap:var(--sp2)">`;
+  h += `<div class="data-row">`;
   h += `<span class="data-label">OFF</span>`;
   h += `<span class="data-value">${ev('offZ', offZ ? offZ+'Z' : '____Z')}</span>`;
   if (offSrc === 'computed') {
-    h += `<span style="font-size:13px;font-family:var(--font-mono);color:var(--label3);`
-       + `background:var(--fill3);border-radius:4px;padding:1px 5px;flex-shrink:0">`
-       + `OUT+${S.taxiMins}m</span>`;
+    h += `<span class="basis-tag">OUT+${S.taxiMins}m</span>`;
   } else if (offSrc === 'out') {
-    h += `<span style="font-size:13px;font-family:var(--font-mono);color:var(--label3);`
-       + `background:var(--fill3);border-radius:4px;padding:1px 5px;flex-shrink:0">`
-       + `OUT</span>`;
+    h += `<span class="basis-tag">OUT</span>`;
   }
   h += `</div>`;
   h += `</div>`;

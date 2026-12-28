@@ -49,6 +49,15 @@ const hm  = s => parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(2), 10);
 const addHM = (hhmm, mins) => { const t = ((hm(hhmm) + mins) % 1440 + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + String(t % 60).padStart(2, '0'); };
 const unEsc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+// Sprint 2c: the status mark takes its colour from the card's class (st-g / st-y / st-r / st-u). With main's inline colour
+// of that status put back, the card must still give main's digest.
+const DOT = { 'st-g': 'var(--sys-green)', 'st-y': 'var(--sys-yellow-mark)', 'st-r': 'var(--sys-red)', 'st-u': 'var(--label3)' };
+const cardAsMain = card => {
+  const st = card.className.split(/\s+/).filter(c => c in DOT);
+  assert.equal(st.length, 1, 'one status class on the card');
+  assert.equal(card.innerHTML.split('<div class="apt-status-indicator"></div>').length, 2, 'one status mark');
+  return card.innerHTML.replace('<div class="apt-status-indicator"></div>', `<div class="apt-status-indicator" style="background:${DOT[st[0]]}"></div>`);
+};
 const has = (app, name) => run(app, `typeof ${name} !== 'undefined'`);
 const pending = app => JSON.parse(run(app, "JSON.stringify([..._aptAlerts])"));
 // The new in-memory store, read without failing on a build that lacks it (-1: absent).
@@ -536,7 +545,7 @@ test('TC-194-038 a card with no alert: taps 1 to 4 are byte-identical to 631c257
         const ch = h.querySelector('.notam-chev'); if (ch) ch.classList.toggle('open', open);
       });
       if (!(name.includes('curfew') && k === 1)) assert.ok(pg.card(icao).innerHTML === c.innerHTML, `${name}: tap ${k} is close-all / open-all`);
-      got.push(sha(pg.card(icao).innerHTML));
+      got.push(sha(cardAsMain(pg.card(icao))));
       assert.equal(kept(app) <= 0, true, `${name}: nothing remembered`);
     }
     assert.deepEqual(got, PIN_038[name], `${name}: taps 1–4 as 631c257`);
@@ -677,9 +686,9 @@ const PIN_041 = {
 test('TC-194-041 the look freeze: the pending draw and the draw after tap 1 are byte-identical to 631c257', async () => {
   const got = {};
   const take = (app, pg, icao, k) => {
-    got[`${k} pending`] = sha(pg.card(icao).innerHTML);
+    got[`${k} pending`] = sha(cardAsMain(pg.card(icao)));
     tap(app, icao);
-    got[`${k} after tap 1`] = sha(pg.card(icao).innerHTML);
+    got[`${k} after tap 1`] = sha(cardAsMain(pg.card(icao)));
   };
   for (const name of Object.keys(CASES)) {
     const { app, pg } = syn(name);

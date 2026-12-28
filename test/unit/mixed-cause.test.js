@@ -51,6 +51,15 @@ const hm  = s => parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(2), 10);
 const addHM = (hhmm, mins) => { const t = ((hm(hhmm) + mins) % 1440 + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + String(t % 60).padStart(2, '0'); };
 const unEsc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+// Sprint 2c: the status mark takes its colour from the card's class (st-g / st-y / st-r / st-u). With main's inline colour
+// of that status put back, the card must still give main's digest.
+const DOT = { 'st-g': 'var(--sys-green)', 'st-y': 'var(--sys-yellow-mark)', 'st-r': 'var(--sys-red)', 'st-u': 'var(--label3)' };
+const cardAsMain = card => {
+  const st = card.className.split(/\s+/).filter(c => c in DOT);
+  assert.equal(st.length, 1, 'one status class on the card');
+  assert.equal(card.innerHTML.split('<div class="apt-status-indicator"></div>').length, 2, 'one status mark');
+  return card.innerHTML.replace('<div class="apt-status-indicator"></div>', `<div class="apt-status-indicator" style="background:${DOT[st[0]]}"></div>`);
+};
 const plain = x => JSON.parse(JSON.stringify(x));
 const pending = app => JSON.parse(run(app, "JSON.stringify([..._aptAlerts])"));
 const causeOf = app => icao => plain(run(app, `(() => { const c = _aptAlertCause.get(${JSON.stringify(icao)}); return c ? JSON.parse(JSON.stringify(c)) : null; })()`));
@@ -642,10 +651,10 @@ async function lfRun(c, html) {
     const shown = c0 && c0.shown ? { wx: !!c0.shown.wx, curfew: !!c0.shown.curfew, keys: c0.shown.keys.length ? sha([...c0.shown.keys].sort().join('|')).slice(0, 16) : '' } : null;
     const list = pg.list(a.icao);
     const fresh = pres(list).filter(p => !(before[a.icao] || new Set()).has(p.textContent));
-    const r = { card: `${c.name} ${a.role} #${n + 1}`, pending: sha(pg.card(a.icao).innerHTML), shown,
+    const r = { card: `${c.name} ${a.role} #${n + 1}`, pending: sha(cardAsMain(pg.card(a.icao))), shown,
                 fresh: fresh.length, freshOpen: fresh.filter(p => seen(p, list)).length };
     tap(app, a.icao);
-    r.tap1 = sha(pg.card(a.icao).innerHTML);
+    r.tap1 = sha(cardAsMain(pg.card(a.icao)));
     res.push(r);
   });
   return res;

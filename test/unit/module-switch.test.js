@@ -232,7 +232,29 @@ test('TC-174-003 NAT v1.2.0 built in (D77): window.parseNatTrack = NatRules.pars
     ['<svg class="nat-tm-chev"', '</span><svg class="nat-tm-chev"', 1],
   ];
   const s2b = (t, check) => S2B.reduce((x, [a, b, n]) => { if (check) assert.equal(x.split(a).length - 1, n, `${n} times: ${a}`); return x.split(a).join(b); }, t);
-  assert.ok(r11.length > 4000 && s2b(O159.reduce((t, [a, b]) => t.replace(a, () => b), afterD85), true) === r12, 'renderNatTrack: v1.1.0 + the five declared D85 edits + the O-159 edit + the declared sizes and second line, nothing else');
+  // Sprint 2c PR 2 (the common look): classes for the written styles, and the open filed track's arrow drawn open (S2-F30);
+  // every word and tap as before. First the lines that only choose the markup, then the markup itself (also in the card below).
+  const S2C_CODE = [
+    ["function renderTrackRow(tr, dir, idx) {", "function renderTrackRow(tr, dir) {", 1],
+    ["'<div class=\"notam-group\"' + (idx === 0 ? ' style=\"border-top:none\"' : '') + '>'", "'<div class=\"notam-group\">'", 1],
+    ["function (tr, i) { return renderTrackRow(tr, 'EAST', i); }", "function (tr) { return renderTrackRow(tr, 'EAST'); }", 1],
+    ["function (tr, i) { return renderTrackRow(tr, 'WEST', i); }", "function (tr) { return renderTrackRow(tr, 'WEST'); }", 1],
+    ["margin-left:8px\">' + esc(tr.valid) + '</span>';\n      h += CHEV;", "margin-left:8px\">' + esc(tr.valid) + '</span>';\n      h += isAssigned ? CHEV.replace('style=\"', 'style=\"transform:rotate(90deg);') : CHEV;   // S2-F30: it starts open", 1],
+  ];
+  const S2C = [
+    ['<span style="font-family:var(--font-mono);font-size:13px;color:var(--label3);margin-left:8px">', '<span class="nat-meta" style="color:var(--label3);margin-left:8px">', 1],
+    ['<div style="font-family:var(--font-mono);font-size:15px;color:var(--label);line-height:1.8;word-break:break-all">', '<div class="nat-route">', 1],
+    ['<span style="color:var(--label3)"> ', '<span class="nat-arrow" style="color:var(--label3)"> ', 1],
+    ['<span style="font-family:var(--font-mono);font-size:13px;color:var(--label2)">', '<span class="nat-meta">', 1],
+    ['<div class="notam-group" style="border-top:0.5px solid var(--sep)">', '<div class="notam-group">', 1],
+    ['<span class="notam-group-label" style="color:var(--label2);font-size:15px">', '<span class="notam-group-label">', 1],
+    ['<div style="padding:var(--sp3);font-size:15px;color:var(--label3)">', '<div class="nat-note">', 6],
+    ['<div style="padding:var(--sp3) var(--sp4)"><pre', '<div class="nat-cmts"><pre', 2],
+    ['font-size:13px;font-weight:700;color:var(--sys-green);font-family:var(--font-mono);letter-spacing:0.02em;', 'font-size:15px;font-weight:700;color:var(--sys-green);letter-spacing:0;', 1],
+    ['class="subcard-body" style="padding:0">', 'class="subcard-body subcard-groups">', 1],
+  ];
+  const put = (list, t, check) => list.reduce((x, [a, b, n]) => { if (check) assert.equal(x.split(a).length - 1, n, `${n} times: ${a}`); return x.split(a).join(b); }, t);
+  assert.ok(r11.length > 4000 && put(S2C, put(S2C_CODE, s2b(O159.reduce((t, [a, b]) => t.replace(a, () => b), afterD85), true), true), true) === r12, 'renderNatTrack: v1.1.0 + the five declared D85 edits + the O-159 edit + the declared sizes, second line and common look, nothing else');
   assert.ok(!/function parseNatTrack\(/.test(now) && !HTML.includes("var VERSION = '1.1.0';"), 'no v1.1.0 parser left in the app');
   // the same card from the same track object (v1.1.0 renderer in its own context, esc() as the app's)
   const win = {};
@@ -241,7 +263,11 @@ test('TC-174-003 NAT v1.2.0 built in (D77): window.parseNatTrack = NatRules.pars
     blocks: [{ dir: 'WEST', tracks: [{ id: 'A', waypoints: ['AAAAA', '51N020W'], fl: 'FL340 360', mach: '', valid: '11/03-1130–11/03-1900', assigned: false },
       { id: 'B', waypoints: ['BBBBB', '52N030W'], fl: 'FL340–400', mach: '', valid: '', assigned: true }] }] };
   const navLog = [{ wpt: 'AAAAA', elapsedMins: 60 }];
-  assert.equal(app.sandbox.renderNatTrack(nt, navLog), s2b(win.renderNatTrack(nt, navLog)), 'the same card but for the declared sizes and second line');
+  const open = '<svg style="transform:rotate(90deg);', card = app.sandbox.renderNatTrack(nt, navLog);
+  assert.equal(card.split(open).length, 2, 'one track arrow is drawn open: the filed track\'s');
+  assert.ok(card.split('<div class="notam-group">').find(r => r.includes(open)).includes('BBBBB'), 'it is track B\'s');
+  assert.equal(card.replace(open, '<svg style="'),
+    put(S2C, s2b(win.renderNatTrack(nt, navLog)).replace('<div class="notam-group" style="border-top:none">', '<div class="notam-group">')), 'the same card but for the declared sizes, second line and common look');
   assert.equal(app.sandbox.renderNatTrack(null, navLog), '', 'no track: no card');
 });
 

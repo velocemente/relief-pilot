@@ -112,10 +112,13 @@ test('TC-199-109 SYNTHETIC, the sheet: "Action", then "Check the OFP", each aler
   S.ofpAlerts = [ONE, TWO];
   assert.deepEqual(alertGroups(app), [{ heading: 'Action', alerts: [['SYNTHETIC ONE LINE']] },
     { heading: 'Check the OFP', alerts: [['SYNTHETIC LINE 1 <b>&', 'SYNTHETIC "LINE 2" <i>&']] }]);
-  const row = t => `<div class="data-row" style="padding:var(--sp2) 0"><span class="notes-sub-body" style="line-height:1.55">${t}</span></div>`;
+  const row = t => `<div class="data-row"><span class="notes-sub-body">${t}</span></div>`;
   assert.equal(alertsHtml(app), '<span class="notes-sub-header">Action</span><div class="data-table">' + row('SYNTHETIC ONE LINE') + '</div>'
     + '<span class="notes-sub-header">Check the OFP</span><div class="data-table">' + row('SYNTHETIC LINE 1 &lt;b&gt;&amp;<br>SYNTHETIC &quot;LINE 2&quot; &lt;i&gt;&amp;') + '</div>');
-  for (const c of ['.notes-sub-header', '.notes-sub-body', '.data-table', '.data-row']) assert.ok(HTML.includes(`${c} {`), `${c} exists`);
+  for (const c of ['.notes-sub-header', '.notes-sub-body', '.data-row']) assert.ok(HTML.includes(`${c} {`), `${c} exists`);
+  // .data-table has no rule of its own since Sprint 2c: a selector of the style sheet names it, the markup alone is not enough
+  const sheet = HTML.slice(HTML.indexOf('<style>'), HTML.indexOf('</style>')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(sheet, /\.data-table(?![\w-])[^{};]*\{/, '.data-table exists');
   // the closed card: the title only
   const h = app.renderPreflightPhase();
   assert.match(h, CARD); assert.ok(!/SYNTHETIC|Check the OFP/.test(h));

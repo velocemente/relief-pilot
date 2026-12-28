@@ -79,7 +79,7 @@ test('TC-186-010 R1: the Company Remarks status is blue (ball and label) and the
   assert.ok(!/notam-dot y|--sys-yellow/.test(h.split('<div class="notam-group-body"')[0]), 'NEGATIVE: the header is not yellow');
   // the blue is the app's existing --tint, one new class names it
   const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'src', 'styles.html'), 'utf8');
-  assert.match(css, /\.notam-dot\.b \{ background: var\(--tint\); \}/);
+  assert.match(css, /\n\.notam-dot\.b::before \{[^}]*background: var\(--tint\);\s*\}/);
 });
 
 // ══ TC-186-020 R2 ══════════════════════════════════════════════════════════════════

@@ -297,7 +297,7 @@ test('TC-176-021 D85 synthetic: a published message with no tracks keeps the car
   let h = card(app);
   assert.match(h, /Track Message/, 'the card is shown');
   assert.deepEqual([rows(h, 'EAST'), rows(h, 'WEST')], [2, 0]);
-  assert.equal((h.match(/<div style="padding:var\(--sp3\);font-size:15px;color:var\(--label3\)">Tracks not readable \u2013 see OFP Alerts<\/div>/g) || []).length, 1, 'westbound: the O-122 text in the existing style');
+  assert.equal((h.match(/<div class="nat-note">Tracks not readable \u2013 see OFP Alerts<\/div>/g) || []).length, 1, 'westbound: the O-122 text in the existing style');
   assert.ok(h.indexOf('Tracks not readable') > h.indexOf('Westbound NAT Tracks') && !/No westbound tracks found/.test(h));
   // only the no-track message: the card is still shown (before this PR: hidden)
   S.natMessages = [S.natMessages[0]];
@@ -515,7 +515,7 @@ fixtureTest('TC-176-040 D62: FK counts 2:4, 3:12, 4:10; anonymous chips; no name
   const imp = await importFixture(fkFixtures().find(f => /KORD-RKSI_05NOV26/.test(f.id)), FIX);
   const app = imp.app, S = imp.S;
   assert.deepEqual(plain(S.crewMembers.map(c => c.role)), ['CA', 'FO', 'FO', 'FO'], 'printed roles, no names');
-  assert.match(app.renderInflightRestModule(), /<span style="font-weight:700">FO<\/span>\s*<span><\/span>/);
+  assert.match(app.renderInflightRestModule(), /class="rest-chip on">\s*<span>FO<\/span>\s*<span><\/span>/);
   app.toggleCrewMember(3);
   assert.equal(S.crewMembers.filter(c => c.active).length, 3, '4 → 3');
   assert.equal(S.operatingPilots, 3, 'the count follows the edit');
@@ -548,7 +548,7 @@ fixtureTest('TC-176-041 QA F-1: NavBlue senior mark on the role chip (KORD-RKSI 
   assert.deepEqual(plain(imp.S.crewMembers.map((c, i) => i === sen[0] ? c.isSen === true : !('isSen' in c))), plain(op.map(() => true)), 'the mark on that chip only');
   const card = imp.app.renderInflightRestModule();
   assert.equal((card.match(/★/g) || []).length, 1);
-  assert.ok(card.includes(`<span style="font-weight:700">${imp.S.crewMembers[sen[0]].role} ★</span>`), 'role ★ on the chip, as main');
+  assert.ok(card.includes(`<span>${imp.S.crewMembers[sen[0]].role} ★</span>`), 'role ★ on the chip, as main');
   assert.deepEqual(chipProblems(imp.S.crewMembers), [], 'no name with the mark');
   // NEGATIVE: every other NavBlue package and every FlightKeys package has no mark
   for (const fx of manifest().fixtures.filter(f => f.id !== nb.id)) {

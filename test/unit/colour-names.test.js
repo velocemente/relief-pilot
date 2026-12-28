@@ -59,15 +59,25 @@ const css = (sel, prop) => {
   assert.ok(m, `rule: ${sel}`);
   return (m[1].match(new RegExp(`(?:^|[;\\s])${prop}:\\s*([^;]+);`)) || [, null])[1];
 };
+// A status mark's colour (Sprint 2c): the background of the one rule that draws it, whose selector list names it.
+const markRules = sel => [...HTML.matchAll(/(?:^|\n)((?:\.[^{}\n]*::before,?\s*)+)\{([^}]*)\}/g)].filter(m => m[1].split(',').map(s => s.trim()).includes(`${sel}::before`)).map(m => m[2]);
+const mark = sel => {
+  const r = markRules(sel);
+  assert.equal(r.length, 1, `one rule draws ${sel}`);
+  return (r[0].match(/background:\s*([^;]+);/) || [, null])[1];
+};
 test('S2b criterion 4: each status class keeps its colour name; caution words and caution marks use their own', () => {
   for (const [sel, prop, want] of [
     ['.data-value.c-green', 'color', GREEN], ['.data-value.c-yellow', 'color', CAUTION], ['.data-value.c-red', 'color', RED],   // graded weights, Block
     ['.wx-val.g', 'color', GREEN], ['.wx-val.y', 'color', CAUTION], ['.wx-val.r', 'color', RED],                               // weather values
     ['.nt-yel', 'color', CAUTION], ['.nt-red', 'color', RED],
-    ['.apt-dot.green', 'background', GREEN], ['.apt-dot.yellow', 'background', MARK], ['.apt-dot.red', 'background', RED],     // airport status
-    ['.notam-dot.g', 'background', GREEN], ['.notam-dot.y', 'background', MARK], ['.notam-dot.r', 'background', RED],          // NOTAM dots
-    ['.notam-dot.b', 'background', 'var(--tint)'],
   ]) assert.equal(css(sel, prop), want, sel);
+  for (const [sel, want] of [
+    ['.apt-dot.green', GREEN], ['.apt-dot.yellow', MARK], ['.apt-dot.red', RED],     // airport status
+    ['.notam-dot.g', GREEN], ['.notam-dot.y', MARK], ['.notam-dot.r', RED],          // NOTAM dots
+    ['.notam-dot.b', 'var(--tint)'],
+    ...[['g', GREEN], ['y', MARK], ['r', RED]].map(([c, w]) => [`.st-${c} > .apt-card-header .apt-status-indicator`, w]),   // the airport card
+  ]) assert.equal(mark(sel), want, sel);
 });
 
 // A SYNTHETIC Preflight card. The three weights and Block are graded by the room left under the limit.
@@ -108,7 +118,7 @@ test('S2b criterion 4: a CAT II/III restriction is red and at full strength; an 
     Object.assign(app.S, { origIcao: 'XXXO', destIcao: icao, descentAirport: icao, outZ: '1000', etaDest: '1500', altData: [] }, o);
     return run(app, 'renderDescentAirportSummary()');
   };
-  const span = (h, text) => { const m = h.match(new RegExp(`<span style="([^"]*)">${text}`)); assert.ok(m, text); return m[1]; };
+  const span = (h, text) => { const m = h.match(new RegExp(`<span(?: class="desc-cat-label")? style="([^"]*)">${text}`)); assert.ok(m, text); return m[1]; };
   const ok = { XXXD: [{ cat: 'II/III', rwys: '09L' }], KXXX: [{ cat: 'II/III', rwys: '09L' }] };
   const r = card('XXXD', { catIiIiiApproaches: {}, catIiIiiRestrictions: [{ airport: 'XXXD', category: 'III', text: 'SYNTHETIC LIMIT' }] });
   const us = card('KXXX', { catIiIiiApproaches: ok, catIiIiiRestrictions: [] });
@@ -143,12 +153,12 @@ function airports(data) {
   Object.assign(app.S, { origIcao: 'XXXO', destIcao: 'XXXD', outZ: '1000', etaDest: '1500', destEtaOffsetMins: 300, altData: [], date: '08 MAR 26' });
   run(app, 'window._flightDateISO = "2026-03-08"');
   run(app, 'airportData').XXXD = Object.assign({ notams: '', weather: '', opsNotes: null }, data);
-  const grid = { querySelectorAll: () => [], appendChild: c => { cards[c.id.slice(4)] = c.innerHTML; } };
+  const grid = { querySelectorAll: () => [], appendChild: c => { cards[c.id.slice(4)] = c.innerHTML; cards.cls = Object.assign(cards.cls || {}, { [c.id.slice(4)]: c.className }); } };
   app.sandbox.document = new Proxy(app.sandbox.document, {
     get: (t, p) => (p === 'getElementById' ? id => (id === 'airportGrid' ? grid : t.getElementById(id)) : p === 'createElement' ? () => ({}) : t[p]),
   });
   run(app, 'buildAirportCards()');
-  return { card: cards.XXXD, app };
+  return { card: cards.XXXD, cls: cards.cls.XXXD, app };
 }
 test('S2b criterion 4: a curfew: red word and clock near the ETA, caution word with its own mark colour further out, green when clear', () => {
   for (const [curfew, word, clock, state] of [   // ETA 1500Z
@@ -165,8 +175,10 @@ const TAF = v => `TAF XXXD 081100Z 0812/0918 27010KT ${v}`;
 const WX = [['9999 SCT040', 'green', GREEN, 'g'], ['4SM BKN015', 'yellow', MARK, 'y'], ['1/2SM FG OVC002', 'red', RED, 'r']];
 test('S2b criterion 4: airport status and weather values: clear green, caution and red each its own colour, no neighbour\'s', () => {
   for (const [taf, state, dot, cls] of WX) {
-    const { card } = airports({ weather: TAF(taf) });
-    assert.equal(card.match(/apt-status-indicator" style="background:([^"]+)"/)[1], dot, `${state}: the status dot`);
+    const { card, cls: classes } = airports({ weather: TAF(taf) });
+    assert.deepEqual(classes.split(' ').filter(c => /^st-/.test(c)), [`st-${cls}`], `${state}: the card's status class, no other`);
+    assert.ok(card.includes('<div class="apt-status-indicator"></div>'), 'the mark has no colour of its own');
+    assert.equal(mark(`.st-${cls} > .apt-card-header .apt-status-indicator`), dot, `${state}: the status mark`);
     const vals = [...card.matchAll(/wx-val (\w)"/g)].map(m => m[1]);
     assert.ok(state === 'green' || vals.length > 0, `${state}: a weather value is drawn`);
     assert.deepEqual(vals.filter(c => c !== cls), [], `negative: ${state}: no other colour on a weather value`);
@@ -180,10 +192,13 @@ test('S2b criterion 4: NOTAM dots: a runway closure is red, a caution NOTAM is c
   assert.ok(caution.includes('y') && !caution.includes('r'), `PAPI: ${caution}`);
 });
 
+const ruleOf = sel => { const m = HTML.match(new RegExp(`\\n${sel.replace(/\./g, '\\.')} \\{([^}]*)\\}`)); assert.ok(m, `rule: ${sel}`); return m[1]; };
 test('S2b: white text and white icons sit on --tint-fill, never on --tint (the light blue of dark mode)', () => {
   const bad = HTML.split('\n').filter(l => /background(?:-color)?:\s*var\(--tint\)/.test(l) && /(?:^|[^-])color:\s*(?:#fff|white)/i.test(l));
   assert.deepEqual(bad, []);
-  assert.ok((HTML.match(/background:\s*var\(--tint-fill\)/g) || []).length >= 9, 'the fills use the new name');
+  assert.ok((HTML.match(/background:\s*var\(--tint-fill\)/g) || []).length >= 8, 'the fills use the new name');
+  // Sprint 2c: the open phase tab is no longer filled: the page's text colour on a lifted ground, the ninth of the fills
+  assert.ok(/background:\s*var\(--lift\)/.test(ruleOf('.phase-tab.active')) && !/color:\s*(?:#fff|white)|--tint/.test(ruleOf('.phase-tab.active')), 'the open phase tab');
 });
 
 test('S2b D-TBD-2b-1: the texts the first table did not cover use an approved colour', () => {
@@ -193,5 +208,6 @@ test('S2b D-TBD-2b-1: the texts the first table did not cover use an approved co
   assert.equal(css('#sw-update-banner .swub-dismiss', 'color'), '#fff');
   assert.match(HTML, /<mark style="background:rgba\(255,204,0,\.3\);color:var\(--label\);/);   // a highlighted waypoint name
   assert.match(HTML, /<span style="color:var\(--label3\)">→<\/span>/);                       // the rest planner's arrow
-  assert.match(HTML, /aria-label="Remove manual crew"[^>]*;color:var\(--label\);[^>]*>×</);
+  assert.match(HTML, /aria-label="Remove manual crew" class="rest-chip-x">×</);
+  assert.equal(css('.rest-chip-x', 'color'), 'var(--label)');
 });
