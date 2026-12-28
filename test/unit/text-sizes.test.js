@@ -19,7 +19,7 @@ const { loadApp } = require('../harness');
 
 const HTML = fs.readFileSync(process.env.PB_INDEX_HTML || path.resolve(__dirname, '..', '..', 'index.html'), 'utf8');
 const SRC  = path.resolve(__dirname, '..', '..', 'src');
-const WIDTHS = [320, 350, 351, 374, 375, 390, 440, 441, 520, 521, 560, 561, 600, 601, 759, 760, 820, 1180];
+const WIDTHS = [320, 350, 351, 374, 375, 390, 440, 441, 520, 521, 560, 561, 600, 601, 610, 611, 759, 760, 820, 1180];
 
 // ══ The style rules at a width ════════════════════════════════════════════════
 const RULES = [];   // { sels, decl: [[prop, value]], min, max, at }
@@ -138,10 +138,12 @@ test('S2b PR 2 criterion 4: a ZFW above the OFP shows MINF ADJ with its value; C
 });
 
 // ══ Criteria 5 and 8, part 3: the airport card ════════════════════════════════
-test('S2b PR 2 criterion 8: every section of the airport card has the same side padding: 16 px, 12 px up to 440', () => {
+// S2c PR 3 (Sketch 20): up to 374 px the header alone has 10 px, so that its arrow stays whole (S2-F28); the lines below it keep 12
+test('S2b PR 2 criterion 8, S2c: every section of the airport card has the same side padding: 16 px, 12 px up to 440; the header 10 px up to 374', () => {
   for (const w of WIDTHS) {
     const want = w <= 440 ? ['12px', '12px'] : ['16px', '16px'];
-    assert.deepEqual(sides('.apt-card-header', w), want, `header at ${w}`);
+    assert.deepEqual(sides('.apt-card-header', w), w <= 374 ? ['10px', '10px'] : want, `header at ${w}`);
+    assert.deepEqual(sides('.apt-inputs', w), ['16px', '16px'], `paste boxes at ${w}`);
     assert.deepEqual(sides('.apt-curfew-row', w), want, `curfew at ${w}`);
     assert.deepEqual(sides('.apt-ops-note', w), want, `Company Remarks at ${w}`);
     assert.deepEqual(w <= 440 ? sides('.apt-card .apt-issues-list', w) : sides('.apt-issues-list', w), want, `RWY rows at ${w}`);
@@ -149,21 +151,32 @@ test('S2b PR 2 criterion 8: every section of the airport card has the same side 
   assert.deepEqual(sides('.apt-issues-list', 320), sides('.apt-issues-list', 820), 'negative: the list outside the airport card keeps its padding');
 });
 
-test('S2b PR 2 part 3 (rule 6): on a narrow screen the airport words stand under the code, the badges are stacked, and the times stay together', () => {
-  each(320, 560, w => {
+// S2c PR 3: stacked up to 610 px instead of 560: with the larger header the longest real words need 607 px on one line
+test('S2b PR 2 part 3, S2c (rule 6): up to 610 px the airport words stand under the code, the badges are stacked, and the times stay together', () => {
+  each(320, 610, w => {
     assert.equal(css('.apt-cause-row', w)['flex-direction'], 'column', `${w}`);
     assert.equal(css('.apt-cause-row > span > span:first-child', w).display, 'none', 'no leading dot on its own line');
     assert.deepEqual([css('.apt-stack', w).display, css('.apt-stack', w)['flex-direction'], css('.apt-stack', w)['flex-shrink']], ['flex', 'column', '0']);
   });
-  each(561, 1180, w => {
+  each(611, 1180, w => {
     assert.equal(css('.apt-cause-row', w)['flex-direction'], undefined, `${w}: beside the code`);
     assert.equal(css('.apt-stack', w).display, 'contents', `${w}: the badges side by side`);
   });
   each(320, 440, w => {
-    assert.equal(css('.apt-wx-window', w)['white-space'], 'normal'); assert.deepEqual(sides('.apt-badge', w), ['7px', '7px']);
+    assert.equal(css('.apt-wx-window', w)['white-space'], 'normal'); assert.deepEqual(sides('.apt-badge', w), w <= 374 ? ['6px', '6px'] : ['8px', '8px']);
     assert.equal(css('.cat-restr-row', w)['flex-wrap'], 'nowrap', 'the restriction wraps beside its label');
   });
   for (const w of WIDTHS) assert.equal(css('.apt-wx-window span', w)['white-space'], 'nowrap', 'the time window never breaks inside');
+});
+
+test('S2-F28 (rule 6): up to 374 px the header gives way in an order that keeps the arrow on the card: the window after EVAL, then the role, last CURFEW under WX; NEGATIVE: wider, no such rule', () => {
+  each(320, 374, w => {
+    assert.equal(css('.apt-card-header', w).gap, '5px', `${w}`);
+    assert.equal(css('.apt-card-titles', w).flex, '1 1 auto'); assert.equal(css('.apt-eta-block', w)['flex-shrink'], '99999');
+    assert.deepEqual([css('.apt-cause-row > span', w).display, css('.apt-cause-row > span', w)['flex-wrap'], css('.apt-cause-row > span', w)['white-space']], ['flex', 'wrap', 'nowrap'], 'between the words, never inside one');
+  });
+  each(375, 1180, w => assert.deepEqual([css('.apt-card-titles', w).flex, css('.apt-eta-block', w)['flex-shrink'], css('.apt-cause-row > span', w)['flex-wrap']], ['1', undefined, undefined], `${w}`));
+  for (const w of WIDTHS) assert.equal(css('.apt-eta-tag', w)['white-space'], 'nowrap', 'ETA and its time stay together');
 });
 
 // ══ Criteria 5 and 7, part 4: the flight header and the top bars ══════════════

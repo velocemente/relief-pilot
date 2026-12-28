@@ -73,12 +73,12 @@ function buildAirportCards() {
         ${renderAptIssues(status, cause)}
       </div>
       ${hasCurfew ? `
-      <div class="apt-curfew-row" onclick="showCurfewDetail('${apt.icao}')" role="button" aria-label="Curfew detail for ${apt.icao}" style="border-top:0.5px solid var(--sep)">
+      <div class="apt-curfew-row" onclick="showCurfewDetail('${apt.icao}')" role="button" aria-label="Curfew detail for ${apt.icao}">
         <svg viewBox="0 0 24 24" fill="none" stroke="${cf.color === 'yellow' ? 'var(--sys-yellow-mark)' : curfewColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0">
           <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
         </svg>
         <span class="apt-curfew-label" style="color:${curfewColor}">${curfewLabel}</span>
-        <span class="apt-curfew-delta">${esc(curfewDeltaStr)}</span>
+        <span class="apt-curfew-delta" style="color:${curfewColor}">${esc(curfewDeltaStr)}</span>
         <svg viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:7px;height:11px;flex-shrink:0;color:var(--label3)"><path d="M1 1l6.5 6L1 13"/></svg>
       </div>` : ''}
       ${renderAptOpsNotes(apt.icao)}${renderAptRaw(apt.icao)}

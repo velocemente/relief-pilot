@@ -111,6 +111,40 @@ test('S2c criterion 4: the airport card as first drawn: the shape of its status 
   }
 });
 
+// ══ The curfew row of the airport card (Sprint 2c PR 3, D-TBD-2c-9) ════════════
+// ETA 1500Z. The row's [word, its colour, time, its colour]; null: no row.
+const curfewRow = data => {
+  const h = card(flight(data)).html;
+  if (!h.includes('apt-curfew-row')) { assert.ok(!/CURFEW|apt-curfew|to window/.test(h), 'no part of a row'); return null; }
+  const at = c => { const m = h.match(new RegExp(`<span class="${c}" style="color:([^";]*)">([^<]*)</span>`)); assert.ok(m, c); return [m[2], m[1]]; };
+  return [...at('apt-curfew-label'), ...at('apt-curfew-delta')];
+};
+const RED = 'var(--sys-red)', AMBER = 'var(--sys-yellow)', GREEN = 'var(--sys-green)';
+test('D-TBD-2c-9 (rule 6): the curfew time has the colour of the word CURFEW: red, amber, green and ETA INSIDE CURFEW; NEGATIVE: no curfew, no row', () => {
+  for (const [curfew, want] of [
+    ['CURFEW 1530Z-1700Z', ['CURFEW', RED, '30 min to window', RED]],
+    ['CURFEW 1630Z-1700Z', ['CURFEW', RED, '1 hr 30 min to window', RED]],
+    ['CURFEW 1631Z-1700Z', ['CURFEW', AMBER, '1 hr 31 min to window', AMBER]],
+    ['CURFEW 1700Z-1800Z', ['CURFEW', AMBER, '2 hr to window', AMBER]],
+    ['CURFEW 1701Z-1800Z', ['CURFEW \u2713', GREEN, '2 hr 1 min to window', GREEN]],
+    ['CURFEW 1400Z-1600Z', ['CURFEW', RED, 'ETA INSIDE CURFEW', RED]],
+  ]) assert.deepEqual(curfewRow({ weather: FINE, curfew }), want, curfew);
+  for (const d of [{ weather: FINE }, { weather: FINE, curfew: '' }, {}, { weather: TAF('1/2SM FG OVC002'), notams: CLSD }]) assert.equal(curfewRow(d), null);
+});
+test('D-TBD-2c-9: the curfew time is bold at every width; NEGATIVE: the style sheet gives it no colour of its own', () => {
+  const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, s]) => s.includes('.apt-curfew-delta')).map(m => m[2]);
+  assert.ok(rules.length >= 1);
+  assert.deepEqual(rules.flatMap(b => [...b.matchAll(/font-weight:\s*(\d+)/g)].map(m => m[1])), ['700']);
+  for (const [, sels, body] of CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+    if (/apt-curfew-(?:delta|row|label)/.test(sels)) assert.ok(!/(?:^|[;\s])color:/.test(body), sels.trim());
+});
+test('S2c (Sketch 20): NO DATA: a ring of its own round the badge, and the line under it grey; NEGATIVE: no other status', () => {
+  const rule = sel => { const m = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, s]) => s.trim() === sel); assert.equal(m.length, 1, sel); return m[0][2]; };
+  assert.match(rule('.apt-badge.u'), /background: var\(--well\);\s*color: var\(--label2\);\s*box-shadow: inset 0 0 0 1px var\(--edge\);/);
+  assert.match(rule('.apt-card.st-u .apt-issue.g'), /background: var\(--well\); color: var\(--label2\);/);
+  for (const c of ['g', 'y', 'r']) { assert.ok(!/box-shadow/.test(rule(`.apt-badge.${c}`))); assert.ok(!CSS.includes(`.st-${c} .apt-issue`)); }
+});
+
 // ══ Enroute ═══════════════════════════════════════════════════════════════════
 const enroute = o => {
   const app = loadApp();
