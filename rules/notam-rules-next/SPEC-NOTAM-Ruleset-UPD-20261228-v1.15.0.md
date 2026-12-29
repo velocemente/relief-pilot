@@ -43,18 +43,33 @@ its own rows. Airport worst includes every action.
 
 ## Review corrections
 
-**X-F2** applies to the original classifier, expanded rows and obstacle fallback.
-A runway reference needs a local approach amendment, restriction, outage or
-operational change. Coordinated titles may share one directive. A location,
-physical description, unchanged procedure or departure gradient alone gives
-no approach line. Keep independently supported actions on the same notice.
+**X-F5 and X-F2** apply to inherited and expanded lines. In an approach
+notice, give every named approach and runway its own line. Titles may share
+one runway. A directive on either side of a title list governs the list across
+periods and line breaks. A shared suspension makes each affected line red.
 
-**X-F3** requires an explicit all-taxiways closure for `TWY ALL CLSD`. Read
-the named subjects before segment boundaries and in following lists.
-Conjunctions separate identifiers. A taxiway can bound a closed apron or
-stand without itself closing. If the list cannot be read, retain the prior
-label where available. Keep previously grouped sources in General with
-their source excerpt if the old label would assert an unsupported action.
+Exclude a procedure that is wholly unchanged or unaffected. A single unchanged
+aircraft category does not cancel a change for the others. Also exclude
+departure-only, SID-only and takeoff-only references, locations and references
+in another runway's missed approach. Preserve independent actions.
+
+A bare runway needs an explicit change, restriction or outage for its own
+approach or minima. A physical description alone cannot establish one. Keep
+the inherited v1.14.0 line when the rules leave the action unresolved.
+
+**X-F3** requires an explicit all-taxiways closure for `TWY ALL CLSD`.
+Read every subject of the closing verb on either side of AND, including
+following lists. Consume both endpoints of a between clause. After a
+directional boundary, resume at the next taxiway subject. Conjunctions
+separate identifiers. A taxiway can bound a closed apron or stand without
+itself closing. An unreadable list retains the v1.14.0 label where available.
+When an inherited label overstates the action, preserve the previously
+grouped source in General with its excerpt.
+
+Compare display lines within the same release-airport evaluation and source.
+Match runway, label, severity and category with multiplicity. Account for
+replaced labels separately from lost notices. Also check the SID, STAR and
+information lists, and compare taxiway identifiers inside compound labels.
 
 **X-F4** uses invented examples for the regression tests. The module comments
 and candidate documents omit real airport and notice identifiers.

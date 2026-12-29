@@ -25,5 +25,12 @@ scope for all taxiways. Unsupported labels yield to the source excerpt when
 needed to preserve grouping. X-F4 removes identifying examples from candidate
 comments. The prior release remains unchanged.
 
+The second review found lost approach lines and incomplete compound closures.
+X-F5 replaces the per-title wording check with shared directive handling.
+X-F2 distinguishes bare runway evidence from named approach scope and limits
+a category exception to that category. X-F3 resumes subject parsing after
+each boundary. The PR compares individual lines against v1.14.0 and both
+reviewed candidates. The same-slot order remains unchanged.
+
 See [the v1.15.0 specification](SPEC-NOTAM-Ruleset-UPD-20261228-v1.15.0.md) and
 `test/rules/notam-f158.test.js`. The PR holds aggregate evidence. X-F1 remains open.
