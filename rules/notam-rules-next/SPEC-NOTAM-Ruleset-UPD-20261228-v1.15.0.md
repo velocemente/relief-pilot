@@ -41,6 +41,24 @@ its own rows. Airport worst includes every action.
 | 8 | For the suitable RNAV with GPS exception, filed G and unknown both give yellow `[APCH] RWY nn — RNAV WITH GPS REQUIRED`. Absent G gives red `[APCH] RWY nn — NA, GPS NOT FILED`. A separate approach outage still applies. | P8 true, false, omitted, null, unrelated and mixed conditions |
 | 9 | Retain the prior visibility filters and the unclassified fallback. Keep previously shown notices even if the subject is uncertain. | P9 unreadable dates and fallback, plus the PR comparison |
 
+## Review corrections
+
+**X-F2** applies to the original classifier, expanded rows and obstacle fallback.
+A runway reference needs a local approach amendment, restriction, outage or
+operational change. Coordinated titles may share one directive. A location,
+physical description, unchanged procedure or departure gradient alone gives
+no approach line. Keep independently supported actions on the same notice.
+
+**X-F3** requires an explicit all-taxiways closure for `TWY ALL CLSD`. Read
+the named subjects before segment boundaries and in following lists.
+Conjunctions separate identifiers. A taxiway can bound a closed apron or
+stand without itself closing. If the list cannot be read, retain the prior
+label where available. Keep previously grouped sources in General with
+their source excerpt if the old label would assert an unsupported action.
+
+**X-F4** uses invented examples for the regression tests. The module comments
+and candidate documents omit real airport and notice identifiers.
+
 ## Integration boundary
 
 The compatibility classifier returns the summary. The evaluator expands rows.

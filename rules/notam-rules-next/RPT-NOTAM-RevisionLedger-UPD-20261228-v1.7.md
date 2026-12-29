@@ -18,5 +18,12 @@ The manifest records the file digest. Independent QA and Exec merge are pending.
 | F-154 | Classify the closed surface before its boundaries. A taxiway closure alone must not make the airport red. Keep poor braking and snow rules. |
 | F-159 | Read the optional filed GPS flag to explain the exception. Missing information stays yellow and only explicit absence produces the red reason. |
 
+The first review found unsupported approach and taxiway labels in both
+expanded and inherited classifications. X-F2 now checks each procedure's
+action. X-F3 separates closed subjects from boundaries and requires explicit
+scope for all taxiways. Unsupported labels yield to the source excerpt when
+needed to preserve grouping. X-F4 removes identifying examples from candidate
+comments. The prior release remains unchanged.
+
 See [the v1.15.0 specification](SPEC-NOTAM-Ruleset-UPD-20261228-v1.15.0.md) and
 `test/rules/notam-f158.test.js`. The PR holds aggregate evidence. X-F1 remains open.
