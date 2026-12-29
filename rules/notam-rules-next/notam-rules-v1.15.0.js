@@ -1473,7 +1473,7 @@ function _apchTypeLabel(nu) {
 // subject starts a new scope (in particular for climb figures).
 const _endId = '(?:3[0-6]|[12]\\d|0?[1-9])[LCRB]?';
 const _designator = '(?:RWYS?|RUNWAYS?|RW)';
-const _procedure = '(?:ILS(?:-LOC|/DME)?(?: OR LOC)?|LOC(?: BC)?|RNAV(?: *\\((?:GPS|RNP)\\))?|RNP(?: AR|/ILS/DME)?|VOR(?:/DME)?|NDB|GLS|GBAS|LDA|SDF|SRA|LNAV(?:/VNAV)?|LPV)(?: CAT I{1,3}[ABC]?)?(?: [A-Z])?';
+const _procedure = '(?:ILS(?:-LOC|/DME)?(?: OR LOC)?|LOC(?: BC)?|RNAV(?: *\\((?:GPS|RNP)\\))?|RNP(?: AR|/ILS/DME)?|VOR(?:/DME)?|NDB|GLS|GBAS|LDA|SDF|SRA|RADAR(?= +RW)|LNAV(?:/VNAV)?|LPV)(?: CAT I{1,3}[ABC]?)?(?: [A-Z])?';
 const _subject = new RegExp('\\b(?:(' + _procedure + ')(?: (?:APCH|APPROACH)(?: FOR)?)? +(?:' +
   _designator + ' *)?|' + _designator + ' *)(' + _endId + '\\b(?: *(?:, *(?:AND )?|/|&|\\bAND\\b|\\bOR\\b|-) *(?:' +
   _designator + ' *)?' + _endId + '\\b)*)', 'g');
@@ -1530,8 +1530,26 @@ function _taxiSubjects(clause, after) {
 
   const phonetic = /^(?:ALFA|ALPHA|BRAVO|CHARLIE|DELTA|ECHO|FOXTROT|GOLF|HOTEL|INDIA|JULIETT?|KILO|LIMA|MIKE|NOVEMBER|OSCAR|PAPA|QUEBEC|ROMEO|SIERRA|TANGO|UNIFORM|VICTOR|WHISKEY|X-?RAY|YANKEE|ZULU)(?: ?\d+)?\b/;
   const names = new Set();
+  // Consume boundary endpoints before recognizing the next explicit subject.
   function read(list) {
-    const subject = list.split(/\bAND (?:STANDS?|GATES?|APRONS?|APN)\b/)[0].split(/\b(?:BTN|BETWEEN|FROM|FM|UP TO|TO|AT|BEYOND|OF|EXC|EXCEPT)\b/)[0];
+    let subject = '', endpoints = 0, seen = false;
+    for (const token of list.split(/\s+/)) {
+      if (endpoints === 1 && seen && marker.test(token)) {
+        collect(subject);
+        subject = '';
+        endpoints = 0;
+      }
+      if (/^(?:BTN|BETWEEN|FROM|FM|TO|AT|BEYOND|OF|EXC|EXCEPT)$/.test(token)) {
+        endpoints = /^(?:BTN|BETWEEN|FROM|FM)$/.test(token) ? 2 : 1;
+        seen = false;
+      } else if (!endpoints) subject += ' '+token;
+      else if (endpoints === 2 && token === 'AND') { endpoints--; seen = false; }
+      else if (token && !marker.test(token)) seen = true;
+    }
+    collect(subject);
+  }
+  function collect(partList) {
+    const subject = partList.split(/\bAND (?:STANDS?|GATES?|APRONS?|APN)\b/)[0];
     if (/\b(?:APRONS?|STANDS?|RAMP|GATES?|APN|LGTS?|LIGHTS?|LIGHTING|MARKINGS?)\b/.test(subject)) return;
     for (const part of subject.split(/[,/&+]|\b(?:AND|OR)\b|(?:^|\s)T(?:WY|AXIWAY)S?\b/)) {
       const id = part.trim().match(phonetic) || part.trim().match(/^(?:[A-Z]{1,2}(?:\d{1,3}[A-Z]?)?|\d{1,3}[A-Z]?)(?:-(?:[A-Z]{1,2}\d{0,3}|\d{1,3}))*\b/);
@@ -1542,10 +1560,7 @@ function _taxiSubjects(clause, after) {
     const list = after.replace(/^[^.;]*?:/, '').replace(/\([^()]*\)/g,' ');
     for (const entry of list.split(/(?:^|[.;] *)\d+[.)] *|[.;]\s*|\s+-\s+/)) {
       if (!marker.test(entry)) continue;
-      // A boundary has two endpoints. Resume at the next independent subject.
-      for (const segment of entry.split(/(?<=\bAND T(?:WY|AXIWAY) [A-Z0-9]+) (?=T(?:WY|AXIWAY) )/)) {
-        read(segment.slice(segment.search(marker)));
-      }
+      read(entry.slice(entry.search(marker)));
     }
     if (!names.size) return undefined; // unreadable list, keep the prior label
   } else {
@@ -1654,8 +1669,8 @@ function _takeoffRows(text, subjects, orig) {
   }));
 }
 
-// A procedure title identifies the subject. Require an operational assertion
-// in its own clause or at the end of a coordinated list of titles.
+// Titles establish scope independently of punctuation. Only a bare end
+// requires affirmative approach evidence in its own action.
 const _unchanged = /\b(?:UNCHANGED|UNAFFECTED|NOT (?:AFFECTED|CHANGED|AMENDED)|NO (?:\w+ ){0,3}(?:CHANGES?|AMENDMENTS?|EFFECT|IMPACT))\b/;
 const _approachLabel = row => !/^ALT MA /.test(row.label) &&
   /PROC CHANGE|APCH TYPE CHG|MINIMA RAISED|CAT II\/III N\/A/.test(row.label);
@@ -1664,101 +1679,75 @@ const _procedureAction = /\b(?:AMDT|AMEND(?:ED|MENT)?|REVISED|CHANGED?|RESTRICTE
 const _departureOnly = /\b(?:DEPS?|DEPARTURES?|SIDS?|ODP|TKOF|TAKE[ -]?OFF|CLIMB GRADIENT)\b/;
 const _physical = /\b(?:APPROACH|APCH) (?:END|AREA|ZONE|PATH|SURFACE|SIDE|THR|THRESHOLD|LIGHTS?|LIGHTING|LGTS?)\b|\b(?:MARKINGS?|RESA|COORDINATES?|BIRDS?)\b|\b(?:OBST(?:ACLE)?|CRANE) (?:HEIGHT|HGT|ELEVATION|POSITION)\b/;
 
-function _approachEvidence(s, named) {
-  if (_unchanged.test(s) || _physical.test(s) || _departureOnly.test(s)) return false;
-  if (NM.APCH_TYPE_NA.test(s) || NM.CAT_II_NA.test(s) || NM.APCH_US.test(s)) return true;
-  if (!named && !/\b(?:IAP|APCH|APPROACH|ILS|RNAV|RNP|LNAV|LPV|PRECISION|M?D[AH]|OCA|OCH|MINIMA|MINIMUMS?|MINS)\b/.test(s)) return false;
-  return _procedureAction.test(s) || (_outage.test(s) && !_light.test(s)) ||
-    /\b(?:MINIMA|OCA\/H|VISIBILITY|MINIMUM ALTITUDE|CAT [A-E])\b[^.;]*\d/.test(s);
+function _unchangedProcedure(s) {
+  const match = _unchanged.exec(s);
+  if (!match) return false;
+  // A category qualifies only its own minimum.
+  const preceding = s.slice(0,match.index);
+  return !/\bCATS? [A-E]\b/.test(preceding.split(/[.;]/).pop()) &&
+    !(NM.MINIMA_INC.test(preceding) && /\b[A-E]\b/.test(preceding));
 }
 
-function _procedureScope(hits, i, text) {
-  let a = i, b = i;
-  const linked = n => hits[n].name && hits[n+1]?.name && /^(?:, *(?:AND )?|AND|OR|&|\/)$/.test(hits[n].after);
-  while (a && linked(a-1)) a--;
-  while (linked(b)) b++;
-  const prefixClause = hits[a].before.split(/[.;]+/).pop();
-  const lead = a && /\b(?:AND|BUT|WHEREAS|HOWEVER) *$/.test(prefixClause) &&
-      (_unchanged.test(prefixClause) || _procedureAction.test(prefixClause)) ? '' : prefixClause;
-  const sameEnd = other => other && other.ends.some(id => hits[a].ends.includes(id));
-  const title = text.slice(hits[a].start,hits[b].end);
-  const tail = hits[b].after.replace(/(\d)\.(?=\d)/g,'$1').split(/[;.]/)[0];
-  const scope = (lead + title + ' ' + tail).trim()
-    .replace(/\b(?:DEP|DEPARTURE) (?:AND|&) (?:APCH|APPROACH)\b/, 'APCH');
-  // A navigation specification in a SID is not a runway procedure title.
-  if (/\bSIDS?\b/.test(text) && !/\b(?:APCH|APPROACH|IAP)\b/.test(text) &&
-      !/\b(?:RWY|RUNWAY)\b/.test(title) && !_procedureAction.test(tail)) return false;
-  if (_departureOnly.test(scope)) return false;
-  if (_physical.test(scope) && !/\b(?:ILS|RNAV|RNP|LOC) APCH\b[^.;]*\bINCREASED\b/.test(scope)) return false;
-  if (_unchanged.test(scope)) {
-    // One category can remain unchanged alongside a positive minima raise.
-    return /\b(?:OCA|OCH|MINIMA|M?DA) (?:IS |ARE )?RAISED\b/.test(lead) &&
-      !/\b(?:PROCEDURES?|PROC|APCH|APPROACH) (?:REMAIN |ARE |IS )?UNCHANGED\b/.test(scope);
-  }
-  // A chart may combine takeoff distances with a different set of
-  // approach gradients. The heading must agree with the local entry.
-  if (/^(?:APCH|APPROACH) GRADIENT \d/.test(tail) &&
-      /\bGRADIENTS? (?:CHANGES?|CHANGED|REVISED)\b/.test(text.slice(0,hits[a].start))) return true;
-  if (/\bFINAL (?:APCH|APPROACH) TRACK\b[^;]{0,120}\bVALID ONLY\b/.test(hits[b].after) &&
-      !/\b(?:DEPARTURE|SID|UNCHANGED)\b/.test(hits[b].after)) return true;
-  if (hits[a].name && /\b(?:APCH|APPROACH)\b/.test(lead) &&
-      /\bS-[A-Z] (?:ILS|LOC|GLS|RNAV|RNP)\b[^.;]*\d+ *\(\d+[-/]/.test(tail)) return true;
-  if (_approachEvidence(scope, !!hits[a].name)) return true;
-  if (/\b(?:RNP|ILS|LOC|RNAV) APCH\b/.test(scope) && /\bINCREASED\b/.test(hits[b].after.split(/\.(?!\d)/)[0])) return true;
-  if (/\bAPCH\b/.test(scope) && hits[a].name && /\bMINIMUM\b.{0,26}\bALT(?:ITUDE)?\b.*\d/.test(hits[b].after)) return true;
-  if (/\b(?:ILS|LOC|RNAV|RNP)\b.*\bAND *$/.test(tail) && hits[b+1] &&
-      /\b(?:ILS|LOC|RNAV|RNP)\b[^;]{0,45}\bNOT AVBL\b/.test(hits[b+1].after)) return true;
+function _bareApproach(s) {
+  if (_unchangedProcedure(s) || _physical.test(s) || _departureOnly.test(s)) return false;
+  if (NM.APCH_TYPE_NA.test(s) || NM.CAT_II_NA.test(s) || NM.APCH_US.test(s)) return true;
+  return /\b(?:IAP|APCH|APPROACH|ILS|RNAV|RNP|LNAV|LPV|PRECISION|M?D[AH]|OCA|OCH|MINIMA|MINIMUMS?|MINS)\b/.test(s) &&
+    (_procedureAction.test(s) || NM.RESTR_WORDS.test(s) || (_outage.test(s) && !_light.test(s)));
+}
 
-  // Original procedure titles and amended titles may form a block. Stop
-  // at an unrelated sentence, even when it names a second runway.
-  const first = hits[a], end = hits[b];
+function _approachActions(hits, text, fallback) {
+  const actions = new Map();
   const iap = /\bIAP\b/.test(text);
-  if (iap && /\b(?:ORIG|AMDT)\b/.test(tail)) {
-    // The operative minima or equipment requirement can repeat the runway
-    // after the published title. Do not carry it to a different runway.
-    for (let n = b+1; sameEnd(hits[n]) && hits[n].name; n++) {
-      const next = hits[n];
-      if (_unchanged.test(next.after) || _departureOnly.test(next.after)) break;
-      if (/\b(?:M?D[AH] \d+|VISIBILITY|REQUIRED|PROC NA|MISSED APCH)\b/.test(next.after)) return true;
+  const procedure = /\b(?:APCH|APPROACH) PROC(?:EDURE)?S?\b/.test(text);
+  // Adjacent titles form a list even across full stops. A directive inside
+  // the list separates independent actions.
+  const separate = s => _unchanged.test(s) || _procedureAction.test(s) || _outage.test(s) || _departureOnly.test(s);
+  let last = -1, directive;
+  for (const [i,h] of hits.entries()) {
+    if (h.location) continue;
+    const before = h.before.split(/[.;]/).pop();
+    const lead = i && separate(before) ? '' : before;
+    const title = text.slice(h.start,h.end);
+    const tail = h.after.split(/[.;]/)[0];
+    const local = (lead + title + ' ' + tail).replace(/\b(?:DEP|DEPARTURE) (?:AND|&) (?:APCH|APPROACH)\b/, 'APCH');
+    if (_unchangedProcedure(local) || _departureOnly.test(local)) continue;
+    if (h.name) {
+      if (!NM.RWY_ID.test(title) && h.after.startsWith('/')) continue;
+      if (!NM.RWY_ID.test(title) && _departureOnly.test(text) && !/\b(?:IAP|APCH|APPROACH)\b/.test(text) &&
+          !NM.APCH_US.test(local) && !_procedureAction.test(tail)) continue;
+      if (i > last) {
+        last = i;
+        while (hits[last+1] && !hits[last+1].location && !separate(hits[last].after) &&
+               (hits[last+1].name || _apchTypeLabel(hits[last].after))) last++;
+        const prior = i && separate(h.before) ? '' : h.before.split(/[.;]+/).filter(s=>s.trim()).pop();
+        const after = hits[last].after.split(/[.;]+/).find(s=>s.trim());
+        directive = [prior,after].filter(s=>s && !_departureOnly.test(s)).join(' ');
+      }
+      if (_unchangedProcedure(directive) && !_procedureAction.test(local)) continue;
+      actions.set(h, /\bSUSPENDED\b/.test(directive) && !NM.CAT_II_NA.test(directive));
+      continue;
     }
+    if (_physical.test(local)) continue;
+    // A chart heading can govern several minima entries.
+    const header = _apchTypeLabel(before), system = _apchTypeLabel(tail);
+    const entry = tail || h.after.split(/[.;]+/)[1] || '';
+    const sameSystem = system && hits[i+1] && _apchTypeLabel(hits[i+1].after) === system;
+    const unavailable = system && !_light.test(h.after) &&
+      (_outage.test(h.after) || (sameSystem && _outage.test(hits[i+1].after)));
+    const chart = header && (iap || NM.MINIMA_INC.test(text));
+    const restriction = (iap || /\bAMDT\b/.test(tail)) && /\bPROC(?:EDURE)? NA\b/.test(h.after);
+    const limits = procedure && (/\b(?:CIRCLING|AUTHORIZED ONLY)\b/.test(local) ||
+      (/\bMISSED (?:APCH|APPROACH)\b/.test(text) && _procedureAction.test(text) && /\b(?:ALT|TURN|CLIMB)\b/.test(tail)));
+    const gradient = /\b(?:APCH|APPROACH) GRADIENT\b/.test(tail) && NM.RESTR_WORDS.test(text.replace(/\bCHANGES\b/g,'CHANGE'));
+    if (_bareApproach(local) || _bareApproach(entry) || unavailable || chart || restriction || limits || gradient ||
+        /\bFINAL (?:APCH|APPROACH) TRACK\b[^;]{0,120}\bVALID ONLY\b/.test(h.after)) actions.set(h,false);
   }
-  if (iap && first.name && /\b(?:REQUIRED|VISIBILITY|MISSED APCH)\b/.test(end.after) &&
-      !_unchanged.test(end.after) && !_departureOnly.test(end.after)) return true;
-  if (first.name && /\bTURN\b.{0,55}\b(?:ALT|ALTITUDE)\b/.test(end.after) &&
-      sameEnd(hits[b+1]) && /\b(?:APPROACH|APCH)\b/.test(hits[b+1].after)) return true;
-  if (iap && /\bAMDT\b/.test(tail) && !/\b(?:DEP|SID|TKOF)\b/.test(tail)) return true;
-  if (/\b(?:ORIG|AMDT)\b/.test(tail) && (iap || first.name || /\bPROC(?:EDURE)? NA\b/.test(end.after))) {
-    let last = b;
-    while (hits[last+1]?.name && /\b(?:ORIG|AMDT)\b/.test(hits[last+1].after.split('.')[0]) &&
-           /^[^.]*\.+\s*(?:[A-Z] )?$/.test(hits[last].after)) last++;
-    const directive = hits[last].after.replace(/(\d)\.(?=\d)/g,'$1').split(/[.;]+/).slice(1,3).join(' ');
-    if (!_unchanged.test(directive) && !_departureOnly.test(directive) &&
-        /\b(?:PROC(?:EDURE)? NA|NA|M?D[AH] \d+|VIS(?:IBILITY)?|MISSED APPROACH|CHANGED?|REQUIRED|MINIMUM ALTITUDE|DISTANCE (?:FROM|TO))\b/.test(directive)) return true;
+  // An unresolved instrument procedure retains the inherited slot action.
+  if (!actions.size && _approachLabel(fallback) && iap && !(_unchangedProcedure(text) || _departureOnly.test(text) || _physical.test(text))) {
+    const first = hits.find(h => !h.location && h.ends.includes(fallback.rwy));
+    if (first) actions.set(first,false);
   }
-  if (/\b(?:APCH|APPROACH) PROC(?:EDURE)?S?\b/.test(scope) && /\b(?:LIMITED|LTD|AMENDMENT)\b/.test(scope)) return true;
-  if (/\b(?:IAP|APCH|APPROACH)\b/.test(scope) && /\b(?:ILS|RNP|LOC|RNAV)\b/.test(scope) &&
-      /\b(?:MISSED APCH|MISSED APPROACH|CAT I{1,3})\b/.test(tail) && /\d/.test(tail)) return true;
-  // A chart instruction can introduce a table of affected procedures.
-  // A changed minimum also applies to a repeated title for that same end.
-  const prefix = text.slice(0,first.start);
-  const chart = prefix.split(/\b(?:SIDS?|DEPARTURE|TKOF|TAKEOFF)\b/).pop();
-  const table = /\b(?:OCA(?:\/H)?|OCH)\b[^.;]{0,30}\bRAISED\b/.test(chart) &&
-    /^(?:[.: ]*)(?:[A-Z] +)?\d/.test(end.after);
-  if (table && (first.name || /\bAPCH\b/.test(lead))) return true;
-  if (first.name && /\b(?:CHANGES?|INCREASE)\b[^.;]{0,45}\b(?:MINIMA|OCA|OCH)\b/.test(chart) &&
-      hits.some(other => other.ends.some(id => first.ends.includes(id)) && /\b(?:MINIMA|OCA|OCH)\b/.test(other.before.split(/[.;]/).pop()))) return true;
-  if (/\b(?:APCH|APPROACH) PROC(?:EDURE)?S?\b/.test(chart)) {
-    if (/\b(?:NOT AUTHORI[ZS]ED|NOT AVAILABLE|NOT AVBL|AUTHORI[ZS]ED ONLY|CIRCLING)\b/.test(tail)) return true;
-    if (/\b(?:NOT AUTHORI[ZS]ED|NOT AVAILABLE|NOT AVBL|LTD TO|LIMITED TO)\b/.test(chart) &&
-        /^(?: *[A-Z] | *AND | *OR | *,| *\/| *)$/.test(lead)) return true;
-    if (first.name && /\b(?:NOT AVAILABLE|NOT AVBL|SUSPENDED|LIMITED|RESTRICTED)\b[^.]*$/.test(chart)) return true;
-  }
-  if (/\b(?:MISSED APCH|MISSED APPROACH) PROC(?:EDURE)?S? CHANGED\b/.test(chart) &&
-      /\b(?:CLIMB|ALT|TURN)\b/.test(tail)) return true;
-  // A restriction may follow the procedure's frequency or identifier.
-  if (/\b(?:ILS|LOC|RNP|RNAV|APCH|APPROACH)\b/.test(scope) &&
-      /^[^;]{0,60}?\bNOT (?:AVBL|AVAILABLE|AUTHORIZED|AUTHORISED)\b/.test(end.after.replace(/(\d)\.(?=\d)/g,'$1').split('.')[0])) return true;
-  return false;
+  return actions;
 }
 
 // The legacy slot rules still decide the priority of each action. Bind their
@@ -1772,6 +1761,7 @@ function _classifyRows(nu, raw, role, acftType, active, getWingspan, gpsFiled, o
   const base = (s, rwy, name, as = role) => _slotForAction(s, raw, as, acftType, active, getWingspan, rwy, name);
   const first = subjects[0];
   let fallback = base(aids.length && first ? masked : nu, first?.ends[0], first?.name);
+  const approaches = _approachActions(hits, masked, fallback);
   const rows = NM.CLSD_WORDS.test(text) ? _closures(text, hits, orig, fallback) : [];
   const surface = rows.length > 0;
   const waiver = masked.search(_gpsCondition);
@@ -1781,13 +1771,12 @@ function _classifyRows(nu, raw, role, acftType, active, getWingspan, gpsFiled, o
     .replace(/\b(?:RWY |RUNWAY )?(?:EDGE )?(?:LIGHTS?|LGTS?)\b/g, 'RUNWAY LIGHTS');
   const ops = normalize(masked);
   const light = _light.test(masked) && _outage.test(masked);
-  const procedure = _approachLabel(fallback) || /\b(?:IAP|APPROACH|APCH|AMDT|MINIMA|MINIMUMS|MINS)\b/.test(text);
-  const approachSubjects = subjects.filter(h => h.name);
+  const approachSubjects = subjects.filter(h => h.name && approaches.has(h));
   const changeSlot = orig ? 5 : 3;
   // Keep a previously grouped notice as a source excerpt in General when
   // the old whole-notice match cannot justify a label.
-  const genericProcedure = !hits.length && (masked.split(/[.;]+/).some(s => _approachEvidence(s,false)) ||
-    /\bIAP\b.*\bAMDT\b.*\bNA\b/.test(masked));
+  const genericProcedure = !hits.length && (!_unchangedProcedure(masked) ||
+    masked.split(/[.;]+/).some(s => _bareApproach(s))) && !_departureOnly.test(masked);
   if (/^TWY .* CLSD$/.test(fallback.label) || _approachLabel(fallback) && !genericProcedure &&
       !NM.CAT_II_NA.test(masked)) {
     fallback = { slot: changeSlot, level: 'yellow', rwy: null, label: null };
@@ -1803,36 +1792,37 @@ function _classifyRows(nu, raw, role, acftType, active, getWingspan, gpsFiled, o
   if (takeoff && subjects.length && !gps && !rows.length) {
     for (const h of subjects) {
       const title = h.before.split(/[.;]/).pop();
-      const independent = h.name && _procedureScope(hits,hits.indexOf(h),masked);
+      const independent = h.name && approaches.has(h) && !_departureOnly.test(h.after.split(/[.;]/)[0]);
       if (_takeoff.test(title) || _departureOnly.test(title) || /\bFT *(?:PER|\/) *NM\b/.test(h.after) ||
           (!independent && !_unchanged.test(h.after.split(/[.;]/)[0]))) departures.add(h);
     }
     rows.push(..._takeoffRows(text, departures, orig));
   }
-  if (gps || procedure || light || approachSubjects.length || (!surface && fallback.rwy)) {
+  if (gps || light || approaches.size || (!surface && fallback.rwy)) {
     // A procedure's reason may itself mention another runway or navaid.
     // Restrict implicit scope to coordinated lists and actual procedure titles.
     const targets = subjects.filter(h => !approachSubjects.length || h.name ||
-      /\b(?:IAP|APCH|APPROACH|ILS|LOC|RNP|RNAV)\b/.test(h.after.split(/[.;]/)[0]) ||
+      (approaches.has(h) && !approachSubjects.some(other => other.ends.some(end => h.ends.includes(end)))) ||
       _light.test(h.after.split(/[.;]/)[0]) || /^(?:DA |MDA |MINIMA |FICON )/.test(h.after));
     const gpsTargets = new Set(approachSubjects.length ? approachSubjects : targets.filter(h =>
       !/^(?:CLSD|CLOSED)\b/.test(h.after)));
     if (gps && !gpsTargets.size) rows.push(gpsRow(_apchTypeLabel(text.split(_gpsCondition)[0]),null));
     for (const hit of targets) for (const name of hit.names) {
+      if (departures.has(hit) && !(name && approaches.has(hit))) continue;
       const h = { ...hit, name };
-      if (departures.has(hit)) continue;
       if (surface && !h.name && (!light || /^(?:CLSD|CLOSED)\b/.test(h.after)) && !gps &&
           !/\b(?:APPROACH|APCH)\b/.test(h.after.split(/[.;]/)[0])) continue;
       const prefix = h.before.split(/[.;]/).pop();
       const lead = h.start !== hits[0].start && (_outage.test(prefix) || NM.CLSD_WORDS.test(prefix)) ? '' : prefix;
       const tail = h.after.split(/[;.]/)[0];
       const local = (lead + masked.slice(h.start,h.end) + ' ' + tail).trim();
-      const evidence = _procedureScope(hits,hits.indexOf(hit),masked);
+      const evidence = approaches.has(hit);
+      if (h.name && !evidence) continue;
       const independent = _outage.test(tail) || (NM.CAT_II_NA.test(tail) && !_gpsCondition.test(tail));
-      const qualified = gps && !_unchanged.test(local) && gpsTargets.has(hit) && !independent &&
+      const qualified = gps && !_unchangedProcedure(local) && gpsTargets.has(hit) && !independent &&
         (h.start < waiver || _gpsCondition.test(h.after) || !/\b(?:AMDT|NA|CHANGED|RAISED)\b/.test(tail));
       if (!evidence && _unchanged.test(local) && !(_outage.test(local) && _light.test(local))) continue;
-      if (/\b(?:IN SERVICE|OPERATIONAL|OPEN|NOT AFFECTED|UNAFFECTED)\b/.test(h.after.split(/[.;]/)[0])) continue;
+      if (/\b(?:IN SERVICE|OPERATIONAL|OPEN)\b/.test(h.after.split(/[.;]/)[0])) continue;
       for (const rwy of h.ends) {
         if (qualified) { rows.push(gpsRow(h.name,rwy)); continue; }
         if (gps && !light && !h.name && !independent) continue;
@@ -1855,10 +1845,11 @@ function _classifyRows(nu, raw, role, acftType, active, getWingspan, gpsFiled, o
           row = base(localOps, rwy, h.name, 'DEST');
           if (orig && row.rwy) row.slot = changeSlot;
         }
-        if (h.name && /^(?:U\/S|OUT OF (?:SERVICE|SVC)|UNSERVICEABLE|UNAVAILABLE|OTS|INOP)\b/.test(tail)) {
+        if (h.name && (/^(?:U\/S|OUT OF (?:SERVICE|SVC)|UNSERVICEABLE|UNAVAILABLE|OTS|INOP)\b/.test(tail) ||
+            approaches.get(hit))) {
           row = { slot: orig ? 5 : 2, level: 'red', rwy, keyRe: NM.US_WORDS, label: h.name+' RWY '+rwy+' U/S' };
         }
-        if ((!row.rwy || (aids.length && row.level !== 'red' && !/\b(?:GS|LOCALIZER)\b/.test(local))) &&
+        if ((!row.rwy || (departures.size && /^TKOF MIN/.test(row.label)) || (aids.length && row.level !== 'red' && !/\b(?:GS|LOCALIZER)\b/.test(local))) &&
             evidence) {
           row = { slot: changeSlot, level: 'yellow', rwy, keyRe: NM.RESTR_WORDS,
             label: (h.name || 'APCH') + ' RWY ' + rwy + ' PROC CHANGE' };
@@ -2828,7 +2819,7 @@ function evalNotams(notams, role, etaMin, acftProfile, flightDateISO, depMin, ge
       // given the card group whose row it belongs in, when the classifier gave it none (§ 8b).
       if (obst.group === 'OTHER' && _OB_CARD_CASES.includes(obst.pattern) && !_hasCardRow(cls, isOrig)) {
         cls = _obstacleCardGroup(obst.pattern, nu, isOrig, cls.rwy || cls.subject || null);
-        if (_approachLabel(cls) && !_approachEvidence(_ownNotamText(nu), false)) {
+        if (_approachLabel(cls) && !_bareApproach(_ownNotamText(nu))) {
           cls = { ...cls, rwy: null, label: null };
         }
       }

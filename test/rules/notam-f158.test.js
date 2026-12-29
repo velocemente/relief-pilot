@@ -311,3 +311,67 @@ for (const role of ['ORIG','DEST']) {
     assert.deepEqual(runways(pair),['26']);
   });
 }
+
+// Invented reproductions of the second review. Compare lines, including
+// distinct procedures sharing one runway and the severity of each line.
+for (const role of ['ORIG','DEST']) {
+  const run = text => evaluate(text,role);
+  const lines = out => out.issues.flatMap(i => i.rows).filter(r => r.rwy);
+  test('F158 X-F5 1a nighttime directive across titles '+role, () => {
+    const titles = ['ILS RWY 07','RNAV Z RWY 25','RNP Y RWY 25'];
+    for (const sep of ['. ', ', ', '\n']) {
+      for (const text of [titles.join(sep)+sep+'PROCEDURE NA AT NIGHT.',
+                          'PROCEDURE NA AT NIGHT.'+sep+titles.join(sep)]) {
+        assert.deepEqual(lines(run(text)).map(r=>r.label),titles.map(t=>t+' PROC CHANGE'),text);
+      }
+    }
+  });
+  test('F158 X-F5 1b raised minimum after title '+role, () => {
+    for (const sep of ['. ', '\n', ' ']) {
+      const out = run('RNAV Y RWY 17'+sep+'MDA RAISED TO 980 FT.');
+      assert.equal(lines(out).length,1);
+      assert.match(lines(out)[0].label,/RNAV Y.*RWY 17/);
+    }
+  });
+  test('F158 X-F5 shared suspension and clearance increase '+role, () => {
+    const radar = ['LNAV RWY 09','LNAV/VNAV RWY 09','SRA RWY 27'];
+    for (const text of ['APPROACHES SUSPENDED. '+radar.join('. '), radar.join(', ')+' SUSPENDED.']) {
+      const result = lines(run(text));
+      assert.deepEqual(result.map(r=>r.label),radar.map(t=>t+' U/S'));
+      assert.ok(result.every(r=>r.level==='red'));
+    }
+    const titles=['ILS OR LOC RWY 31','RNP Z RWY 31','RNP Y RWY 31','GLS RWY 31'];
+    const changed=lines(run('OCA RAISED. '+titles.join('.\n')));
+    assert.equal(changed.length,4);
+    for (const title of titles) assert.ok(changed.some(r=>r.label.startsWith(title.split(' RWY')[0]) && r.rwy==='31'),title);
+    const cat=lines(run('OCA RAISED RWY 15. CAT A 810, B 850, C 890. CAT D UNCHANGED.'));
+    assert.deepEqual(cat.map(r=>r.rwy),['15']);
+  });
+  test('F158 X-F2 exclusions apply to the affected subject '+role, () => {
+    for(const s of ['ILS RWY 03 PROCEDURE UNCHANGED.', 'SID RNAV RWY 03 AMDT 8.',
+                    'WORK NEAR ILS RWY 03.', 'RWY 03 APCH END WORKS.','RWY 03 APCH END OBSTACLE.',
+                    'RWY 03 APCH MARKINGS CHANGED.', 'RWY 03 DEP GRADIENT AMENDED.']) {
+      assert.deepEqual(lines(run(s+' RNP RWY 21. PROCEDURE NA AT NIGHT.')).map(r=>r.rwy),['21'],s);
+    }
+    assert.deepEqual(lines(run('ILS RWY 21 AMDT 5. MISSED APPROACH TURN TOWARD RNAV RWY 03.')).map(r=>r.rwy),['21']);
+  });
+  test('F158 X-F3 compound subjects on either side of AND '+role, () => {
+    for(const text of ['TWY J WEST OF NORTH APRON AND TWY Q EAST OF HANGAR CLSD.',
+                       'TWY J BTN TWY M AND TWY S AND TWY Q NORTH OF TWY V CLOSED.',
+                       'TWY J EAST OF TWY M AND TWY Q BTN TWY T AND TWY Y CLSD.']) {
+      assert.deepEqual(labels(run(text),'TAXIWAYS'),['TWY J,Q CLSD'],text);
+      assert.equal(run(text).worst,'yellow');
+    }
+  });
+}
+
+for (const role of ['ORIG','DEST']) test('F158 X-F5 list and category boundaries '+role, () => {
+  const run = s => evaluate(s,role);
+  assert.deepEqual(runways(run('ILS RWY 13, LOC RWY 31. PROCEDURES UNCHANGED.')),[]);
+  assert.deepEqual(runways(run('ILS RWY 13. APPROACH UNAFFECTED.')),[]);
+  assert.deepEqual(runways(run('RWY 17. APPROACH MINIMUMS RAISED.')),['17']);
+  assert.deepEqual(runways(run('ILS RWY 12 CAT A UNCHANGED. CAT B MDA RAISED.')),['12']);
+  const mixed = run('RNAV RWY 18 AMDT 4. ILS RWY 16 SUSPENDED.');
+  assert.deepEqual(labels(mixed,'RWY-18'),['RNAV RWY 18 PROC CHANGE']);
+  assert.deepEqual(labels(mixed,'RWY-16'),['ILS RWY 16 U/S']);
+});
