@@ -174,3 +174,120 @@ for (const role of ['ORIG','DEST']) {
       ['TKOF MIN RWY 14 380FT/NM THEN 266FT/NM']);
   });
 }
+
+// SYNTHETIC regression cases for the first independent review.
+for (const role of ['ORIG', 'DEST']) {
+  const run = text => evaluate(text, role);
+  const procedures = out => out.issues.flatMap(i => i.rows).filter(r =>
+    /PROC CHANGE|APCH TYPE CHG|MINIMA RAISED|CAT II\/III N\/A|GPS REQUIRED/.test(r.label || ''));
+  test('F158 X-F2 local evidence required '+role, () => {
+    for (const text of [
+      'RWY 16 APCH PROCEDURES UNCHANGED.',
+      'RWY 16 INSTRUMENT APCH PROC NO CHANGE.',
+      'ILS RWY 16 NO CHANGE. DEPARTURE AMDT 4.',
+      'SID ZETA2 AMDT 3. DEPARTURE RWY 16 ONLY.',
+      'RWY 16 DEPARTURE CLIMB GRADIENT CHANGED, APCH LIGHTS IN SERVICE.',
+      'RWY 16 APCH END SAFETY AREA WORK IN PROGRESS.',
+      'BIRDS IN APPROACH AREA RWY 16. MARKINGS CHANGED.',
+      'RWY 16 APCH THR COORDINATES REVISED.',
+      'ILS RWY 16 IN SERVICE. ZQX VOR OUT OF SERVICE.',
+      'RWY 16 APPROACH LIGHTS OUT OF SERVICE.',
+    ]) {
+      const out = run(text);
+      assert.deepEqual(procedures(out), [],text);
+      assert.equal(out.issues[0].notamRaw,text);
+    }
+    assert.ok(procedures(run('ILS RWY 16 APPROACH RESTRICTED TO DAY ONLY')).length);
+    assert.ok(procedures(run('IAP RNAV RWY 16 AMDT 4.')).length);
+    assert.deepEqual(labels(run('ILS RWY 16 UNAVAILABLE'),'RWY-16'),['ILS RWY 16 U/S']);
+  });
+  test('F158 X-F2 independent clauses and retained actions '+role, () => {
+    for (const text of [
+      'ILS RWY 16 UNCHANGED. RNAV RWY 34 AMDT 2.',
+      'RNAV RWY 34 AMDT 2. ILS RWY 16 NO CHANGE.',
+      'RWY 16 APCH END MARKINGS CHANGED. RNAV RWY 34 AMDT 2.',
+      'SID ZETA2 AMDT 4 RWY 16. RNAV RWY 34 MINIMA RAISED.',
+    ]) assert.deepEqual(procedures(run(text)).map(r=>r.rwy),['34'],text);
+    const out = run('RWY 16 APCH UNCHANGED. RWY 34 PAPI OUT OF SERVICE. ZQX VOR U/S.');
+    assert.deepEqual(procedures(out),[]);
+    assert.deepEqual(labels(out,'RWY-34'),['PAPI/VASI U/S RWY 34']);
+    assert.deepEqual(labels(out,'GENERAL'),['ZQX VOR U/S']);
+    assert.deepEqual(labels(run('RWY 16 APCH UNCHANGED. TWY Z CLSD'),'TAXIWAYS'),['TWY Z CLSD']);
+  });
+  test('F158 X-F3 closure subjects and segment boundaries '+role, () => {
+    for (const text of ['ALL TAXIWAYS CLOSED','ALL TWYS CLSD','TWY ALL CLSD']) {
+      assert.deepEqual(labels(run(text),'TAXIWAYS'),['TWY ALL CLSD']);
+    }
+    for (const text of [
+      'TWY J, Q AND Z CLSD', 'TAXIWAYS J, Q, AND Z CLOSED',
+      'TWY J, TWY Q AND TWY Z CLSD',
+      'FLW TWY CLSD: 1. TWY J BTN TWY A AND TWY B. 2. TWY Q AND Z.',
+      'TWY J (BTN A AND B), Q, Z CLSD',
+    ]) {
+      const out=run(text);
+      assert.deepEqual(labels(out,'TAXIWAYS'),['TWY J,Q,Z CLSD'],text);
+      assert.equal(out.worst,'yellow');
+    }
+    for(const text of ['STAND 45 AT TWY J CLSD','APRON NEAR TWY J CLOSED','TWY, STANDS AND APRON CLSD',
+                       'APRON BTN TWY J AND TWY Z CLSD','TWY Z LIGHTS CLSD']) {
+      assert.deepEqual(labels(run(text),'TAXIWAYS'),[],text);
+      assert.equal(run(text).issues[0].notamRaw,text);
+    }
+    assert.deepEqual(labels(run('STAND 45 CLSD. TWY Z CLOSED'),'TAXIWAYS'),['TWY Z CLSD']);
+    assert.deepEqual(labels(run('TWY Z BTN TWY A AND TWY Q CLSD'),'TAXIWAYS'),['TWY Z CLSD']);
+    const unknown = 'FLW TWY CLSD: SEE DIAGRAM.';
+    const original = require('../../rules/notam-rules/notam-rules-v1.14.0');
+    assert.deepEqual(labels(run(unknown),'TAXIWAYS'),labels(original.evalNotams([unknown],role,null,null,'2034-05-11'),'TAXIWAYS'));
+  });
+}
+
+test('F158 X-F4 candidate files contain no airport examples or notice numbers', () => {
+  const fs=require('node:fs'), path=require('node:path');
+  const dir=path.resolve(__dirname,'../../rules/notam-rules-next');
+  const identifier = /\b[A-Z]\d{1,5}\/\d{2}\b|\b(?:AT|FROM|TO) [A-Z]{4}(?= (?:RWY|NOTAM)\b)/;
+  assert.ok(identifier.test('AT QZZQ RWY 15'));
+  assert.ok(identifier.test('Z9876/34'));
+  assert.ok(!identifier.test('RWY nn CLSD'));
+  for (const f of fs.readdirSync(dir)) {
+    const lines=fs.readFileSync(path.join(dir,f),'utf8').split('\n');
+    assert.ok(!lines.some(s=>identifier.test(s)), 'remove identifiers from '+f);
+  }
+});
+
+for (const role of ['ORIG','DEST']) {
+  test('F158 X-F2 and X-F3 retain previously grouped sources '+role, () => {
+    const prior = require('../../rules/notam-rules/notam-rules-v1.14.0');
+    for (const text of ['ILS RWY 26 APCH PROC UNCHANGED.', 'APRON NORTH OF TWY Z CLSD']) {
+      const before = prior.evalNotams([text], role, 690, null, '2034-05-11', 420);
+      assert.equal(before.rwyGroups.size, 1);
+      const out = evaluate(text, role);
+      assert.deepEqual([...out.rwyGroups.keys()], ['GENERAL']);
+      assert.equal(rows(out,'GENERAL')[0].notamRaw, text);
+      assert.equal(rows(out,'GENERAL')[0].label, null);
+    }
+  });
+  test('F158 X-F2 shared directives and distinct actions '+role, () => {
+    const changed = evaluate('IAP ILS RWY 16, ORIG... RNAV RWY 34, ORIG... PROC NA.',role);
+    assert.deepEqual(runways(changed), ['16','34']);
+    const mixed = evaluate('RWY 16 APCH UNCHANGED. RWY 34 PAPI OUT OF SERVICE. ZQX VOR U/S.',role);
+    assert.deepEqual(runways(mixed), ['34']);
+    assert.deepEqual(labels(mixed,'GENERAL'), ['ZQX VOR U/S']);
+    const takeoff = evaluate('ILS RWY 16 AMDT 3. TAKEOFF MINIMUMS RWY 34 412 FT PER NM.',role);
+    assert.deepEqual(labels(takeoff,'RWY-16'), ['ILS RWY 16 PROC CHANGE']);
+    assert.deepEqual(labels(takeoff,'RWY-34'), ['TKOF MIN RWY 34 412FT/NM']);
+    const restricted = evaluate('ILS RWY 16 RESTRICTED. RNAV RWY 34 UNCHANGED.',role);
+    assert.deepEqual(runways(restricted), ['16']);
+  });
+  test('F158 X-F3 subject versus boundary in either order '+role, () => {
+    for (const text of ['TWY Z WEST OF STAND 4 CLSD','TWY Z BTN STAND 3 AND STAND 5 CLSD',
+                       'RAMP EAST PORTION OF TAXIWAY Z FROM J TO Q CLOSED','TWY Z AND STAND 8 CLSD']) {
+      assert.deepEqual(labels(evaluate(text,role),'TAXIWAYS'), ['TWY Z CLSD'],text);
+    }
+    for (const text of ['APRON BTN TWY Z AND TWY J CLSD','STAND 8 NEAR TWY Z CLSD','NOT ALL TWYS CLSD']) {
+      assert.deepEqual(labels(evaluate(text,role),'TAXIWAYS'), [],text);
+    }
+    const list = 'TWY Q BTN TWY X AND TWY V, TWY Z BTN TWY T AND TWY Y CLSD';
+    assert.deepEqual(labels(evaluate(list,role),'TAXIWAYS'), ['TWY Q,Z CLSD']);
+    assert.deepEqual(labels(evaluate('TWY ALFA AND BRAVO CLSD',role),'TAXIWAYS'), ['TWY ALFA,BRAVO CLSD']);
+  });
+}

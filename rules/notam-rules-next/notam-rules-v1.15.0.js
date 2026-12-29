@@ -200,7 +200,7 @@ const RULESET_SOURCE  = 'ICAO Annex 15, Doc 8126 and Doc 4444 App 6; FAA JO 7930
 // header takes the NavBlue path below, unchanged.
 function _splitNotams(text) {
   // v1.13.0: FlightKeys item headers → cut at each one, and only there: a FlightKeys body
-  // line can start "- XXXX" ("- FIRE RESCUE PH: …" in Company NOTAMs).
+  // line can start with a dash and a four-letter word.
   const fkStarts = _fkItemStarts(text);
   if (fkStarts.length) return _splitAt(text, fkStarts, _fkHeadingLines(text));   // v1.14.0: type headings (§ 2c)
   // Split on lines beginning with "- XXXX" where XXXX is a 4-letter ICAO
@@ -617,7 +617,7 @@ function xNW_standalone(notamText, flightDateISO) {
   // month → the window crosses into next year; otherwise it began last year.
   const flightMo = iso ? parseInt(iso.slice(5, 7)) - 1 : new Date().getUTCMonth();
   const tu = notamText.toUpperCase();
-  // Issue year from the NOTAM ID (/YY), e.g. "A0486/26" → 2026. null if absent.
+  // Read the issue year from the identifier suffix, or null if absent.
   const idM     = tu.match(/\b[A-Z]\d{4}\/(\d{2})\b/);
   const issYear = idM ? 2000 + parseInt(idM[1]) : null;
 
@@ -1024,7 +1024,7 @@ function _acftApplies(notamText, acft, getWingspan) {
   // Type mention regex — catches B7XX, A3XX, B7XXX, MD11, DC10 etc
   // P-07: Added B773 (Boeing 777-300), A306 (Airbus A300-600), A30B (A300B)
   // per FAA Order JO 7360.1K Aircraft Type Designators (effective 06/12/2025).
-  // B773 appears in EDDF/LCF-CHS-TAR restriction NOTAMs; A306 common in cargo ops.
+  // Include freighter and large-aircraft types used in restrictions.
   const TYPE_RE = /\b(A380|A388|B748|B744|B773|B77[WL]|B772|B778|B779|B76[234]|B75[23]|B73[5-9]|B37M|B38M|B39M|A32[0-1]|A31[89]|A33[23]|A33[89]|A34[23456]|A35[9K]|A306|A30B|MD11|DC10|BLCF)\b/gi;
   const typeMentions = [...nu.matchAll(TYPE_RE)].map(m => m[1].toUpperCase());
   if (typeMentions.length > 0) {
@@ -1274,7 +1274,7 @@ const NM = {
 
   // DECL_DIST: Declared distances changed — affects departure/landing performance calculations.
   // ICAO Annex 14 §2.9. LDA reduction affects landing distances; TORA/TODA affect dep perf.
-  // Also captures: RJAA "RESTRICTED AVBL RWY LENGTH FOR TKOF" / EHAM "TORA SIGN NOT AVBL"
+  // Includes restricted takeoff length and unavailable takeoff run signs.
   DECL_DIST:  /\b(?:DECLARED\s+DISTANCES?|TORA|TODA|ASDA|LDA)\b.*?\b(?:CHANGED?|REDUCED?|AMENDED?|REVISED?|NOW\s+[0-9]+|IS\s+[0-9]+\s*M|NOT\s+AVBL)\b|\bLDA\s+(?:REDUCED?|NOW|IS)\s+[0-9]+|\bRESTRICTED\s+AVBL\s+RWY\s+LENGTH\s+FOR\s+TKOF|\bAVBL\s+RWY\s+LENGTH\b.*?(?:REDUCED?|RESTRICTED|[0-9]+M)\b|\bTORA\s+SIGN\b.*?\bNOT\s+AVBL\b/i,
 
   // TRANS_ALT: Transition altitude or transition level change — affects altimetry procedures.
@@ -1298,7 +1298,7 @@ const NM = {
   // FUEL_UNAV: Jet fuel unavailable or severely restricted.
   // Critical for cargo operations at remote/single-source fueling stations.
   // Affects alternate fuel planning and dispatch release.
-  // Also captures: "AD AP FUEL NOT AVBL" (KMIA) / "FUEL 100LL NOT AVBL" (CYYT — non-jet but flagged)
+  // Includes unavailable jet fuel and aviation gasoline.
   FUEL_UNAV:  /\b(?:JET\s+(?:FUEL|A-?1?)|JET-?A[1]?|AVJET|JETA[1]?|FUEL\s+\d{2,3}LL)\b.*?\b(?:NOT\s+AVBL|NOT\s+AVAILABLE|UNAVBL|UNAVAILABLE|SHORTAGE|RESTRICTED|SUSPENDED|NIL)\b|\bAD\s+AP\s+FUEL\s+NOT\s+AVBL\b/i,
 
   // BIRD_HAZARD: Bird activity / migration / strike hazard at AD.
@@ -1334,7 +1334,7 @@ const NM = {
 
   // DEICE_LTD: De-icing/anti-icing capability limited or unavailable.
   // ICAO Doc 9640 / FAA AC 120-58. Affects winter operations dispatch and turnaround.
-  // For Atlas Air ground handling — CYZF/PAED/PANC frequently affected.
+  // Ground handling restrictions can affect several airports.
   DEICE_LTD:  /\b(?:DE-?ICING|ANTI-?ICING|DEICE|ANTIICE)\b.*?\b(?:NOT\s+AVBL|UNAVBL|REDUCED?|LIMITED|LTD|NIL|U\/S|UNAVAILABLE|SUSPENDED|NO\s+(?:TRANSIENT\s+)?(?:DE-?ICING|CAPAB))\b|\bNO\s+(?:TRANSIENT\s+)?DE-?ICING\s+(?:CAPAB|AVBL)/i,
 
   // BEACON_US: Aerodrome rotating beacon out of service.
@@ -1514,9 +1514,51 @@ function _runwaySubjects(text) {
   return hits;
 }
 
+// A closure can give its subjects before the verb or in a following list.
+// Parentheses and boundary clauses describe the segment, not extra closures.
+function _taxiSubjects(clause, after) {
+  const marker = /\b(?:TWYS?|TAXIWAYS?)\b/;
+  const start = clause.search(marker);
+  if (start < 0) return null;
+  const before = clause.slice(0,start);
+  const head = clause.slice(start).replace(marker,'').trim();
+  const portion = /\b(?:PORTION|SECTION|SEGMENT) OF $/.test(before);
+  if (/\bNOT ALL $/.test(before) || /\b(?:AT|VIA|NEAR|OFF|ADJ TO|ALONG|BTN|BETWEEN|FROM|TO|ON) $/.test(before) ||
+      /\b(?:STANDS?|APRONS?|APN|GATES?|RAMP|PARKING)\b/.test(before) && !portion && !/\bAND $/.test(before)) return null;
+  if ((/\bALL (?:THE )?$/.test(before) && !head.replace(/^(?:IS|ARE)$/,'')) ||
+      /^ALL(?: IS| ARE)?$/.test(head)) return 'ALL';
+
+  const phonetic = /^(?:ALFA|ALPHA|BRAVO|CHARLIE|DELTA|ECHO|FOXTROT|GOLF|HOTEL|INDIA|JULIETT?|KILO|LIMA|MIKE|NOVEMBER|OSCAR|PAPA|QUEBEC|ROMEO|SIERRA|TANGO|UNIFORM|VICTOR|WHISKEY|X-?RAY|YANKEE|ZULU)(?: ?\d+)?\b/;
+  const names = new Set();
+  function read(list) {
+    const subject = list.split(/\bAND (?:STANDS?|GATES?|APRONS?|APN)\b/)[0].split(/\b(?:BTN|BETWEEN|FROM|FM|UP TO|TO|AT|BEYOND|OF|EXC|EXCEPT)\b/)[0];
+    if (/\b(?:APRONS?|STANDS?|RAMP|GATES?|APN|LGTS?|LIGHTS?|LIGHTING|MARKINGS?)\b/.test(subject)) return;
+    for (const part of subject.split(/[,/&+]|\b(?:AND|OR)\b|(?:^|\s)T(?:WY|AXIWAY)S?\b/)) {
+      const id = part.trim().match(phonetic) || part.trim().match(/^(?:[A-Z]{1,2}(?:\d{1,3}[A-Z]?)?|\d{1,3}[A-Z]?)(?:-(?:[A-Z]{1,2}\d{0,3}|\d{1,3}))*\b/);
+      if (id && !/^(?:IS|OF|IN|ON|BY|AT|TO|FM|OR|IF|AS|NO|UP)$/.test(id[0])) names.add(id[0]);
+    }
+  }
+  if (!head && (/\b(?:FLW|FOLLOWING) $/.test(before) || /^[^.;]*:/.test(after))) {
+    const list = after.replace(/^[^.;]*?:/, '').replace(/\([^()]*\)/g,' ');
+    for (const entry of list.split(/(?:^|[.;] *)\d+[.)] *|[.;]\s*|\s+-\s+/)) {
+      if (!marker.test(entry)) continue;
+      // A boundary has two endpoints. Resume at the next independent subject.
+      for (const segment of entry.split(/(?<=\bAND T(?:WY|AXIWAY) [A-Z0-9]+) (?=T(?:WY|AXIWAY) )/)) {
+        read(segment.slice(segment.search(marker)));
+      }
+    }
+    if (!names.size) return undefined; // unreadable list, keep the prior label
+  } else {
+    const list = head.replace(/\([^()]*\)/g,' ');
+    for (const segment of list.split(/[,;] *(?=T(?:WY|AXIWAY)S? )/)) read(segment);
+    if (!names.size && !/\b(?:STANDS?|APRONS?|RAMP|APN|GATES?|LGTS?|LIGHTS?|LIGHTING|MARKINGS?)\b/.test(head)) return undefined;
+  }
+  return names.size ? [...names].join(',') : null;
+}
+
 // Read the subject of a closure before looking at the boundaries of the
 // closed portion. A runway in a taxiway boundary is never the closed surface.
-function _closures(text, hits, orig) {
+function _closures(text, hits, orig, fallback) {
   const rows = [];
   const exception = /\bEXC(?:EPT(?:IONS?)?)?\b/.test(text) ? ' — EXC, CHECK NOTAM' : '';
   const close = rwy => rows.push({ slot: 1, level: 'red', keyRe: NM.CLSD_WORDS, rwy,
@@ -1532,7 +1574,7 @@ function _closures(text, hits, orig) {
       continue;
     }
     const local = hits.filter(h => h.start >= start && h.end <= m.index);
-    const twy = /\b(?:TWYS?|TAXIWAYS?)\b *([A-Z0-9]+(?: *[,/] *[A-Z0-9]+)*)?/.exec(clause);
+    const twy = /\b(?:TWYS?|TAXIWAYS?)\b/.exec(clause);
     const head = local.find(h => !h.location && !h.name && !/\b(?:OPEN|IN SERVICE|LGTS?|LIGHTS?)\b/.test(h.after.split(/\b(?:CLSD|CLOSED)\b/)[0]));
     const taxiFirst = twy && (!head || twy.index + start < head.start);
     const boundary = taxiFirst && /\b(?:BTN|BETWEEN|FROM|UP TO|TO|END OF|AT)\b/.test(clause.slice(twy.index));
@@ -1545,11 +1587,10 @@ function _closures(text, hits, orig) {
       const direct = local.find(h => !h.location && !h.name && !left.slice(h.end).trim());
       if (direct) direct.ends.forEach(close);
     }
-    if (twy && (taxiFirst || /\bAND (?:TWY|TAXIWAY)\b/.test(clause) && !/\b(?:BTN|BETWEEN|FROM)\b/.test(tail)) &&
-        (NM.TWY_CLSD.test(clause+' CLSD') ||
-        !/\b(?:APRON|STAND|GATE|RAMP|APN|LIGHTS?|LGTS?)\b/.test(clause.slice(twy.index)) &&
-        !/\b(?:AT|VIA|NEAR|OFF) $/.test(clause.slice(0,twy.index)))) {
-      rows.push({ slot: orig ? 3 : 6, level: 'yellow', label: 'TWY ' + (twy[1] || 'ALL') + ' CLSD', keyRe: NM.CLSD_WORDS });
+    if (twy && (taxiFirst || /\bAND (?:TWY|TAXIWAY)\b/.test(clause) && !/\b(?:BTN|BETWEEN|FROM)\b/.test(tail))) {
+      const ids = _taxiSubjects(clause,text.slice(previous));
+      if (ids) rows.push({ slot: orig ? 3 : 6, level: 'yellow', label: 'TWY ' + ids + ' CLSD', keyRe: NM.CLSD_WORDS });
+      else if (ids === undefined && /^TWY .* CLSD$/.test(fallback.label) && !/\b(?:AND|OR|ALL)\b/.test(fallback.label)) rows.push(fallback);
     }
   }
   return rows;
@@ -1613,6 +1654,103 @@ function _takeoffRows(text, subjects, orig) {
   }));
 }
 
+// A procedure title identifies the subject. Require an operational assertion
+// in its own clause or at the end of a coordinated list of titles.
+const _unchanged = /\b(?:UNCHANGED|UNAFFECTED|NOT (?:AFFECTED|CHANGED|AMENDED)|NO (?:\w+ ){0,3}(?:CHANGES?|AMENDMENTS?|EFFECT|IMPACT))\b/;
+const _approachLabel = row => !/^ALT MA /.test(row.label) &&
+  /PROC CHANGE|APCH TYPE CHG|MINIMA RAISED|CAT II\/III N\/A/.test(row.label);
+
+const _procedureAction = /\b(?:AMDT|AMEND(?:ED|MENT)?|REVISED|CHANGED?|RESTRICTED|RESTR|SUSPENDED|WITHDRAWN|RAISED|INCREASED|UNAVAILABLE|UNAVBL|N\/?A|NOT (?:AUTH(?:ORI[ZS]ED)?|AVBL|AVAILABLE|PERMITTED|ALLOWED)|M?D[AH] \d+|OCH \d+|OCA \d+|MINIMUM ALT(?:ITUDE)? \d+|NOT USABLE)\b/;
+const _departureOnly = /\b(?:DEPS?|DEPARTURES?|SIDS?|ODP|TKOF|TAKE[ -]?OFF|CLIMB GRADIENT)\b/;
+const _physical = /\b(?:APPROACH|APCH) (?:END|AREA|ZONE|PATH|SURFACE|SIDE|THR|THRESHOLD|LIGHTS?|LIGHTING|LGTS?)\b|\b(?:MARKINGS?|RESA|COORDINATES?|BIRDS?)\b/;
+
+function _approachEvidence(s, named) {
+  if (_unchanged.test(s) || _physical.test(s) || _departureOnly.test(s)) return false;
+  if (NM.APCH_TYPE_NA.test(s) || NM.CAT_II_NA.test(s) || NM.APCH_US.test(s)) return true;
+  if (!named && !/\b(?:IAP|APCH|APPROACH|ILS|RNAV|RNP|LNAV|LPV|PRECISION|M?D[AH]|OCA|OCH|MINIMA|MINIMUMS?|MINS)\b/.test(s)) return false;
+  return _procedureAction.test(s) || (_outage.test(s) && !_light.test(s)) ||
+    /\b(?:MINIMA|OCA\/H|VISIBILITY|MINIMUM ALTITUDE|CAT [A-E])\b[^.;]*\d/.test(s);
+}
+
+function _procedureScope(hits, i, text) {
+  let a = i, b = i;
+  const linked = n => hits[n].name && hits[n+1]?.name && /^(?:, *(?:AND )?|AND|OR|&|\/)$/.test(hits[n].after);
+  while (a && linked(a-1)) a--;
+  while (linked(b)) b++;
+  const lead = hits[a].before.split(/[.;]+/).pop().replace(/^.*\b(?:BUT|WHEREAS|HOWEVER)\b/, '');
+  const sameEnd = other => other && other.ends.some(id => hits[a].ends.includes(id));
+  const title = text.slice(hits[a].start,hits[b].end);
+  const tail = hits[b].after.replace(/(\d)\.(?=\d)/g,'$1').split(/[;.]/)[0];
+  const scope = (lead + title + ' ' + tail).trim()
+    .replace(/\b(?:DEP|DEPARTURE) (?:AND|&) (?:APCH|APPROACH)\b/, 'APCH');
+  // A navigation specification in a SID is not a runway procedure title.
+  if (/\bSIDS?\b/.test(text) && !/\b(?:APCH|APPROACH|IAP)\b/.test(text) &&
+      !/\b(?:RWY|RUNWAY)\b/.test(title) && !_procedureAction.test(tail)) return false;
+  if (_departureOnly.test(scope)) return false;
+  if (_physical.test(scope) && !/\b(?:ILS|RNAV|RNP|LOC) APCH\b[^.;]*\bINCREASED\b/.test(scope)) return false;
+  if (_unchanged.test(scope)) {
+    // One category can remain unchanged alongside a positive minima raise.
+    return /\b(?:OCA|OCH|MINIMA|M?DA) (?:IS |ARE )?RAISED\b/.test(lead) &&
+      !/\b(?:PROCEDURES?|PROC|APCH|APPROACH) (?:REMAIN |ARE |IS )?UNCHANGED\b/.test(scope);
+  }
+  if (_approachEvidence(scope, !!hits[a].name)) return true;
+  if (/\b(?:RNP|ILS|LOC|RNAV) APCH\b/.test(scope) && /\bINCREASED\b/.test(hits[b].after.split(/\.(?!\d)/)[0])) return true;
+  if (/\bAPCH\b/.test(scope) && hits[a].name && /\bMINIMUM\b.{0,26}\bALT(?:ITUDE)?\b.*\d/.test(hits[b].after)) return true;
+  if (/\b(?:ILS|LOC|RNAV|RNP)\b.*\bAND *$/.test(tail) && hits[b+1] &&
+      /\b(?:ILS|LOC|RNAV|RNP)\b[^;]{0,45}\bNOT AVBL\b/.test(hits[b+1].after)) return true;
+
+  // Original procedure titles and amended titles may form a block. Stop
+  // at an unrelated sentence, even when it names a second runway.
+  const first = hits[a], end = hits[b];
+  const iap = /\bIAP\b/.test(text);
+  if (iap && /\b(?:ORIG|AMDT)\b/.test(tail)) {
+    // The operative minima or equipment requirement can repeat the runway
+    // after the published title. Do not carry it to a different runway.
+    for (let n = b+1; sameEnd(hits[n]) && hits[n].name; n++) {
+      const next = hits[n];
+      if (_unchanged.test(next.after) || _departureOnly.test(next.after)) break;
+      if (/\b(?:M?D[AH] \d+|VISIBILITY|REQUIRED|PROC NA|MISSED APCH)\b/.test(next.after)) return true;
+    }
+  }
+  if (iap && first.name && /\b(?:REQUIRED|VISIBILITY|MISSED APCH)\b/.test(end.after) &&
+      !_unchanged.test(end.after) && !_departureOnly.test(end.after)) return true;
+  if (first.name && /\bTURN\b.{0,55}\b(?:ALT|ALTITUDE)\b/.test(end.after) &&
+      sameEnd(hits[b+1]) && /\b(?:APPROACH|APCH)\b/.test(hits[b+1].after)) return true;
+  if (iap && /\bAMDT\b/.test(tail) && !/\b(?:DEP|SID|TKOF)\b/.test(tail)) return true;
+  if (/\b(?:ORIG|AMDT)\b/.test(tail) && (iap || first.name || /\bPROC(?:EDURE)? NA\b/.test(end.after))) {
+    let last = b;
+    while (hits[last+1]?.name && /\b(?:ORIG|AMDT)\b/.test(hits[last+1].after.split('.')[0]) &&
+           /^[^.]*\.+\s*(?:[A-Z] )?$/.test(hits[last].after)) last++;
+    const directive = hits[last].after.replace(/(\d)\.(?=\d)/g,'$1').split(/[.;]+/).slice(1,3).join(' ');
+    if (!_unchanged.test(directive) && !_departureOnly.test(directive) &&
+        /\b(?:PROC(?:EDURE)? NA|NA|M?D[AH] \d+|VIS(?:IBILITY)?|MISSED APPROACH|CHANGED?|REQUIRED|MINIMUM ALTITUDE|DISTANCE (?:FROM|TO))\b/.test(directive)) return true;
+  }
+  if (/\b(?:APCH|APPROACH) PROC(?:EDURE)?S?\b/.test(scope) && /\b(?:LIMITED|LTD|AMENDMENT)\b/.test(scope)) return true;
+  if (/\b(?:IAP|APCH|APPROACH)\b/.test(scope) && /\b(?:ILS|RNP|LOC|RNAV)\b/.test(scope) &&
+      /\b(?:MISSED APCH|MISSED APPROACH|CAT I{1,3})\b/.test(tail) && /\d/.test(tail)) return true;
+  // A chart instruction can introduce a table of affected procedures.
+  // A changed minimum also applies to a repeated title for that same end.
+  const prefix = text.slice(0,first.start);
+  const chart = prefix.split(/\b(?:SIDS?|DEPARTURE|TKOF|TAKEOFF)\b/).pop();
+  const table = /\b(?:OCA(?:\/H)?|OCH)\b[^.;]{0,30}\bRAISED\b/.test(chart) &&
+    /^(?:[.: ]*)(?:[A-Z] +)?\d/.test(end.after);
+  if (table && (first.name || /\bAPCH\b/.test(lead))) return true;
+  if (first.name && /\b(?:CHANGES?|INCREASE)\b[^.;]{0,45}\b(?:MINIMA|OCA|OCH)\b/.test(chart) &&
+      hits.some(other => other.ends.some(id => first.ends.includes(id)) && /\b(?:MINIMA|OCA|OCH)\b/.test(other.before.split(/[.;]/).pop()))) return true;
+  if (/\b(?:APCH|APPROACH) PROC(?:EDURE)?S?\b/.test(chart)) {
+    if (/\b(?:NOT AUTHORI[ZS]ED|NOT AVAILABLE|NOT AVBL|AUTHORI[ZS]ED ONLY|CIRCLING)\b/.test(tail)) return true;
+    if (/\b(?:NOT AUTHORI[ZS]ED|NOT AVAILABLE|NOT AVBL|LTD TO|LIMITED TO)\b/.test(chart) &&
+        /^(?: *[A-Z] | *AND | *OR | *,| *\/| *)$/.test(lead)) return true;
+    if (first.name && /\b(?:NOT AVAILABLE|NOT AVBL|SUSPENDED|LIMITED|RESTRICTED)\b[^.]*$/.test(chart)) return true;
+  }
+  if (/\b(?:MISSED APCH|MISSED APPROACH) PROC(?:EDURE)?S? CHANGED\b/.test(chart) &&
+      /\b(?:CLIMB|ALT|TURN)\b/.test(tail)) return true;
+  // A restriction may follow the procedure's frequency or identifier.
+  if (/\b(?:ILS|LOC|RNP|RNAV|APCH|APPROACH)\b/.test(scope) &&
+      /^[^;]{0,60}?\bNOT (?:AVBL|AVAILABLE|AUTHORIZED|AUTHORISED)\b/.test(end.after.replace(/(\d)\.(?=\d)/g,'$1').split('.')[0])) return true;
+  return false;
+}
+
 // The legacy slot rules still decide the priority of each action. Bind their
 // label to the current subject, never to the first number in the entire text.
 function _classifyRows(nu, raw, role, acftType, active, getWingspan, gpsFiled, obstacleFallback) {
@@ -1623,8 +1761,8 @@ function _classifyRows(nu, raw, role, acftType, active, getWingspan, gpsFiled, o
   const subjects = hits.filter(h => !h.location);
   const base = (s, rwy, name, as = role) => _slotForAction(s, raw, as, acftType, active, getWingspan, rwy, name);
   const first = subjects[0];
-  const fallback = base(aids.length && first ? masked : nu, first?.ends[0], first?.name);
-  const rows = NM.CLSD_WORDS.test(text) ? _closures(text, hits, orig) : [];
+  let fallback = base(aids.length && first ? masked : nu, first?.ends[0], first?.name);
+  const rows = NM.CLSD_WORDS.test(text) ? _closures(text, hits, orig, fallback) : [];
   const surface = rows.length > 0;
   const waiver = masked.search(_gpsCondition);
   const gps = waiver >= 0;
@@ -1633,10 +1771,17 @@ function _classifyRows(nu, raw, role, acftType, active, getWingspan, gpsFiled, o
     .replace(/\b(?:RWY |RUNWAY )?(?:EDGE )?(?:LIGHTS?|LGTS?)\b/g, 'RUNWAY LIGHTS');
   const ops = normalize(masked);
   const light = _light.test(masked) && _outage.test(masked);
-  const procedure = /\b(?:IAP|APPROACH|APCH|AMDT|MINIMA|MINIMUMS|MINS)\b/.test(text) ||
-    subjects.some(h => h.name) && /\b(?:NA|N\/A|CHANGE|CHANGED|REVISED|SUSPENDED|RAISED|INCREASED)\b/.test(text);
+  const procedure = _approachLabel(fallback) || /\b(?:IAP|APPROACH|APCH|AMDT|MINIMA|MINIMUMS|MINS)\b/.test(text);
   const approachSubjects = subjects.filter(h => h.name);
   const changeSlot = orig ? 5 : 3;
+  // Keep a previously grouped notice as a source excerpt in General when
+  // the old whole-notice match cannot justify a label.
+  const genericProcedure = !hits.length && (masked.split(/[.;]+/).some(s => _approachEvidence(s,false)) ||
+    /\bIAP\b.*\bAMDT\b.*\bNA\b/.test(masked));
+  if (/^TWY .* CLSD$/.test(fallback.label) || _approachLabel(fallback) && !genericProcedure &&
+      !NM.CAT_II_NA.test(masked)) {
+    fallback = { slot: changeSlot, level: 'yellow', rwy: null, label: null };
+  }
   const gpsRow = (name, rwy) => ({
     slot: orig ? 5 : 2, level: gpsFiled === false ? 'red' : 'yellow', rwy,
     label: (name || 'APCH') + (rwy ? ' RWY '+rwy : '') +
@@ -1644,26 +1789,39 @@ function _classifyRows(nu, raw, role, acftType, active, getWingspan, gpsFiled, o
     keyRe: NM.RESTR_WORDS,
   });
 
+  const departures = new Set();
   if (takeoff && subjects.length && !gps && !rows.length) {
-    rows.push(..._takeoffRows(text, subjects, orig));
-  } else if (gps || (surface ? approachSubjects.length || light : procedure || light || fallback.rwy || approachSubjects.length)) {
+    for (const h of subjects) {
+      const title = h.before.split(/[.;]/).pop();
+      const independent = h.name && _procedureScope(hits,hits.indexOf(h),masked);
+      if (_takeoff.test(title) || _departureOnly.test(title) || /\bFT *(?:PER|\/) *NM\b/.test(h.after) ||
+          (!independent && !_unchanged.test(h.after.split(/[.;]/)[0]))) departures.add(h);
+    }
+    rows.push(..._takeoffRows(text, departures, orig));
+  }
+  if (gps || procedure || light || approachSubjects.length || (!surface && fallback.rwy)) {
     // A procedure's reason may itself mention another runway or navaid.
     // Restrict implicit scope to coordinated lists and actual procedure titles.
     const targets = subjects.filter(h => !approachSubjects.length || h.name ||
+      /\b(?:IAP|APCH|APPROACH|ILS|LOC|RNP|RNAV)\b/.test(h.after.split(/[.;]/)[0]) ||
       _light.test(h.after.split(/[.;]/)[0]) || /^(?:DA |MDA |MINIMA |FICON )/.test(h.after));
     const gpsTargets = new Set(approachSubjects.length ? approachSubjects : targets.filter(h =>
       !/^(?:CLSD|CLOSED)\b/.test(h.after)));
     if (gps && !gpsTargets.size) rows.push(gpsRow(_apchTypeLabel(text.split(_gpsCondition)[0]),null));
     for (const hit of targets) for (const name of hit.names) {
       const h = { ...hit, name };
-      if (surface && !h.name && (!light || /^(?:CLSD|CLOSED)\b/.test(h.after)) && !gps) continue;
+      if (departures.has(hit)) continue;
+      if (surface && !h.name && (!light || /^(?:CLSD|CLOSED)\b/.test(h.after)) && !gps &&
+          !/\b(?:APPROACH|APCH)\b/.test(h.after.split(/[.;]/)[0])) continue;
       const prefix = h.before.split(/[.;]/).pop();
       const lead = h.start !== hits[0].start && (_outage.test(prefix) || NM.CLSD_WORDS.test(prefix)) ? '' : prefix;
       const tail = h.after.split(/[;.]/)[0];
       const local = (lead + masked.slice(h.start,h.end) + ' ' + tail).trim();
+      const evidence = _procedureScope(hits,hits.indexOf(hit),masked);
       const independent = _outage.test(tail) || (NM.CAT_II_NA.test(tail) && !_gpsCondition.test(tail));
-      const qualified = gps && gpsTargets.has(hit) && !independent &&
+      const qualified = gps && !_unchanged.test(local) && gpsTargets.has(hit) && !independent &&
         (h.start < waiver || _gpsCondition.test(h.after) || !/\b(?:AMDT|NA|CHANGED|RAISED)\b/.test(tail));
+      if (!evidence && _unchanged.test(local) && !(_outage.test(local) && _light.test(local))) continue;
       if (/\b(?:IN SERVICE|OPERATIONAL|OPEN|NOT AFFECTED|UNAFFECTED)\b/.test(h.after.split(/[.;]/)[0])) continue;
       for (const rwy of h.ends) {
         if (qualified) { rows.push(gpsRow(h.name,rwy)); continue; }
@@ -1672,6 +1830,13 @@ function _classifyRows(nu, raw, role, acftType, active, getWingspan, gpsFiled, o
         const action = base(localOps, rwy, h.name);
         const shared = base(ops, rwy, h.name);
         let row = action.rwy ? action : shared;
+        if (departures.size && !action.rwy) row = action;
+        if (!action.rwy && hits.length > 1 && !evidence && !_outage.test(localOps) &&
+            !NM.CAT_II_NA.test(localOps) && !light && /U\/S|CAT II\/III N\/A/.test(shared.label)) continue;
+        // Do not transfer another subject's outage or restriction to a
+        // changed procedure. The local change can still have its own line.
+        if (evidence && !action.rwy && shared.level === 'red' && !_outage.test(localOps) &&
+            !NM.CAT_II_NA.test(localOps)) row = action;
         if (light && !h.name && (!surface || _light.test(localOps))) {
           const lighting = base(_light.test(localOps) && _outage.test(localOps) ? localOps : ops, rwy, '', 'DEST');
           if (lighting.rwy) row = { ...lighting, slot: changeSlot };
@@ -1680,15 +1845,16 @@ function _classifyRows(nu, raw, role, acftType, active, getWingspan, gpsFiled, o
           row = base(localOps, rwy, h.name, 'DEST');
           if (orig && row.rwy) row.slot = changeSlot;
         }
-        if (h.name && /^(?:U\/S|OUT OF (?:SERVICE|SVC)|UNSERVICEABLE|OTS|INOP)\b/.test(tail)) {
+        if (h.name && /^(?:U\/S|OUT OF (?:SERVICE|SVC)|UNSERVICEABLE|UNAVAILABLE|OTS|INOP)\b/.test(tail)) {
           row = { slot: orig ? 5 : 2, level: 'red', rwy, keyRe: NM.US_WORDS, label: h.name+' RWY '+rwy+' U/S' };
         }
         if ((!row.rwy || (aids.length && row.level !== 'red' && !/\b(?:GS|LOCALIZER)\b/.test(local))) &&
-            (procedure || (h.name && aids.length))) {
+            evidence) {
           row = { slot: changeSlot, level: 'yellow', rwy, keyRe: NM.RESTR_WORDS,
             label: (h.name || 'APCH') + ' RWY ' + rwy + ' PROC CHANGE' };
         }
-        if (row.rwy) rows.push(row);
+        if (_approachLabel(row) && !evidence) continue;
+        if (row.rwy && !(departures.size && /^TKOF MIN/.test(row.label))) rows.push(row);
       }
     }
   }
@@ -1766,8 +1932,8 @@ function _slotForAction(nu, notamRaw, role, acftType, active, getWingspan, rwy =
       // Tier 1: ICAO coded identifier requires a digit, e.g. "SID GORMAN7D" or "SID KOKKI2AB".
       const stdM   = nu.match(NM.SID_NAME);
       // Tier 2: prose procedure name — two formats observed in OFPs:
-      //   (a) Name on its own line: "TURNAGAIN EIGHT DEPARTURE" (PANC / RJAA format)
-      //   (b) Name on same line after airport ID period: "LOS ANGELES, CA. CATALINA EIGHT DEPARTURE"
+      //   (a) Departure name on its own line.
+      //   (b) Departure name after the period ending the location.
       //       (FAA FDC format — commas in location string break ^[A-Z ]+ anchor)
       // Requires ≥2 words before DEPARTURE/TRANSITION/ARRIVAL to prevent
       // bare keyword self-match ("DEPARTURE PROC..." → no match). \b at end
@@ -2133,8 +2299,8 @@ function _slotForAction(nu, notamRaw, role, acftType, active, getWingspan, rwy =
  *    approach-critical status. FICON items with RWY references (e.g. "RWY 33
  *    FICON 5/5/5") route exclusively to rwyGroups — they will not appear in
  *    the general issues list.
- *    Verified failure case: CYYT E1560/26 (ILS CAT II/III RWY 28 NOT AUTH)
- *    present in rwyGroups['28'] but not rendered on ETP alternate card.
+ *    An alternate card must render a category restriction filed under
+ *    its runway even if the notice has no other display row.
  *
  * 3. role parameter — correct assignment required:
  *    CFS (ETP/ETOPS) alternates → role = 'ALT'
@@ -2243,7 +2409,7 @@ function _slotForAction(nu, notamRaw, role, acftType, active, getWingspan, rwy =
 //   The first pattern that matches is the reason (_obstacleRule().pattern).
 //   A NOTAM that is not an obstacle NOTAM is never touched by this rule.
 //   "[^.]" below is "the same sentence": a full stop ends it, a decimal point
-//   ("113.55", "0.5NM") does not (SENT).
+//   a decimal point inside a value does not.
 // ═══════════════════════════════════════════════════════════════
 
 const _OB_SENT = '(?:[^.]|\\.(?=\\d))';
@@ -2291,7 +2457,7 @@ const OBSTACLE_RULE = Object.freeze({
     THRESHOLD: _obRe(String.raw`\b(?:DSPLCD? (?:THR|THLD?|THRESHOLD)|THRESHOLD (?:RWY \d{2}[LCRB]? )?DISPLACED?|DISPLACED? (?:THR|THLD?|THRESHOLD))\b|\bTHR(?:ESHOLD)? (?:RWY ?)?(?:\d{1,2}[LCRB]? )?(?:IS )?(?:DISPLACED|DSPLCD|RELOCATED|MOVED)\b|\bTEMPO? THR(?:ESHOLD)?\b|\bTEMPORARY THR(?:ESHOLD)?\b`),
     RWY_AVAILABILITY: _obRe(String.raw`\bRWY ?(?:ALL CLSD|\d{1,2}[LCRB]?(?: ?(?:\/|AND) ?\d{1,2}[LCRB]?)? CLSD)\b|\bR(?:WY|UNWAY) ?(?:\d{1,2}[LCRB]?(?: ?\/ ?\d{1,2}[LCRB]?)? )?(?:IS )?(?:CLSD|CLOSED|NOT AVBL|NOT AVAILABLE|UNAVBL|UNUSABLE|UNUSBL|U\/S)\b|\bAD CLSD\b|\bAIRPORT CLSD\b`),
     CLOSED_TO_TRAFFIC: _obRe(String.raw`\bCLSD (?:TO|FOR) (?:ALL )?(?:LDG|TKOF|LANDING|TAKE-?OFF|ACFT|TFC|OPS)\b`),
-    // D67b F-2: an area closed — also from the ground up to a height around an obstacle (LLBG).
+    // D67b F-2: area closure, including vertical limits near an obstacle.
     AREA_CLOSED: _obRe(String.raw`\b(?:AREA|AIRSPACE|ZONE|SECTOR)\b§S{0,80}?\b(?:CLSD|CLOSED)\b|\b(?:CLSD|CLOSED) (?:FM|FROM) (?:GND|SFC)\b`),
     TWY_AVAILABILITY: _obRe(String.raw`\bTWY ?[A-Z0-9]+(?: ?[,\/] ?[A-Z0-9]+)* CLSD\b|\bFLW TWY CLSD\b|\bT(?:WY|AXIWAY)S? [A-Z0-9]+(?: ?(?:[,\/]|AND) ?[A-Z0-9]+)*§S{0,30}?\b(?:CLSD|CLOSED|NOT AVBL|NOT AVAILABLE|UNAVBL|RESTR|RESTRICTED)\b`),
     APRON_STAND: _obRe(String.raw`\b(?:APRON|APN|STANDS?|PRKG|PARKING|GATES?)\b§S{0,40}?\b(?:CLSD|CLOSED|NOT AVBL|NOT AVAILABLE|UNAVBL|WITHDRAWN)\b`),
@@ -2316,7 +2482,7 @@ const OBSTACLE_RULE = Object.freeze({
   tableValue: /\bRWY ?\d{2}[LCR]?\b(?:[^.]|\.(?=\d)){0,40}?\b(?:APCH|APPROACH|TAKE-?OFF|TKOF|DEP(?:ARTURE)?|SID|STAR|FINAL|MISSED|CIRCLING|FLT PATH)\b|\b(?:FINAL APCH|TAKE-?OFF FLT PATH|MISSED APCH|SIDS?|STARS?|IAP|IAC|ILS|LOC|VOR\/DME|RNP|RNAV)\b/,
   // D67b F-5: an en-route NOTAM — an airway / route MEA, MOCA (MCA, MRA, MAA) set by an obstacle.
   // Deferred to a later iteration: it is decided exactly as v1.13.0 decided it (E1, e1Keyword).
-  enRoute: /\b(?:RTE|ROUTE|AIRWAY|AWY)\b(?:[^.]|\.(?=\d)){0,160}?\b(?:MEA|MOCA|MCA|MRA|MAA)\b|\b[VJQT]\d{1,3}\b(?!\/)(?:[^.]|\.(?=\d)){0,100}?\b(?:MEA|MOCA)\b/,   // V / J / Q / T airways; never a NOTAM ID (A1234/26)
+  enRoute: /\b(?:RTE|ROUTE|AIRWAY|AWY)\b(?:[^.]|\.(?=\d)){0,160}?\b(?:MEA|MOCA|MCA|MRA|MAA)\b|\b[VJQT]\d{1,3}\b(?!\/)(?:[^.]|\.(?=\d)){0,100}?\b(?:MEA|MOCA)\b/,   // Airway designators, excluding notice identifiers.
   // v1.13.0's E1 keywords (the TKOF keywords and the approach / departure keywords), read only for
   // the deferred en-route NOTAMs and to find the NOTAMs v1.13.0's obstacle filter hid (§ 8b).
   e1Keyword: /\bTAKEOFF\s+MINIMUMS?\b|\bOBST(?:ACLE)?\s+DEP(?:ARTURE)?\s+PROC|\bODP\b|\bMINIMUM\s+CLIMB\b|\bMIN\s+CLIMB\b|\bCLIMB\s+GRADIENT\b|\b(?:ILS|LOC|GLS|RNAV|RNP|NDB|VOR|LDA|GBAS|GS|G\/S|G\/P|GP|IFR\s+APCH|IAP|APCH|PROC|RWY|SID|STAR|CAT\s+I{1,3})\b/i,
@@ -2652,6 +2818,9 @@ function evalNotams(notams, role, etaMin, acftProfile, flightDateISO, depMin, ge
       // given the card group whose row it belongs in, when the classifier gave it none (§ 8b).
       if (obst.group === 'OTHER' && _OB_CARD_CASES.includes(obst.pattern) && !_hasCardRow(cls, isOrig)) {
         cls = _obstacleCardGroup(obst.pattern, nu, isOrig, cls.rwy || cls.subject || null);
+        if (_approachLabel(cls) && !_approachEvidence(_ownNotamText(nu), false)) {
+          cls = { ...cls, rwy: null, label: null };
+        }
       }
       // v1.14.0 (D67b O-29 / F-1): a NOTAM shown now that v1.13.0's obstacle filter (E1) hid — an
       // obstacle word anywhere in its text and none of E1's keywords (change list group C) — or an
