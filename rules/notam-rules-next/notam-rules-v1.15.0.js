@@ -1662,7 +1662,7 @@ const _approachLabel = row => !/^ALT MA /.test(row.label) &&
 
 const _procedureAction = /\b(?:AMDT|AMEND(?:ED|MENT)?|REVISED|CHANGED?|RESTRICTED|RESTR|SUSPENDED|WITHDRAWN|RAISED|INCREASED|UNAVAILABLE|UNAVBL|N\/?A|NOT (?:AUTH(?:ORI[ZS]ED)?|AVBL|AVAILABLE|PERMITTED|ALLOWED)|M?D[AH] \d+|OCH \d+|OCA \d+|MINIMUM ALT(?:ITUDE)? \d+|NOT USABLE)\b/;
 const _departureOnly = /\b(?:DEPS?|DEPARTURES?|SIDS?|ODP|TKOF|TAKE[ -]?OFF|CLIMB GRADIENT)\b/;
-const _physical = /\b(?:APPROACH|APCH) (?:END|AREA|ZONE|PATH|SURFACE|SIDE|THR|THRESHOLD|LIGHTS?|LIGHTING|LGTS?)\b|\b(?:MARKINGS?|RESA|COORDINATES?|BIRDS?)\b/;
+const _physical = /\b(?:APPROACH|APCH) (?:END|AREA|ZONE|PATH|SURFACE|SIDE|THR|THRESHOLD|LIGHTS?|LIGHTING|LGTS?)\b|\b(?:MARKINGS?|RESA|COORDINATES?|BIRDS?)\b|\b(?:OBST(?:ACLE)?|CRANE) (?:HEIGHT|HGT|ELEVATION|POSITION)\b/;
 
 function _approachEvidence(s, named) {
   if (_unchanged.test(s) || _physical.test(s) || _departureOnly.test(s)) return false;
@@ -1677,7 +1677,9 @@ function _procedureScope(hits, i, text) {
   const linked = n => hits[n].name && hits[n+1]?.name && /^(?:, *(?:AND )?|AND|OR|&|\/)$/.test(hits[n].after);
   while (a && linked(a-1)) a--;
   while (linked(b)) b++;
-  const lead = hits[a].before.split(/[.;]+/).pop().replace(/^.*\b(?:BUT|WHEREAS|HOWEVER)\b/, '');
+  const prefixClause = hits[a].before.split(/[.;]+/).pop();
+  const lead = a && /\b(?:AND|BUT|WHEREAS|HOWEVER) *$/.test(prefixClause) &&
+      (_unchanged.test(prefixClause) || _procedureAction.test(prefixClause)) ? '' : prefixClause;
   const sameEnd = other => other && other.ends.some(id => hits[a].ends.includes(id));
   const title = text.slice(hits[a].start,hits[b].end);
   const tail = hits[b].after.replace(/(\d)\.(?=\d)/g,'$1').split(/[;.]/)[0];
@@ -1693,6 +1695,14 @@ function _procedureScope(hits, i, text) {
     return /\b(?:OCA|OCH|MINIMA|M?DA) (?:IS |ARE )?RAISED\b/.test(lead) &&
       !/\b(?:PROCEDURES?|PROC|APCH|APPROACH) (?:REMAIN |ARE |IS )?UNCHANGED\b/.test(scope);
   }
+  // A chart may combine takeoff distances with a different set of
+  // approach gradients. The heading must agree with the local entry.
+  if (/^(?:APCH|APPROACH) GRADIENT \d/.test(tail) &&
+      /\bGRADIENTS? (?:CHANGES?|CHANGED|REVISED)\b/.test(text.slice(0,hits[a].start))) return true;
+  if (/\bFINAL (?:APCH|APPROACH) TRACK\b[^;]{0,120}\bVALID ONLY\b/.test(hits[b].after) &&
+      !/\b(?:DEPARTURE|SID|UNCHANGED)\b/.test(hits[b].after)) return true;
+  if (hits[a].name && /\b(?:APCH|APPROACH)\b/.test(lead) &&
+      /\bS-[A-Z] (?:ILS|LOC|GLS|RNAV|RNP)\b[^.;]*\d+ *\(\d+[-/]/.test(tail)) return true;
   if (_approachEvidence(scope, !!hits[a].name)) return true;
   if (/\b(?:RNP|ILS|LOC|RNAV) APCH\b/.test(scope) && /\bINCREASED\b/.test(hits[b].after.split(/\.(?!\d)/)[0])) return true;
   if (/\bAPCH\b/.test(scope) && hits[a].name && /\bMINIMUM\b.{0,26}\bALT(?:ITUDE)?\b.*\d/.test(hits[b].after)) return true;

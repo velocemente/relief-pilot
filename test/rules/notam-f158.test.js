@@ -291,3 +291,23 @@ for (const role of ['ORIG','DEST']) {
     assert.deepEqual(labels(evaluate('TWY ALFA AND BRAVO CLSD',role),'TAXIWAYS'), ['TWY ALFA,BRAVO CLSD']);
   });
 }
+
+for (const role of ['ORIG','DEST']) {
+  test('F158 X-F2 mixed gradient tables and conditional approach data '+role, () => {
+    const changed = evaluate('GRADIENT CHANGES. TKOF RWY 08 4.5 PERCENT. RWY 26 APCH GRADIENT 3.2 PERCENT.', role);
+    assert.deepEqual(labels(changed,'RWY-26'), ['APCH RWY 26 PROC CHANGE']);
+    assert.deepEqual(labels(changed,'RWY-08'), []);
+    const chart = evaluate('DEP AND APCH CHART GLS RWY 25 S-A GLS (4.6 PERCENT) 645 (370-1).', role);
+    assert.deepEqual(labels(chart,'RWY-25'), ['GLS RWY 25 PROC CHANGE']);
+    const restriction = evaluate('RWY 25 ADD CAUTION NOTE: FINAL APCH TRACK VALID ONLY WHEN LOC AVAILABLE.',role);
+    assert.deepEqual(labels(restriction,'RWY-25'), ['APCH RWY 25 PROC CHANGE']);
+    for (const text of ['DEP AND APCH CHART SID RWY 25 GRADIENT 4 PERCENT.',
+                        'APCH RWY 25 OBSTACLE HEIGHT CHANGED.',
+                        'APCH RWY 25 MARKINGS REVISED.',
+                        'RWY 25 FINAL APCH TRACK UNCHANGED.']) {
+      assert.deepEqual(runways(evaluate(text,role)), [],text);
+    }
+    const pair = evaluate('ILS RWY 08 UNCHANGED AND RNAV RWY 26 AMDT 9.',role);
+    assert.deepEqual(runways(pair),['26']);
+  });
+}
