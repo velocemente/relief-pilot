@@ -518,6 +518,7 @@ test('TC-194-037 R4: tap 3 opens the groups and sub-groups and leaves the alert\
 // Digests of the whole card after each of taps 1–4, taken on 631c257 (the build before this change).
 // Re-recorded for the Sprint 2b colours: with the new colour settings mapped back, every digest was the one before.
 // Re-recorded for the Sprint 2b text sizes: with the sizes and the airport header's spacing taken out, every digest was the one before.
+// Re-recorded for F-157 (D-TBD-2c-11): XXXB's red curfew now counts in its status: REVIEW to ALERT; with the badge and the dot mapped back, every digest was the one before.
 const PIN_038 = {
   "sketch-noalert XXXA": [
     '3db43a9fa2624f0e582a4037d220861cbe4a87fe8e8113b4c24b9591fd16df75',
@@ -526,10 +527,10 @@ const PIN_038 = {
     '9e4fb046368da4ebb67461d9b2a6a8f7e660f75f57744532f892636a08c3d394',
   ],
   "sketch XXXB (curfew cause only)": [
-    '7bedb8963595474f4006389dc12a7e9f461a260d8e12d57d5b49eb305ba3568f',
-    '49a2dbcf8663f935390c2a76bd52b8cf3941fb6d8b2089d9bb5e036b567bf983',
-    'a883492e480b928eb8cbe3c98e3d00dbb23e3bb3092fe5f6f2d206effc541e1f',
-    '49a2dbcf8663f935390c2a76bd52b8cf3941fb6d8b2089d9bb5e036b567bf983',
+    'a71bed7c01b9743b5d404495b95561133654a54c926d03588f4b52deda01a930',
+    '230c3af41c60d1a225e5eaf32a8a0656e9c66a1e3841a80577f7c0732296e2f2',
+    'f8102e9e6c0041f94c90167dc085ddd1ab177dc115500c45f5411a77c6774d2e',
+    '230c3af41c60d1a225e5eaf32a8a0656e9c66a1e3841a80577f7c0732296e2f2',
   ],
   "T1-60 ORIG": [
     '25f0d7eeebb1a7f0f50a3c959ff511df1e46e9eb40b0d5c2fb9f22c109cc7606',
@@ -659,19 +660,20 @@ test('TC-194-040 two pending cards: tap 2 on one closes only that card\'s alert 
 // whole card after tap 1. Keys: case, then the card (synthetic code, or the fixture airport's role).
 // Re-recorded for the Sprint 2b colours: with the new colour settings mapped back, every digest was the one before.
 // Re-recorded for the Sprint 2b text sizes: with the sizes and the airport header's spacing taken out, every digest was the one before.
+// Re-recorded for F-157 (D-TBD-2c-11): the XXXB cards (group, subgroup, two): its red curfew now counts: REVIEW to ALERT; with the badge and the dot mapped back, every digest was the one before.
 const PIN_041 = {
   "group XXXA pending": '3456a3673521d0fef555eb043e8de28eb077450b3f4e39fb17a20efb00950637',
   "group XXXA after tap 1": '6604db5378cadab4a84541aa43eb0de72d0cb3dfc9a09e532615676089dbb255',
-  "group XXXB pending": '73015ab9e86589883ed3f64660e66ccdf41403ef41f066c05abb827e7511bd03',
-  "group XXXB after tap 1": '7bedb8963595474f4006389dc12a7e9f461a260d8e12d57d5b49eb305ba3568f',
+  "group XXXB pending": '12aefd9954b2711056c33f3eae6223b0030099ff090696ace3ac6485d5eee31b',
+  "group XXXB after tap 1": 'a71bed7c01b9743b5d404495b95561133654a54c926d03588f4b52deda01a930',
   "subgroup XXXA pending": 'e2e5343d87cda22e815f26f0d219c6c290a04ef4f0ad37d0fceb305029c870b1',
   "subgroup XXXA after tap 1": '9124f126d4c5f185c3d7f1a6b955008b488232ea1996401b094a489d7c4b8a5a',
-  "subgroup XXXB pending": '73015ab9e86589883ed3f64660e66ccdf41403ef41f066c05abb827e7511bd03',
-  "subgroup XXXB after tap 1": '7bedb8963595474f4006389dc12a7e9f461a260d8e12d57d5b49eb305ba3568f',
+  "subgroup XXXB pending": '12aefd9954b2711056c33f3eae6223b0030099ff090696ace3ac6485d5eee31b',
+  "subgroup XXXB after tap 1": 'a71bed7c01b9743b5d404495b95561133654a54c926d03588f4b52deda01a930',
   "two XXXA pending": 'df66405ccb69964bfdc7f9e1ca6135a1e46777fad4a52b1ffa60e3de71a6ed6f',
   "two XXXA after tap 1": 'd5304f336ece4d70ba5f2d3b76625a0428cce5a2d4ec7575ce2cf54b5ab104c5',
-  "two XXXB pending": '73015ab9e86589883ed3f64660e66ccdf41403ef41f066c05abb827e7511bd03',
-  "two XXXB after tap 1": '7bedb8963595474f4006389dc12a7e9f461a260d8e12d57d5b49eb305ba3568f',
+  "two XXXB pending": '12aefd9954b2711056c33f3eae6223b0030099ff090696ace3ac6485d5eee31b',
+  "two XXXB after tap 1": 'a71bed7c01b9743b5d404495b95561133654a54c926d03588f4b52deda01a930',
   "lone XXXA pending": '8f879033302d05f9858fbb8044a9c61f69cf76c5cc9056307241060989acdfa5',
   "lone XXXA after tap 1": '6624e2331e81aa06b207987cf516f44dd038e0e860d3f03343ababc89b89f424',
   "header XXXA pending": '55190569db729fa603816febde130d03b6bf2f67c1ea8a4695e22dd705bd7138',

@@ -19749,7 +19749,7 @@ function refreshAptCard(icao) {
   const cf = evalCurfew(icao, apt.eta, apt.role);
   const { sc, sl, nd } = _aptCardStatus(status, cf.color);   // F-157: the worst of WX, NOTAMs and curfew, as buildAirportCards
   // the status mark: the card's class, from the same status as the badge (as buildAirportCards)
-  card.classList.remove('st-g', 'st-y', 'st-r', 'st-u'); card.classList.add(`st-${sc}`); card.classList.toggle('apt-nodata', nd);
+  card.classList.remove('st-g', 'st-y', 'st-r', 'st-u', 'apt-nodata'); card.classList.add(`st-${sc}`); if (nd) card.classList.add('apt-nodata');
   let badge = card.querySelector('.apt-badge'), next = badge.nextElementSibling; if (next && next.classList.contains('apt-badge')) badge = next;   // F-80: the status badge (an EWINS airport draws its EWINS badge first)
   badge.className = `apt-badge ${sc}`; badge.textContent = sl;
   const issuesList = document.getElementById(`api-${icao}`);
