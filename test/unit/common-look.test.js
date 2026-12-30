@@ -96,9 +96,10 @@ function card(app) {
   run(app, 'buildAirportCards()');
   return { classes: c.className.split(' '), html: c.innerHTML };
 }
-test('S2c criterion 4: the airport card as first drawn: the shape of its status badge and no other, no data and EWINS included', () => {
+// TC-199-139 (F-157, D-TBD-2c-11): the card counts the curfew as NOTES does, so the two curfew states are in.
+test('S2c criterion 4: the airport card as first drawn: the shape of its status badge and no other, no data, curfew and EWINS included', () => {
   const C = { green: ['st-g', 'CLEAR'], yellow: ['st-y', 'REVIEW'], red: ['st-r', 'ALERT'], unknown: ['st-u', 'NO DATA'] };
-  const cases = [...STATES.filter(([w]) => !/curfew/.test(w)), ['no data', {}, 'unknown'],
+  const cases = [...STATES, ['no data', {}, 'unknown'],
     ['EWINS, clear', { weather: TAF('1/2SM FG OVC002'), ewinsWeather: FINE, ewinsWindow: '' }, 'green'],
     ['EWINS, NOTAM red', { weather: FINE, ewinsWeather: FINE, ewinsWindow: '', notams: CLSD }, 'red']];
   for (const [what, data, want] of cases) {

@@ -391,3 +391,219 @@ test('TC-198-020 DEF-TBD-4-1 negative: an airport with no OFP window: the rows a
   if (process.env.PB_PRINT_DIGEST) console.log('DIGEST', sha(JSON.stringify(out)));
   assert.equal(sha(JSON.stringify(out)), MAIN_NO_WINDOW, 'the no-window rows as main draws them');
 });
+
+// ══ F-157 (D-TBD-2c-11): the card's status counts the curfew ════════════════════
+// The Exec, 27 Dec ("Approve all three"): the airport card's dot and badge take the worst of weather, NOTAMs and curfew,
+// as NOTES does. A green curfew or none changes nothing; a curfew never lowers the level; without weather or NOTAMs a
+// yellow or red curfew gives its own level, and with a green curfew or none the card stays NO DATA. Dot (st-*), badge
+// word and colour and the red edge show one level, on the first draw and after an entry (one shared function).
+//   TC-199-126  first draw: every WX/NOTAM level (green, yellow, red, no data) with every curfew (none, green, yellow, red)
+//   TC-199-127  after an entry in the WX box: the same sixteen, and the typed card is the built card
+//   TC-199-128  positive: no WX or NOTAMs with a yellow or red curfew: the curfew's level (REVIEW, ALERT)
+//   TC-199-129  negative: no WX or NOTAMs with a green curfew or none: NO DATA, as on main
+//   TC-199-130  negative: a curfew never lowers: ALERT under a yellow or green curfew stays ALERT; a NOTAM red too
+//   TC-199-131  an OUT edit that moves the ETA into the curfew raises the badge; one that moves it out lowers it again
+//   TC-199-132  an IN edit that moves the ETA into the curfew raises the badge; one that moves it out lowers it again
+//   TC-199-133  positive: an EWINS airport keeps its EWINS badge; only the status badge counts the curfew
+//   TC-199-134  negative: a non-EWINS airport under a curfew has its single badge
+//   TC-199-135  point 5 positive: a card without WX or NOTAMs that a curfew raises keeps its "no issues" line grey
+//   TC-199-136  point 5 negative: on a card with data the line is drawn as on main (green); no grey rule for it
+//   TC-199-137  negative: what the issues list, NOTES and the alert get is unchanged: the card's issues list is
+//               renderAptIssues() of evalAirport() as is, and the card's level is the NOTES dot (every pair above)
+//   TC-199-138  on every fixture airport the card's level is the NOTES dot; the card differs from evalAirport() only
+//               where a yellow or red curfew is worse, and then shows the curfew's level
+// DEST ZZRB, ETA 1430Z (OUT 0900Z). SYNTHETIC curfews: red 30 min to the window, yellow 1 hr 45 min, green 2 hr 30 min.
+const CF = { none: '', green: 'CURFEW 1700Z-1800Z', yellow: 'CURFEW 1615Z-1800Z', red: 'CURFEW 1500Z-1700Z' };
+const BASE = { green: WX.green('ZZRB'), yellow: WX.yellow('ZZRB'), red: WX.red('ZZRB'), unknown: '' };
+const R4 = { unknown: 0, green: 1, yellow: 2, red: 3 };
+const want157 = (base, cf) => ((cf === 'yellow' || cf === 'red') && R4[cf] > R4[base] ? cf : base);
+const SC = { green: 'g', yellow: 'y', red: 'r', unknown: 'u' };
+// The level a card shows, read from each of its parts; every part must agree.
+function levelOf(c, what) {
+  const st = c.marks, b = c.badges[c.badges.length - 1];
+  assert.equal(st.length, 1, `${what}: one status class`);
+  const lvl = Object.keys(SC).find(k => st[0] === `st-${SC[k]}`);
+  assert.deepEqual(b, [`apt-badge ${SC[lvl]}`, LBL[lvl]], `${what}: the badge word and colour are the dot's level`);
+  assert.deepEqual(c.edges, edgeOf(LBL[lvl]), `${what}: the red edge goes with the level`);
+  return lvl;
+}
+const seen = card => ({ html: view(card), marks: marks(card), edges: edges(card), badges: badges(card), rows: wxRows(card), nodata: card.classList.contains('apt-nodata') });
+const one157 = (base, cf, extra = {}) => flight({ ZZRB: Object.assign({ weather: BASE[base], curfew: CF[cf] }, extra) });
+const PAIRS = Object.keys(BASE).flatMap(b => Object.keys(CF).map(c => [b, c]));
+
+test('TC-199-126 F-157: first draw: each WX/NOTAM level with each curfew colour gives the worst of the two; green or no curfew changes nothing', () => {
+  for (const [base, cf] of PAIRS) {
+    const { app, pg } = one157(base, cf);
+    assert.equal(run(app, `evalAirport('ZZRB', '1430', airportData.ZZRB.notams, airportData.ZZRB.weather, null, 'DEST', S.acftType).color`), base, `${base}/${cf}: premise: the WX level`);
+    assert.equal(run(app, `evalCurfew('ZZRB', '1430', 'DEST').color`), cf, `${base}/${cf}: premise: the curfew`);
+    assert.equal(levelOf(seen(pg.card('ZZRB')), `${base}/${cf}`), want157(base, cf), `${base} with curfew ${cf}`);
+  }
+});
+
+test('TC-199-127 F-157: after an entry in the WX box: each pair gives the same level, and the typed card is the built card', () => {
+  for (const [base, cf] of PAIRS) {
+    const from = base === 'red' ? 'green' : 'red';   // start elsewhere, then type the weather of the pair
+    const { app, pg } = one157(from, cf);
+    run(app, 'updateApt')('ZZRB', 'weather', BASE[base]);
+    const typed = seen(pg.card('ZZRB'));
+    app.switchFlightTab('airports');
+    const built = seen(pg.card('ZZRB'));
+    assert.deepEqual(typed, built, `${base}/${cf}: the typed card is the built card`);
+    assert.equal(levelOf(typed, `${base}/${cf} typed`), want157(base, cf), `${base} with curfew ${cf}, typed`);
+  }
+});
+
+test('TC-199-128 F-157 (rule 6) positive: no WX or NOTAMs with a yellow or red curfew: the card shows the curfew\'s level', () => {
+  for (const [cf, lbl] of [['yellow', 'REVIEW'], ['red', 'ALERT']]) {
+    const c = seen(one157('unknown', cf).pg.card('ZZRB'));
+    assert.equal(levelOf(c, cf), cf);
+    assert.equal(c.badges[c.badges.length - 1][1], lbl);
+  }
+});
+
+test('TC-199-129 F-157 (rule 6) negative: no WX or NOTAMs with a green curfew or none: NO DATA, as on main', () => {
+  for (const cf of ['none', 'green']) {
+    const c = seen(one157('unknown', cf).pg.card('ZZRB'));
+    assert.equal(levelOf(c, cf), 'unknown');
+    assert.deepEqual(c.badges, [['apt-badge u', 'NO DATA']]);
+  }
+});
+
+test('TC-199-130 F-157 (rule 6) negative: a curfew never lowers the level', () => {
+  for (const cf of ['none', 'green', 'yellow']) {
+    assert.equal(levelOf(seen(one157('red', cf).pg.card('ZZRB')), `WX red/${cf}`), 'red');
+    assert.equal(levelOf(seen(flight({ ZZRB: { weather: BASE.green, notams: CLSD('ZZRB'), curfew: CF[cf] } }).pg.card('ZZRB')), `NOTAM red/${cf}`), 'red');
+  }
+  for (const cf of ['none', 'green', 'yellow']) assert.equal(levelOf(seen(one157('yellow', cf).pg.card('ZZRB')), `yellow/${cf}`), 'yellow');
+});
+
+// The edit pop-up: confirmEdit() reads #editInput (as deval-dates.test.js).
+function editTime(app, field, value) {
+  if (!app._input) {
+    const input = app._input = { value: '', maxLength: 0, focus() {}, select() {}, addEventListener() {} };
+    const doc = app.sandbox.document;
+    app.sandbox.document = new Proxy(doc, { get: (t, p) => (p === 'getElementById' ? (id => (id === 'editInput' ? input : t.getElementById(id))) : t[p]) });
+  }
+  app._input.value = value;
+  run(app, `_editField = ${JSON.stringify(field)}`);
+  app.confirmEdit();
+  app.switchFlightTab('airports');   // the Airports tab as the crew opens it after the edit
+}
+// A curfew 1600Z-1700Z: at ETA 1430Z it is 90 min away (red); ETA 1300Z, 3 hr away (green).
+test('TC-199-131 F-157 (rule 6): an OUT edit that moves the ETA into the curfew raises the badge; one that moves it out lowers it again', () => {
+  const { app, pg } = flight({ ZZRB: { weather: BASE.green, curfew: 'CURFEW 1600Z-1700Z' } });
+  editTime(app, 'outZ', '0730');
+  assert.equal(levelOf(seen(pg.card('ZZRB')), 'OUT 0730'), 'green', 'premise: ETA 1300Z, clear of the curfew');
+  editTime(app, 'outZ', '0900');
+  assert.equal(app.S.etaDest, '1430', 'premise: the ETA moved');
+  assert.equal(levelOf(seen(pg.card('ZZRB')), 'OUT 0900'), 'red', 'into the curfew: ALERT');
+  editTime(app, 'outZ', '0730');
+  assert.equal(levelOf(seen(pg.card('ZZRB')), 'OUT 0730 again'), 'green', 'NEGATIVE: out of the curfew: CLEAR again');
+});
+
+test('TC-199-132 F-157 (rule 6): an IN edit that moves the ETA into the curfew raises the badge; one that moves it out lowers it again', () => {
+  const { app, pg } = flight({ ZZRB: { weather: BASE.yellow, curfew: 'CURFEW 1600Z-1700Z' } });
+  editTime(app, 'etaDest', '1300');
+  assert.equal(levelOf(seen(pg.card('ZZRB')), 'IN 1300'), 'yellow', 'premise: clear of the curfew: the weather\'s REVIEW');
+  editTime(app, 'etaDest', '1545');
+  assert.equal(levelOf(seen(pg.card('ZZRB')), 'IN 1545'), 'red', 'into the curfew: ALERT');
+  editTime(app, 'etaDest', '1300');
+  assert.equal(levelOf(seen(pg.card('ZZRB')), 'IN 1300 again'), 'yellow', 'NEGATIVE: out of the curfew: REVIEW again');
+});
+
+test('TC-199-133 F-157 positive: an EWINS airport keeps its EWINS badge; only the status badge counts the curfew', () => {
+  for (const cf of ['none', 'green', 'yellow', 'red']) {
+    const { app, pg } = one157('red', cf, { ewinsWeather: BASE.green, ewinsWindow: '' });   // the E-WINS forecast is clear
+    const want = want157('green', cf);
+    const first = seen(pg.card('ZZRB'));
+    assert.deepEqual(first.badges, [['apt-badge', 'EWINS'], [`apt-badge ${SC[want]}`, LBL[want]]], `EWINS ${cf}: built`);
+    run(app, 'updateApt')('ZZRB', 'notams', ' ');
+    const typed = seen(pg.card('ZZRB'));
+    assert.deepEqual(typed.badges, first.badges, `EWINS ${cf}: typed`);
+    assert.equal(levelOf(typed, `EWINS ${cf}`), want);
+  }
+});
+
+test('TC-199-134 F-157 negative: a non-EWINS airport under a curfew has its single status badge', () => {
+  for (const cf of ['yellow', 'red']) {
+    const { app, pg } = one157('green', cf);
+    assert.deepEqual(seen(pg.card('ZZRB')).badges, [[`apt-badge ${SC[cf]}`, LBL[cf]]], `${cf}: built`);
+    run(app, 'updateApt')('ZZRB', 'weather', BASE.green + ' ');
+    assert.deepEqual(seen(pg.card('ZZRB')).badges, [[`apt-badge ${SC[cf]}`, LBL[cf]]], `${cf}: typed`);
+  }
+});
+
+// The rules that colour the "no issues" line (.apt-issue.g) inside a card, as the classes they ask of the card.
+const LINE_RULES = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, sels, body]) => sels.split(',').map(x => x.trim())
+  .filter(x => /^\.apt-card[\w.-]* \.apt-issue\.g$/.test(x)).map(x => [x.split(' ')[0].split('.').filter(Boolean), body.trim()]));
+const lineLook = (cardEl) => { const has = cardEl.className.split(/\s+/); return LINE_RULES.filter(([cls]) => cls.every(c => has.includes(c))).map(([, b]) => b); };
+const GREY = 'background: var(--well); color: var(--label2);';
+const NO_ISSUES = '<div class="apt-issue g">✓ No issues at ETA window</div>';
+test('TC-199-135 F-157 point 5 positive: a card without WX or NOTAMs that a curfew raises keeps its "no issues" line grey, built and typed', () => {
+  for (const cf of ['none', 'green', 'yellow', 'red']) {
+    const { app, pg } = one157('unknown', cf);
+    const check = (el, how) => {
+      assert.ok(el.querySelector('.apt-issues-list').innerHTML.includes(NO_ISSUES), `${cf} ${how}: premise: the line, its words unchanged`);
+      assert.ok(lineLook(el).length >= 1 && lineLook(el).every(b => b === GREY), `${cf} ${how}: grey`);
+    };
+    check(pg.card('ZZRB'), 'built');
+    run(app, 'updateApt')('ZZRB', 'weather', BASE.green); run(app, 'updateApt')('ZZRB', 'weather', '');   // data in, then out
+    check(pg.card('ZZRB'), 'typed');
+  }
+});
+
+test('TC-199-136 F-157 point 5 negative: on a card with WX or NOTAMs a green line is drawn as on main: no grey rule applies', () => {
+  for (const cf of ['none', 'green', 'yellow', 'red']) {
+    const { app, pg } = one157('green', cf);
+    for (const [how, el] of [['built', pg.card('ZZRB')], ['typed', (run(app, 'updateApt')('ZZRB', 'weather', BASE.green + ' '), pg.card('ZZRB'))]]) {
+      assert.ok(el.querySelector('.apt-issues-list').innerHTML.includes('<div class="apt-issue g">'), `${cf} ${how}: premise: a green line`);
+      assert.deepEqual(lineLook(el), [], `${cf} ${how}: green, as on main`);
+      assert.ok(!el.classList.contains('apt-nodata'), `${cf} ${how}: no no-data class`);
+    }
+  }
+  // A card without data that gets weather typed in loses the grey (and its no-data class).
+  const { app, pg } = one157('unknown', 'red');
+  run(app, 'updateApt')('ZZRB', 'weather', BASE.green);
+  assert.deepEqual(lineLook(pg.card('ZZRB')), [], 'data typed in: green');
+  assert.ok(!pg.card('ZZRB').classList.contains('apt-nodata'));
+});
+
+test('TC-199-137 F-157 negative: the issues list gets evalAirport() as is, and the card\'s level is the NOTES dot', () => {
+  for (const [base, cf] of PAIRS) {
+    const { app, pg } = one157(base, cf);
+    const el = pg.card('ZZRB');
+    const want = run(app, `renderAptIssues(evalAirport('ZZRB', '1430', airportData.ZZRB.notams, airportData.ZZRB.weather, null, 'DEST', S.acftType), null)`);
+    const list = el.querySelector('.apt-issues-list');
+    assert.equal(list.innerHTML.trim(), want.trim(), `${base}/${cf}: the issues list`);
+    const line = run(app, 'buildAptStatusLines()').find(l => l.includes('>ZZRB<'));
+    const lvl = levelOf(seen(el), `${base}/${cf}`);
+    if (base === 'unknown') { assert.equal(line, undefined, `${base}/${cf}: NOTES leaves an airport without data out, as on main`); continue; }
+    assert.equal((line.match(/apt-dot (\w+)/) || [])[1], lvl, `${base}/${cf}: the NOTES dot`);
+  }
+});
+
+test('TC-199-138 F-157: on every fixture airport the card\'s level is the NOTES dot; it differs from evalAirport() only where a curfew is worse', async () => {
+  const { findFixtures, readManifest, importFixture } = require('../lib/app-path');
+  const fx = findFixtures(process.env.PB_FIXTURES || null);
+  assert.ok(fx, 'fixtures not found (set PB_FIXTURES or clone pilotbrief-fixtures beside the repo)');
+  let n = 0, raised = 0;
+  for (const f of readManifest(fx).fixtures) {
+    const imp = await importFixture(f, fx), app = imp.app;
+    const cards = new Map(), doc = app.sandbox.document;
+    const grid = { querySelectorAll: () => [], appendChild: c => cards.set(c.id, c) };
+    app.sandbox.document = new Proxy(doc, { get: (t, p) => (p === 'getElementById' ? (id => (id === 'airportGrid' ? grid : id === 'emptyAirports' ? { style: {} } : t.getElementById(id))) : p === 'createElement' ? (tag => new El(tag)) : t[p]) });
+    run(app, 'buildAirportCards()');
+    app.sandbox.document = doc;
+    const notes = new Map(run(app, 'buildAptStatusLines()').map(l => [(l.match(/display:inline-block">([^<]*)</) || [])[1], (l.match(/apt-dot (\w+)/) || [])[1]]));
+    for (const apt of app.getAllAirports()) {
+      const d = imp.airportData[apt.icao] || { notams: '', weather: '' };
+      const base = app.evalAirport(apt.icao, apt.eta, d.notams, d.weather, apt.wxWindow, apt.role, imp.S.acftType).color;
+      const cf = run(app, `evalCurfew(${JSON.stringify(apt.icao)}, ${JSON.stringify(apt.eta)}, ${JSON.stringify(apt.role)})`).color;
+      const lvl = levelOf(seen(cards.get(`apc-${apt.icao}`)), `${f.id} #${n}`);
+      assert.equal(lvl, want157(base, cf), `${f.id} #${n}: the worst of the two`);
+      if (base !== 'unknown') assert.equal(lvl, notes.get(apt.icao), `${f.id} #${n}: the NOTES dot`);
+      n++; if (lvl !== base) raised++;
+    }
+  }
+  assert.ok(n > 0 && raised > 0, `premise: ${n} airports, ${raised} raised by a curfew`);
+});

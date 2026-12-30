@@ -1608,6 +1608,7 @@ body {
 .apt-issue.y { background: var(--sys-yellow-bg); color: var(--sys-yellow); }
 .apt-issue.g { background: var(--sys-green-bg);  color: var(--sys-green); }
 .apt-card.st-u .apt-issue.g { background: var(--well); color: var(--label2); }   /* NO DATA: its line is grey, not green */
+.apt-card.apt-nodata .apt-issue.g { background: var(--well); color: var(--label2); }   /* F-157: still grey when a curfew sets the badge */
 /* Company Remarks: the same side padding as the card's other sections; its line (border-top: --sep, src/edit.html) as theirs */
 .apt-ops-note { padding: 0 var(--sp4); --sep: var(--line); }
 /* Header: the WX / CURFEW words beside the code, the E-WINS badge beside the status badge */
