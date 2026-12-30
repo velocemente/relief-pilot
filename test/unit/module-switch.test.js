@@ -8,7 +8,7 @@
  *
  *   TC-174-001  build order: every rule module once, in order (nat-rules before src/nat.html; icao-fpl,
  *               ofp-flightkeys, ofp-navblue before src/ofp-parse.html); each built in once, byte for byte
- *   TC-174-002  rules/manifest.json has no *-next key; v1.13.0 and the v1.1.0 NAT parser are out (O-79).
+ *   TC-174-002  rules/manifest.json has only the declared *-next key; v1.13.0 and the v1.1.0 NAT parser are out (O-79).
  *               Step 5e-2 display PR 1 (O-116): the declared exception ofp-flightkeys-next is removed; v1.0.1 is
  *               ofp-flightkeys, built in; any *-next key fails (D96). Step 5f (D90): the declared keys of
  *               test/lib/not-built-in.js (ofp-flightkeys-next v1.1.0), not built in, are the only exception.
@@ -167,10 +167,10 @@ const manifestProblems = man => Object.entries(man).flatMap(([k, e]) => [
   ...(/-next$/.test(k) ? [`${k}: a *-next key`] : []),
   ...(e.file.split('/')[0] !== k ? [`${k}: file not in rules/${k}/`] : [])]);
 
-test('TC-174-002 rules/manifest.json: no *-next key; v1.13.0 and the NAT v1.1.0 parser are out; frozen copies in test/oracle (O-79)', () => {
+test('TC-174-002 rules/manifest.json: only the declared *-next key; v1.13.0 and the NAT v1.1.0 parser are out; frozen copies in test/oracle (O-79)', () => {
   // Step 5f (D90, D96): the declared *-next keys of test/lib/not-built-in.js follow the built-in ones; any other fails
   assert.deepEqual(Object.keys(MANIFEST), ['notam-rules', 'ofp-navblue', 'aircraft-profile', 'icao-fpl', 'ofp-flightkeys', 'nat-rules', 'advisory-rules', ...NOT_BUILT_IN]);
-  assert.deepEqual(NOT_BUILT_IN, [], 'item 5 PR 3 integration: no *-next key declared (D96)');
+  assert.deepEqual(NOT_BUILT_IN, ['notam-rules-next'], 'F-158 PR 1: only NOTAM v1.15.0 is staged (D90, D96)');
   assert.deepEqual(manifestProblems(MANIFEST), NOT_BUILT_IN.map(k => `${k}: a *-next key`), 'no *-next key but the declared ones (D96)');
   assert.deepEqual(Object.values(MANIFEST).slice(0, 7).map(e => e.version), ['1.14.0', '2.0.1', '1.0.0', '1.0.0', '1.3.0', '1.2.0', '1.1.0']);
   assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)).sort(), NOT_BUILT_IN.slice().sort(), 'no *-next folder but the declared ones');
@@ -180,7 +180,7 @@ test('TC-174-002 rules/manifest.json: no *-next key; v1.13.0 and the NAT v1.1.0 
   assert.ok(!HTML.includes(NOTAM13) && !HTML.includes("RULESET_VERSION = '1.13.0'"), 'NOTAM v1.13.0 is not in index.html');
   // NEGATIVE: a *-next key, a file outside its folder
   const declared = NOT_BUILT_IN.map(k => `${k}: a *-next key`);
-  assert.deepEqual(manifestProblems({ ...MANIFEST, 'notam-rules-next': { file: 'notam-rules-next/x.js' } }), [...declared, 'notam-rules-next: a *-next key']);
+  assert.deepEqual(manifestProblems({ ...MANIFEST, 'nat-rules-next': { file: 'nat-rules-next/x.js' } }), [...declared, 'nat-rules-next: a *-next key']);
   assert.deepEqual(manifestProblems({ 'ofp-flightkeys-next': { file: 'ofp-flightkeys-next/x.js' } }), ['ofp-flightkeys-next: a *-next key'], 'a *-next key is still seen');
   assert.deepEqual(manifestProblems({ 'nat-rules': { file: 'nat-rules-next/nat-rules-v1.2.0.js' } }), ['nat-rules: file not in rules/nat-rules/']);
 });

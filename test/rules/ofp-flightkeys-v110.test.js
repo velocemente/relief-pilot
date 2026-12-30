@@ -10,7 +10,7 @@
  *
  *   TC-180-001  identity: v1.1.0, contract 2.5, frozen in test/oracle byte for byte (SHA-256 d2e1d7a1…; built in under
  *               ofp-flightkeys from step 5f display to the DEF-013 integration, which replaced it with v1.1.1); v1.0.1
- *               frozen too (SHA-256 a307b185…); no *-next key; the other modules' bytes as pinned; a changed
+ *               frozen too (SHA-256 a307b185…); only the declared *-next key; the other modules' bytes as pinned; a changed
  *               byte is caught (negative)
  *   TC-180-002  replaced (DEF-013 integration): index.html carries v1.1.1 once and no byte-run of v1.1.0 or v1.0.1;
  *               no -next module in build/build.js; build = index.html; labels 1.11.0-hf1 (release)
@@ -122,7 +122,7 @@ test('TC-180-001 identity: v1.1.0, contract 2.5, frozen in test/oracle (replaced
   assert.deepEqual([e.version, e.file], ['1.3.0', 'ofp-flightkeys/ofp-flightkeys-v1.3.0.js'], 'DEF-013 integration: v1.1.1 replaced v1.1.0 under ofp-flightkeys; Sprint 1b PR-2: v1.2.0 replaced v1.1.1; item 5 PR 3: v1.3.0 replaced v1.2.0');
   assert.equal(sha(fs.readFileSync(BUILT_FILE)), e.sha256, 'the module file = the manifest SHA-256');
   assert.deepEqual(fs.readdirSync(path.join(RULES, 'ofp-flightkeys')).filter(f => f.endsWith('.js')), ['ofp-flightkeys-v1.3.0.js'], 'one module file in rules/ofp-flightkeys (v1.1.1, v1.1.0 and v1.0.1 out)');
-  assert.deepEqual(NOT_BUILT_IN, [], 'item 5 PR 3 integration: no *-next key declared (D96)');
+  assert.deepEqual(NOT_BUILT_IN, ['notam-rules-next'], 'F-158 PR 1: only NOTAM v1.15.0 is staged (D90, D96)');
   assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), NOT_BUILT_IN, 'no *-next key but the declared ones');
   assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)), NOT_BUILT_IN, 'no *-next folder but the declared ones');
   // v1.0.1: out of rules/, its frozen copy byte for byte
