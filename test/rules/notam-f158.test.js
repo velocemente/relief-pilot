@@ -375,3 +375,14 @@ for (const role of ['ORIG','DEST']) test('F158 X-F5 list and category boundaries
   assert.deepEqual(labels(mixed,'RWY-18'),['RNAV RWY 18 PROC CHANGE']);
   assert.deepEqual(labels(mixed,'RWY-16'),['ILS RWY 16 U/S']);
 });
+
+test('F158 X-F6 measurement project date change gives no minima line', () => {
+  const out = evaluate('PAVEMENT MEASUREMENT PROJECT. START DATE CHANGE TO NEXT MONDAY.', 'DEST');
+  assert.equal(out.issues.length, 1);
+  assert.ok(!out.issues[0].rows.some(row => /MINIMA RAISED/.test(row.label)));
+});
+
+test('F158 X-F6 standalone MEA change retains its minima line', () => {
+  const out = evaluate('MEA CHANGED TO 5000FT', 'DEST');
+  assert.deepEqual(labels(out, 'GENERAL'), ['MINIMA RAISED']);
+});

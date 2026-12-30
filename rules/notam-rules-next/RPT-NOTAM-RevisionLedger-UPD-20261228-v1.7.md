@@ -17,6 +17,7 @@ The manifest records the file digest. Independent QA and Exec merge are pending.
 | F-87, Q80, X-Q2 | All-runway and multiple-end closures are red. Flag exceptions inline so crews know to open the original text. |
 | F-154 | Classify the closed surface before its boundaries. A taxiway closure alone must not make the airport red. Keep poor braking and snow rules. |
 | F-159 | Read the optional filed GPS flag to explain the exception. Missing information stays yellow and only explicit absence produces the red reason. |
+| X-F6, X-F7 | Match MEA as a whole word to prevent false minima warnings. X-F7 remains an accepted gap. A named ILS reported available can still show a yellow procedure-change line. |
 
 The first review found unsupported approach and taxiway labels in both
 expanded and inherited classifications. X-F2 now checks each procedure's

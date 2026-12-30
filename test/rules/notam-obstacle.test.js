@@ -141,7 +141,7 @@ test('TC-172-001 v1.14.0: version, manifest, exports, validateSchema, dual conte
   assert.equal(e.file, 'notam-rules/notam-rules-v1.14.0.js');
   assert.deepEqual(MANIFEST['notam-rules-next'], {
     version: '1.15.0', file: 'notam-rules-next/notam-rules-v1.15.0.js',
-    sha256: 'fda798b6293635e94ebd5825f6210e737f11c6b4cf4eb5cb1bed4d5a62ea7622',
+    sha256: '314a59f55b2e55e067b7b0ee8451988018cd158a685eca52cc2f92843978aa8e',
   }, 'F-158 PR 1: only the staged candidate, separate from v1.14.0');
   assert.equal(sha(Buffer.from(OLD_SRC)), OLD_SHA256, 'the oracle is v1.13.0, byte for byte');
   assert.equal(e.sha256, sha(fs.readFileSync(FILE)));
