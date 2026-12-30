@@ -281,7 +281,7 @@ function _aptNotamEval(apt, notamText) {
   const role = (apt.role || 'DEST').toString().toUpperCase() === 'ORIG' ? 'ORIG' : 'DEST';
   const nd   = _tlNotamDate(et.ms, et.min);
   return evalNotams(_splitNotams(notamText), role, et.min, AircraftProfile.buildAcftProfile(S.acftType || ''),
-                    nd.flightISO, nd.depMin, AircraftProfile.getWingspan);
+                    nd.flightISO, nd.depMin, AircraftProfile.getWingspan, _notamGpsFiled());   // F-158 point 8
 }
 
 // Every airport now: { ICAO: { wx, notam, curfew, wxKinds: { kind: level }, notamIds: { id: level } } }.
@@ -482,6 +482,10 @@ function renderNotamGroups(rwyGroups, cause) {
     OTHER:     'Other',
   };
 
+  // F-158 (NOTAM v1.15.0): one NOTAM can give several rows in one sub-group (e.g. two approaches to one runway);
+  // the count is of NOTAMs, by their D43 key (notamKey), not of rows. A row without a key counts once.
+  const _nNotams = items => new Set(items.map(i => i.notamKey || i)).size;
+
   function _renderSubGroup(cat, items) {
     if (!items.length) return '';
     const worst  = items.reduce((w, i) => (_RANK[i.level] > _RANK[w]) ? i.level : w, 'green');
@@ -492,7 +496,7 @@ function renderNotamGroups(rwyGroups, cause) {
     let h = `<div class="notam-item">`;
     h += `<div class="notam-item-hdr" onclick="toggleNotamItem(this)">`;
     h += `<span class="notam-dot ${dotCls}"></span>`;
-    h += `<span class="notam-item-label" style="font-weight:600">${esc(SUB_LABELS[cat])} (${items.length})</span>`;
+    h += `<span class="notam-item-label" style="font-weight:600">${esc(SUB_LABELS[cat])} (${_nNotams(items)})</span>`;
     h += open ? CHEV_OPEN : CHEV;
     h += `</div>`;
     h += `<div${open ? '' : ' hidden'} style="padding-left:14px">`;

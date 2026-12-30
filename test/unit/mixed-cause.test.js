@@ -45,6 +45,7 @@ const vm     = require('vm');
 const crypto = require('crypto');
 const { loadApp } = require('../harness');
 const { importFixture, readManifest, requireFixtures, peek } = require('../lib/app-path');
+const { HTML_V14 } = require('../lib/f158-oracle');   // F-158 PR 2: main's pins (TC-198-014) on the oracle build
 
 const run = (app, code) => vm.runInContext(code, app.sandbox);
 const hm  = s => parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(2), 10);
@@ -215,9 +216,13 @@ const openBodies = root => bodies(root).filter(b => !b.hasAttribute('hidden'));
 const textOf  = (list, nr) => pres(list).find(p => p.textContent.includes(` ${nr} `)) || null;
 const drawn   = (list, nr) => !!textOf(list, nr);
 const isOpen  = (list, nr) => { const p = textOf(list, nr); return !!p && seen(p, list) && chevOpen(p); };
+// F-158 PR 2 (point 1): every row of one NOTAM (one under each runway it names), each with the NOTAM's text.
+const textsOf = (list, nr) => pres(list).filter(p => p.textContent.includes(` ${nr} `));
+const allOpen = (list, nr) => textsOf(list, nr).length > 0 && textsOf(list, nr).every(p => seen(p, list) && chevOpen(p));
+const groupsOf = (list, nr) => textsOf(list, nr).map(p => groupOf(list, nr, p));
 // The group around a row (its header label) and whether that group's body is open.
-function groupOf(list, nr) {
-  const p = textOf(list, nr);
+function groupOf(list, nr, at) {
+  const p = at || textOf(list, nr);
   for (let x = p; x && x !== list; x = x.parentNode) if (x.classList.contains('notam-group')) {
     const h = x.querySelector('.notam-group-hdr'), b = h && h.nextElementSibling;
     return { label: h ? h.querySelector('.notam-group-label').textContent : rowLabel(p), open: b ? !b.hasAttribute('hidden') : true };
@@ -289,9 +294,10 @@ function closureOpen(app, pg, what, word) {
   const list = pg.list('ZZQB');
   assert.ok(pending(app).includes('ZZQB'), `${what}: premise: DEST is pending`);
   assert.ok(drawn(list, NR.K), `${what}: premise: the closure is drawn (in effect)`);
-  assert.deepEqual(groupOf(list, NR.K), { label: 'RWY 10/28', open: true }, `${what}: the closure's runway group is open`);
-  assert.equal(isOpen(list, NR.K), true, `${what}: the closure's row and its text are open`);
-  assert.equal(drawn(list, NR.P) && !seen(textOf(list, NR.P), list), true, `${what}: the PAPI beside it: drawn, its text closed`);
+  // F-158 PR 2 (point 1, NOTAM v1.15.0): RWY 10/28 CLSD has a row under RWY 10 and under RWY 28; both groups open
+  assert.deepEqual(groupsOf(list, NR.K), [{ label: 'RWY 10', open: true }, { label: 'RWY 28', open: true }], `${what}: the closure's runway groups are open`);
+  assert.equal(allOpen(list, NR.K), true, `${what}: the closure's rows and their texts are open`);
+  assert.equal(drawn(list, NR.P) && textsOf(list, NR.P).every(p => !seen(p, list)), true, `${what}: the PAPI beside it: drawn, its text closed`);
   if (word !== undefined) assert.equal(wordOf(pg.card('ZZQB').innerHTML, 'ZZQB'), word, `${what}: the word`);
 }
 
@@ -312,7 +318,7 @@ test('TC-198-001 positive: a closure in effect at the base leaves (weather rises
   assert.deepEqual(pending(app), [], 'tap 1 clears the alert');
   const l1 = pg.list('ZZQB');
   assert.equal(isOpen(l1, NR.K), true, 'tap 1: the closure is open');
-  assert.deepEqual(openPres(l1).map(p => p.textContent.includes(NR.K)), [true], 'tap 1: only the closure\'s text is open');
+  assert.deepEqual(openPres(l1).map(p => p.textContent.includes(NR.K)), [true, true], 'tap 1: only the closure\'s texts are open (its RWY 10 and RWY 28 rows, F-158 point 1)');
   // Tap 2 closes everything, the closure's text included (Q67 B).
   tap(app, 'ZZQB');
   assert.equal(openPres(pg.list('ZZQB')).length, 0, 'tap 2: no NOTAM text open');
@@ -415,11 +421,12 @@ test('TC-198-008 negative: a closure in effect throughout is no cause and is not
   const list = pg.list('ZZQB');
   closureOpen(app, pg, 'beside K0', '·WX');
   assert.equal(drawn(list, NR.K0), true, 'premise: K0 is drawn (in effect)');
-  assert.equal(seen(textOf(list, NR.K0), list), false, 'K0\'s text is closed');
-  assert.deepEqual(groupOf(list, NR.K0), { label: 'RWY 04/22', open: false }, 'K0\'s group is closed');
+  assert.equal(textsOf(list, NR.K0).some(p => seen(p, list)), false, 'K0\'s texts are closed');
+  // F-158 PR 2 (point 1): K0 has a row under RWY 04 and under RWY 22; neither group is opened
+  assert.deepEqual(groupsOf(list, NR.K0), [{ label: 'RWY 04', open: false }, { label: 'RWY 22', open: false }], 'K0\'s groups are closed');
   assert.ok(!shownKeys(app, 'ZZQB').includes(key('ZZQB', NR.K0)), 'K0 is not a shown cause');
   tap(app, 'ZZQB');
-  assert.equal(seen(textOf(pg.list('ZZQB'), NR.K0), pg.list('ZZQB')), false, 'tap 1 does not open K0');
+  assert.equal(textsOf(pg.list('ZZQB'), NR.K0).some(p => seen(p, pg.list('ZZQB'))), false, 'tap 1 does not open K0');
   // (b) A NOTAM in the base at yellow rises to red with a weather rise, then falls back to yellow while a new weather
   // kind keeps the alert: it never left and is back at its base level: not a cause (as on main).
   const app2 = flight({ dest: H });
@@ -469,10 +476,10 @@ test('TC-198-010 negative: a PAPI and a lighting NOTAM in effect throughout are 
   const list = pg.list('ZZQB');
   for (const nr of [NR.P, NR.L]) {
     assert.equal(drawn(list, nr), true, `premise: ${nr} drawn`);
-    assert.equal(seen(textOf(list, nr), list), false, `${nr}: its text is closed`);
+    assert.equal(textsOf(list, nr).some(p => seen(p, list)), false, `${nr}: its texts are closed`);
   }
   assert.deepEqual(shownKeys(app, 'ZZQB'), [key('ZZQB', NR.K)], 'only the returned closure is a cause');
-  assert.deepEqual(openPres(list).map(p => p.textContent.includes(NR.K)), [true], 'one text open: the closure\'s');
+  assert.deepEqual(openPres(list).map(p => p.textContent.includes(NR.K)), [true, true], 'the open texts: the closure\'s two rows (F-158 point 1)');
 });
 
 // ══ TC-198-011 ════════════════════════════════════════════════════════════════
@@ -779,9 +786,11 @@ const CHANGED_014 = new Set([
   "L06 chain2 d DEST #1",
 ]);
 test('TC-198-014 the look freeze: pending draws and draws after tap 1 whose cause is unchanged are byte-identical to main; changed cards open every NOTAM the last edit drew', async () => {
-  const got = new Map();
+  // F-158 PR 2: the pins are main's draws, so they run on the oracle build (the frozen NOTAM v1.14.0, test/lib/f158-oracle);
+  // the changed cards' own check also runs on this build below.
+  const got = new Map(), V14 = HTML_V14();
   for (const c of LF_CASES) {
-    const res = await lfRun(c);
+    const res = await lfRun(c, V14);
     assert.ok(res.length > 0, `${c.name}: premise: at least one card is pending at the end`);
     res.forEach(r => got.set(r.card, r));
   }
@@ -798,5 +807,14 @@ test('TC-198-014 the look freeze: pending draws and draws after tap 1 whose caus
   for (const n of CHANGED_014) {
     const r = got.get(n);
     assert.equal(r.freshOpen, r.fresh, `${n}: every NOTAM text the last edit newly drew is open after the pill`);
+  }
+  // This build (NOTAM v1.15.0): every changed card that is pending opens every text the last edit newly drew (a NOTAM
+  // with a row under each runway opens in each row); the synthetic flights are all still pending.
+  const now = new Map();
+  for (const c of LF_CASES) (await lfRun(c)).forEach(r => now.set(r.card, r));
+  assert.deepEqual([...CHANGED_014].filter(n => n.startsWith('syn ') && !now.has(n)), [], 'the synthetic changed cards are pending on this build');
+  for (const n of CHANGED_014) {
+    const r = now.get(n);
+    if (r) assert.equal(r.freshOpen, r.fresh, `${n} (this build): every NOTAM text the last edit newly drew is open after the pill`);
   }
 });

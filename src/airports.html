@@ -330,7 +330,8 @@ function evalAirport(icao, etaZ, notamText, weatherText, wxWindowOverride, role,
     // rules/aircraft-profile builds the profile; evalNotams() takes the object, and the module's
     // getWingspan for the wingspan of the types a NOTAM names (the NOTAM module holds no table).
     const acftProfile = AircraftProfile.buildAcftProfile(acftType || '');
-    const result    = evalNotams(notamArr, evalRole, etaMin, acftProfile, flightISO, depMin, AircraftProfile.getWingspan);
+    const result    = evalNotams(notamArr, evalRole, etaMin, acftProfile, flightISO, depMin, AircraftProfile.getWingspan,
+                                 _notamGpsFiled());   // F-158 point 8: GPS filed (field 10a), as _aptNotamEval()
 
     rwyGroups = result.rwyGroups;
     sidIssues = result.sidIssues || [];
@@ -345,8 +346,10 @@ function evalAirport(icao, etaZ, notamText, weatherText, wxWindowOverride, role,
       rwyGroups.set('GENERAL', { rwy: null, groupType: 'general', label: '',
         ...(g || {}), items: [...(g ? g.items : []), ...d67b.general].sort(_byRowLabel) });
     }
+    // One issue per NOTAM (v1.15.0: its summary; its lines are in the groups). notam: the line is a NOTAM's, so
+    // NOTES and Descent count it as NOTAM whatever its words (_issueCategory; F-158: e.g. "… GPS REQUIRED —").
     result.issues.forEach(i => {
-      if (i.level !== 'green') issues.push({ level: i.level, text: i.text });
+      if (i.level !== 'green') issues.push({ level: i.level, text: i.text, notam: true });
     });
     if (result.worst && result.worst !== 'unknown') {
       worst = bump(worst, result.worst);
@@ -507,6 +510,13 @@ function evalAirport(icao, etaZ, notamText, weatherText, wxWindowOverride, role,
   return { color: worst, issues, wxIssues, rwyGroups, sidIssues, starIssues, isEwins: !!isEwins };
 }
 
+// F-158 point 8 (F-159): what evalNotams() is told of GPS, the same in both callers (evalAirport, _aptNotamEval):
+// true (G filed) or false (field 10a read without G) as parseOFP() saved it; anything else, a saved flight without
+// the value included, is not readable: undefined, and the NOTAM rules show the RNAV with GPS line yellow.
+function _notamGpsFiled() {
+  return S.gpsFiled === true || S.gpsFiled === false ? S.gpsFiled : undefined;
+}
+
 // F-157 (D-TBD-2c-11): the card's status, for its dot, badge and red edge, in buildAirportCards and refreshAptCard:
 // the worst of its WX / NOTAM status (evalAirport) and its curfew (evalCurfew), as NOTES counts them. A green curfew
 // or none changes nothing; a curfew never lowers it. Without WX or NOTAMs a yellow or red curfew gives its own level.
@@ -543,10 +553,13 @@ function _d67bRuleText(raw) {
 function _d67bRows(result) {
   const out = { sid: [], star: [], general: [] };
   if (typeof NotamRules._obstacleRule !== 'function') return out;   // a NOTAM module without the obstacle rule
-  const inRow = new Set([...(result.sidIssues || []), ...(result.starIssues || [])]);
-  for (const g of result.rwyGroups.values()) g.items.forEach(i => inRow.add(i));
+  // F-158 (NOTAM v1.15.0): a row is its own object, not the NOTAM's issue; a NOTAM has a row when any row carries
+  // its D43 key (notamKey). An item without a key (an older module) is matched as itself, as before.
+  const key = i => i.notamKey || i;
+  const inRow = new Set([...(result.sidIssues || []), ...(result.starIssues || [])].map(key));
+  for (const g of result.rwyGroups.values()) g.items.forEach(i => inRow.add(key(i)));
   for (const it of result.issues) {
-    if (inRow.has(it) || it.level === 'green' || !it.notamRaw) continue;
+    if (inRow.has(key(it)) || it.level === 'green' || !it.notamRaw) continue;
     const ob = NotamRules._obstacleRule(_d67bRuleText(it.notamRaw), it.fkCategory || null);
     if (!ob.obstacle || !ob.show) continue;
     out[_D67B_SID.has(ob.pattern) ? 'sid' : _D67B_STAR.has(ob.pattern) ? 'star' : 'general'].push(it);

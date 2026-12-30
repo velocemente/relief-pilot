@@ -51,7 +51,10 @@ test('evalNotams: no NOTAMs is "unknown"; an active runway closure is red', () =
   const n = ['- KLAX 07R/25L CLSD\nB) 2603010000 C) 2603312359 E) RWY 07R/25L CLSD'];
   const r = app.evalNotamsAs(n, 'dest', 600, 'B744', '2026-03-15');
   assert.equal(r.worst, 'red');
-  assert.equal(r.issues[0].rwy, '07R/25L');
+  // F-158 PR 2 (point 1): NOTAM v1.15.0 gives each runway end its own row; the NOTAM is still one issue
+  assert.equal(r.issues.length, 1);
+  assert.equal(r.issues[0].rwy, '07R');
+  assert.equal(r.issues[0].rows.map(x => x.rwy).join(' '), '07R 25L');
 });
 
 test('golden serializer: cross-realm Map/Set/NaN are tagged, keys sorted', () => {

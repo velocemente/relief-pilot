@@ -67,6 +67,7 @@ const crypto = require('crypto');
 const { loadApp } = require('../harness');
 const { alertsHtml } = require('../lib/ofp-alerts');
 const { findFixtures, readManifest, importFixture, importItems, fakePdfjs, peek } = require('../lib/app-path');
+const { HTML_V14, mainSort } = require('../lib/f158-oracle');   // F-158 PR 2: the pins of main, on the oracle build
 const { NOT_BUILT_IN } = require('../lib/not-built-in');   // step 5f: the declared *-next keys (D90, D96)
 
 const ROOT  = path.resolve(__dirname, '..', '..');
@@ -783,8 +784,9 @@ fixtureTest('TC-177-034 esc() on every RAW and remark text (synthetic markup)', 
 
 const sha16 = s => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 16);
 fixtureTest('TC-177-040 NavBlue screens (30) byte-identical to main; OFP Alerts unchanged (D92)', async () => {
+  // F-158 PR 2: main's pins, on the oracle build (the frozen NOTAM v1.14.0 and main's NOTES sort; see TC-182-050)
   for (const fx of nbFixtures()) {
-    const imp = await imported(fx), app = imp.app;
+    const imp = await importFixture(fx, FIX, { html: HTML_V14() }), app = mainSort(imp.app);
     const want = NB_SCREENS[fx.id];
     assert.ok(want, fx.id);
     const got = { pre: sha16(app.renderPreflightPhase()), enr: sha16(app.renderEnroutePhase()), des: sha16(run(app, 'renderDescentPhase()')), notes: sha16(run(app, 'renderNotesSection()')) };
@@ -818,8 +820,10 @@ test('TC-177-041 labels are 1.11.0-hf1 (release); no rule module or module text 
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'rules', 'manifest.json'), 'utf8'));
   // Step 5f: the declared *-next keys (not built in, D90) are not this PR's modules
   assert.deepEqual(Object.fromEntries(Object.entries(man).filter(([k]) => !NOT_BUILT_IN.includes(k)).map(([k, v]) => [k, v.version])),
-    { 'notam-rules': '1.14.0', 'ofp-navblue': '2.0.1', 'aircraft-profile': '1.0.0', 'icao-fpl': '1.0.0', 'ofp-flightkeys': '1.3.0', 'nat-rules': '1.2.0', 'advisory-rules': '1.1.0' });
+    { 'notam-rules': '1.15.0', 'ofp-navblue': '2.0.1', 'aircraft-profile': '1.0.0', 'icao-fpl': '1.0.0', 'ofp-flightkeys': '1.3.0', 'nat-rules': '1.2.0', 'advisory-rules': '1.1.0' });
   // DEF-013 integration: the module PR bytes (#81), moved unchanged; Sprint 1b PR-2: #91; item 5 PR 3: the module PR bytes, moved unchanged
   assert.equal(man['ofp-flightkeys'].sha256, '5562d44c145387379c588df27b3ac6b25ee98656f1f96e35b9efee7212f56676');
   assert.equal(man['advisory-rules'].sha256, 'bf6b11ed65c9600e2d4f0ded8614dd2c7944bb17ad60efc50e38268c415ecef2');
+  // F-158 PR 2: NOTAM v1.15.0, the module PR bytes (#118), moved unchanged from notam-rules-next
+  assert.equal(man['notam-rules'].sha256, '314a59f55b2e55e067b7b0ee8451988018cd158a685eca52cc2f92843978aa8e');
 });

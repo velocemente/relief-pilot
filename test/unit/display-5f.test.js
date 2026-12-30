@@ -70,6 +70,7 @@ const { loadApp } = require('../harness');
 const { findFixtures, readManifest, importFixture, importItems, fakePdfjs } = require('../lib/app-path');
 const { MODULES } = require('../../build/build');
 const { NOT_BUILT_IN } = require('../lib/not-built-in');
+const { HTML_V14, mainSort } = require('../lib/f158-oracle');   // F-158 PR 2: the pins of main, on the oracle build
 const S5 = require('../lib/fk-synth');
 
 const ROOT     = path.resolve(__dirname, '..', '..');
@@ -647,9 +648,12 @@ fixtureTest('TC-182-040 O-182: perishables only when YES is printed; none on the
 // ══ TC-182-050 NavBlue ═══════════════════════════════════════════════════════════════════════════
 
 fixtureTest('TC-182-050 D118: the NavBlue screens (30 packages, 406 screens, raw markup) byte-identical to main 1.10.0', async () => {
+  // F-158 PR 2: NOTAM v1.15.0 changes the airport cards, NOTES and Descent on purpose (snapshots-app, f158-app.test.js).
+  // The pins stay main's: on the oracle build (this index.html with the frozen v1.14.0 and main's NOTES sort) every
+  // screen must still be main's, byte for byte, so nothing else of this build changes a NavBlue screen.
   let n = 0;
   for (const fx of nbFixtures()) {
-    const imp = await importFixture(fx, FIX), app = imp.app;
+    const imp = await importFixture(fx, FIX, { html: HTML_V14() }), app = mainSort(imp.app);
     const got = { pre: sha(app.renderPreflightPhase()), enr: sha(app.renderEnroutePhase()), des: sha(run(app, 'renderDescentPhase()')), notes: sha(run(app, 'renderNotesSection()')) };
     for (const a of app.getAllAirports()) {
       got['card:' + a.icao] = sha(run(app, `(function(){const d=airportData[${J(a.icao)}]||{notams:'',weather:''};const a=getAllAirports().find(x=>x.icao===${J(a.icao)});return renderAptIssues(evalAirport(a.icao,a.eta,d.notams,d.weather,a.wxWindow,a.role,S.acftType))})()`)
@@ -665,7 +669,7 @@ fixtureTest('TC-182-050 D118: the NavBlue screens (30 packages, 406 screens, raw
   }
   assert.equal(n, 406);
   // NEGATIVE: a changed screen is caught
-  const first = nbFixtures()[0], imp = await importFixture(first, FIX);
+  const first = nbFixtures()[0], imp = await importFixture(first, FIX, { html: HTML_V14() });
   run(imp.app, 'S.stabTrim = "1.5/2.5"');
   assert.notEqual(sha(imp.app.renderPreflightPhase()), NB_PIN[first.id].pre);
 });
@@ -676,7 +680,7 @@ test('TC-182-060 labels are 1.11.0-hf1 (release); only the declared *-next key; 
   assert.match(HTML, /const APP_VERSION = '1\.11\.0-hf1';/);
   assert.match(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), /const CACHE_NAME\s*=\s*'pb-v1\.11\.0-hf1';/);
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8')).version, '1.11.0-hf1');
-  assert.deepEqual(NOT_BUILT_IN, ['notam-rules-next'], 'F-158 PR 1: only NOTAM v1.15.0 is staged (D90, D96)');
+  assert.deepEqual(NOT_BUILT_IN, [], 'F-158 PR 2: NOTAM v1.15.0 is built in; no *-next key is declared (D90, D96)');
   assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), NOT_BUILT_IN, 'no *-next key but the declared ones');
   assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)), NOT_BUILT_IN, 'no *-next folder but the declared ones');
   const js = d => fs.readdirSync(path.join(RULES, d)).filter(f => f.endsWith('.js'));

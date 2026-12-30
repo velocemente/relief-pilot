@@ -71,6 +71,7 @@ const { notamSnapshot, appSnapshot } = require('../lib/v0-snapshots');
 const { normalize } = require('../golden/serialize');
 const { assemble, MODULES } = require('../../build/build');
 const { NOT_BUILT_IN } = require('../lib/not-built-in');   // step 5f: the declared *-next keys (D90, D96)
+const { HTML_V14, withNotamModule, V14_SRC } = require('../lib/f158-oracle');   // F-158 PR 2: NOTAM v1.14.0 frozen
 
 const ROOT     = path.resolve(__dirname, '..', '..');
 const RULES    = path.join(ROOT, 'rules');
@@ -114,11 +115,10 @@ async function imported(fx) {
 }
 // index.html with NOTAM v1.13.0 in place of v1.14.0 (in memory): the app as it was before the switch, for
 // the NOTAM before / after comparison. Nothing else differs on the NavBlue path but NAT, which no NOTAM reads.
-const HTML_NOTAM13 = (() => {
-  const v14 = ruleSrc('notam-rules');
-  assert.equal(HTML.split(v14).length, 2);
-  return HTML.replace(v14, () => NOTAM13);
-})();
+// F-158 PR 2: the app now builds in v1.15.0; this record of the step 5e-1 switch compares the oracle build with the
+// frozen v1.14.0 (test/lib/f158-oracle) against the same build with v1.13.0, both in memory.
+const HTML_NOTAM14 = HTML_V14();
+const HTML_NOTAM13 = withNotamModule(HTML, NOTAM13);
 
 // ══ TC-174-001 / 002 / 003 build, manifest, NAT ══════════════════════════════════
 
@@ -170,14 +170,18 @@ const manifestProblems = man => Object.entries(man).flatMap(([k, e]) => [
 test('TC-174-002 rules/manifest.json: only the declared *-next key; v1.13.0 and the NAT v1.1.0 parser are out; frozen copies in test/oracle (O-79)', () => {
   // Step 5f (D90, D96): the declared *-next keys of test/lib/not-built-in.js follow the built-in ones; any other fails
   assert.deepEqual(Object.keys(MANIFEST), ['notam-rules', 'ofp-navblue', 'aircraft-profile', 'icao-fpl', 'ofp-flightkeys', 'nat-rules', 'advisory-rules', ...NOT_BUILT_IN]);
-  assert.deepEqual(NOT_BUILT_IN, ['notam-rules-next'], 'F-158 PR 1: only NOTAM v1.15.0 is staged (D90, D96)');
+  assert.deepEqual(NOT_BUILT_IN, [], 'F-158 PR 2: NOTAM v1.15.0 is built in; no *-next key is declared (D90, D96)');
   assert.deepEqual(manifestProblems(MANIFEST), NOT_BUILT_IN.map(k => `${k}: a *-next key`), 'no *-next key but the declared ones (D96)');
-  assert.deepEqual(Object.values(MANIFEST).slice(0, 7).map(e => e.version), ['1.14.0', '2.0.1', '1.0.0', '1.0.0', '1.3.0', '1.2.0', '1.1.0']);
+  assert.deepEqual(Object.values(MANIFEST).slice(0, 7).map(e => e.version), ['1.15.0', '2.0.1', '1.0.0', '1.0.0', '1.3.0', '1.2.0', '1.1.0']);   // F-158 PR 2: NOTAM v1.15.0
   assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)).sort(), NOT_BUILT_IN.slice().sort(), 'no *-next folder but the declared ones');
   assert.ok(!fs.existsSync(path.join(RULES, 'notam-rules', 'notam-rules-v1.13.0.js')), 'v1.13.0 is out of rules/');
   assert.equal(sha(NOTAM13), 'e640b45ce9ecb75675222106b954ef241cf9d7c21fc96e1072b02f0265a6a90b', 'test/oracle: NOTAM v1.13.0 byte for byte');
   assert.equal(sha(NAT11), '4fa953e938dd09805eee31f4cf88b0f718109afb50333cb43be0686be5fb78a0', 'test/oracle: src/nat.html v1.1.0 byte for byte');
   assert.ok(!HTML.includes(NOTAM13) && !HTML.includes("RULESET_VERSION = '1.13.0'"), 'NOTAM v1.13.0 is not in index.html');
+  // F-158 PR 2: v1.14.0 is out of rules/ and frozen in test/oracle, byte for byte; not in index.html
+  assert.ok(!fs.existsSync(path.join(RULES, 'notam-rules', 'notam-rules-v1.14.0.js')), 'v1.14.0 is out of rules/');
+  assert.equal(sha(V14_SRC), '139ce1691574a440a2c371296aea82985bfe26904d77114fa81969c8e86621cb', 'test/oracle: NOTAM v1.14.0 byte for byte');
+  assert.ok(!HTML.includes(V14_SRC) && !HTML.includes("RULESET_VERSION = '1.14.0'"), 'NOTAM v1.14.0 is not in index.html');
   // NEGATIVE: a *-next key, a file outside its folder
   const declared = NOT_BUILT_IN.map(k => `${k}: a *-next key`);
   assert.deepEqual(manifestProblems({ ...MANIFEST, 'nat-rules-next': { file: 'nat-rules-next/x.js' } }), [...declared, 'nat-rules-next: a *-next key']);
@@ -310,7 +314,7 @@ async function notamCompare() {
   if (_notamCmp) return _notamCmp;
   const res = { hidden: [], shown: [], colour: [], airports: 0 };
   for (const fx of nbFixtures()) {
-    const a14 = await imported(fx), a13 = await importFixture(fx, FIX, { html: HTML_NOTAM13 });
+    const a14 = await importFixture(fx, FIX, { html: HTML_NOTAM14 }), a13 = await importFixture(fx, FIX, { html: HTML_NOTAM13 });
     const n14 = normalize(notamSnapshot(fx, a14)), n13 = normalize(notamSnapshot(fx, a13));
     const s14 = normalize(appSnapshot(fx, a14)).status, s13 = normalize(appSnapshot(fx, a13)).status;
     n14.airports.forEach((ap, i) => {
@@ -509,7 +513,7 @@ fixtureTest('TC-174-014 options passed: icaoFpl, aircraftProfile, notamRules (O-
   assert.equal(o.icaoFpl, app.sandbox.IcaoFpl);
   assert.equal(o.aircraftProfile, app.sandbox.AircraftProfile);
   assert.equal(o.notamRules, app.sandbox.NotamRules);
-  assert.equal(o.notamRules.RULESET_VERSION, '1.14.0');
+  assert.equal(o.notamRules.RULESET_VERSION, '1.15.0');   // F-158 PR 2
   assert.equal(o.parseNatTrack, app.sandbox.NatRules.parseNatTrack);
   assert.equal(got.input.text, peek(app, 'pdfRawText'));
   assert.equal(got.input.pages.length, readItems(fx).pages.length);

@@ -18,5 +18,7 @@
  * same integration PR (PR 3).
  * Item 5 PR 3 (integration PR): ofp-flightkeys v1.3.0 and advisory-rules v1.1.0 moved to their own keys, built in.
  * F-158 PR 1 (D90, D96): only NOTAM v1.15.0 waits for the app PR. v1.14.0 stays built in.
+ * F-158 PR 2 (integration PR): NOTAM v1.15.0 moved from notam-rules-next to notam-rules, built in; v1.14.0 left rules/
+ * and is frozen in test/oracle. No *-next key is declared.
  */
-module.exports = { NOT_BUILT_IN: Object.freeze(['notam-rules-next']) };
+module.exports = { NOT_BUILT_IN: Object.freeze([]) };

@@ -4,6 +4,8 @@
  * FlightKeys type headings. Module rules/notam-rules/notam-rules-v1.14.0.js (manifest entry 'notam-rules';
  * built into index.html at step 5e-1, O-21 / O-27; the v1.13.0 file left rules/ and is kept frozen, byte for
  * byte, as test/oracle/notam-rules-v1.13.0.js for the before / after comparisons here, O-79).
+ * F-158 PR 2: v1.15.0 replaced v1.14.0 in the app; the v1.14.0 file left rules/ and is kept frozen, byte for byte,
+ * as test/oracle/notam-rules-v1.14.0.js. This series is the record of P-26: it tests that frozen v1.14.0.
  *
  *   TC-172-001  module standard: version, manifest, exports, validateSchema (a broken pattern set is
  *               rejected), Node / rules-loader / browser give the same API, no DOM; built into
@@ -72,9 +74,10 @@ const ACFT = require('./data/acft-cases');
 const ROOT     = path.resolve(__dirname, '..', '..');
 const RULES    = path.join(ROOT, 'rules');
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(RULES, 'manifest.json'), 'utf8'));
-const FILE     = path.join(RULES, MANIFEST['notam-rules'].file);
+const FILE     = path.join(ROOT, 'test', 'oracle', 'notam-rules-v1.14.0.js');   // frozen v1.14.0 (F-158 PR 2)
 const SRC      = fs.readFileSync(FILE, 'utf8');
 const M        = require(FILE);                                              // v1.14.0
+const SHA256   = '139ce1691574a440a2c371296aea82985bfe26904d77114fa81969c8e86621cb';   // v1.14.0 as listed in rules/manifest.json until F-158 PR 2
 const OLD_FILE = path.join(ROOT, 'test', 'oracle', 'notam-rules-v1.13.0.js');   // frozen v1.13.0 (O-79)
 const OLD_SRC  = fs.readFileSync(OLD_FILE, 'utf8');
 const M13      = require(OLD_FILE);                                          // v1.13.0 (built into the app until step 5e-1)
@@ -132,19 +135,18 @@ function cardGroup(res, raw) {
 
 // ══ TC-172-001 module standard ═══════════════════════════════════════════════
 
-test('TC-172-001 v1.14.0: version, manifest, exports, validateSchema, dual context; built into the app (step 5e-1)', () => {
+test('TC-172-001 v1.14.0: version, manifest, exports, validateSchema, dual context; built in at step 5e-1, frozen in test/oracle at F-158 PR 2', () => {
   assert.equal(M.RULESET_TYPE, 'notam');
   assert.equal(M.RULESET_VERSION, '1.14.0');
   assert.equal(M.SCHEMA_VERSION, 2);
+  // F-158 PR 2: v1.15.0 is the manifest's notam-rules; v1.14.0 is out of rules/, frozen byte for byte.
   const e = MANIFEST['notam-rules'];
-  assert.equal(e.version, '1.14.0');
-  assert.equal(e.file, 'notam-rules/notam-rules-v1.14.0.js');
-  assert.deepEqual(MANIFEST['notam-rules-next'], {
-    version: '1.15.0', file: 'notam-rules-next/notam-rules-v1.15.0.js',
-    sha256: '314a59f55b2e55e067b7b0ee8451988018cd158a685eca52cc2f92843978aa8e',
-  }, 'F-158 PR 1: only the staged candidate, separate from v1.14.0');
+  assert.deepEqual(e, { version: '1.15.0', file: 'notam-rules/notam-rules-v1.15.0.js',
+    sha256: '314a59f55b2e55e067b7b0ee8451988018cd158a685eca52cc2f92843978aa8e' }, 'F-158 PR 2: v1.15.0 built in');
+  assert.ok(!('notam-rules-next' in MANIFEST), 'no staged candidate');
+  assert.ok(!fs.existsSync(path.join(RULES, 'notam-rules', 'notam-rules-v1.14.0.js')), 'v1.14.0 is out of rules/');
   assert.equal(sha(Buffer.from(OLD_SRC)), OLD_SHA256, 'the oracle is v1.13.0, byte for byte');
-  assert.equal(e.sha256, sha(fs.readFileSync(FILE)));
+  assert.equal(sha(fs.readFileSync(FILE)), SHA256, 'the oracle is v1.14.0, byte for byte');
   // The new exports, and every v1.13.0 export kept in the same order.
   const NEW = ['FK_TYPE_HEADINGS', '_fkTypeHeading', 'OBSTACLE_RULE', '_obstacleRule', '_ownNotamText'];
   assert.deepEqual(Object.keys(M).filter(k => !NEW.includes(k)), Object.keys(M13));
@@ -175,9 +177,10 @@ test('TC-172-001 v1.14.0: version, manifest, exports, validateSchema, dual conte
   assert.equal(sansMap(ctx.NotamRules.evalNotams([n], 'DEST', null, PROF, DATE, null, AP.getWingspan)), sansMap(ev(M, [n])));
   const code = SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   for (const re of [/\bwindow\b/, /\bdocument\b/, /\blocalStorage\b/, /\bsessionStorage\b/, /\bfetch\s*\(/]) assert.ok(!re.test(code), `no ${re}`);
-  // Built into the app (step 5e-1, O-21 / O-27): index.html holds v1.14.0 byte for byte, once, and not v1.13.0.
+  // Built into the app at step 5e-1 (O-21 / O-27); F-158 PR 2: index.html holds v1.15.0, neither v1.14.0 nor v1.13.0.
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.equal(html.split(SRC).length, 2, 'index.html carries the v1.14.0 module once');
+  assert.equal(html.split(fs.readFileSync(path.join(RULES, e.file), 'utf8')).length, 2, 'index.html carries the v1.15.0 module once');
+  assert.ok(!html.includes(SRC) && !html.includes("RULESET_VERSION = '1.14.0'"), 'v1.14.0 is not built into index.html');
   assert.ok(!html.includes(OLD_SRC) && !html.includes("RULESET_VERSION = '1.13.0'"), 'v1.13.0 is not built into index.html');
 });
 
@@ -946,7 +949,7 @@ test('TC-172-033 the change list data and the report agree; recorded from these 
     assert.ok(!/^no row/.test(e.cards.DEST), `${e.key}: a row on the destination / alternate card (D67b O-29)`);
   }
   assert.equal(CHANGES.before.sha256, OLD_SHA256, 'recorded from v1.13.0');
-  assert.equal(CHANGES.after.sha256, MANIFEST['notam-rules'].sha256, 'recorded from this v1.14.0 file');
+  assert.equal(CHANGES.after.sha256, SHA256, 'recorded from this v1.14.0 file');
   // No NOTAM text in this repository's data.
   for (const e of CHANGES.entries) assert.deepEqual(Object.keys(e), ['key', 'fmt', 'pkg', 'airport', 'id', 'category', 'group', 'pattern', 'byHeadingOnly', 'before', 'after', 'cards', 'sha']);
 });

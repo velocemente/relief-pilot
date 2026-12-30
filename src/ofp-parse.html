@@ -48,6 +48,17 @@ function _ofpParse(rawText, pages) {
   });
 }
 
+// ── GPS filed (F-158 point 8, F-159) ──
+// Field 10a of the filed ICAO flight plan, as rules/icao-fpl reads it (equipment), for both formats; the OFP
+// parsers' output is not used or changed. Whole codes are compared (a letter and its digit, e.g. G, E1, J5): G
+// alone is the GPS code, never part of another code. true: G filed; false: field 10a read without G; null: no
+// field 10a could be read (no FPL block, or field 10 not readable).
+function _ofpGpsFiled(rawText) {
+  const fpl = IcaoFpl.parseIcaoFpl(rawText || '');
+  if (!fpl || !fpl.found || !fpl.equipment) return null;
+  return (fpl.equipment.match(/[A-Z]\d?/g) || []).includes('G');
+}
+
 // ── Advisory rules (step 5f display; rules/advisory-rules, global AdvisoryRules; O-173 A) ──
 // The shared volcanic ash / RAIM / volcanic FIR rules, called on the format parser's result, after
 // it, for both formats (D88). The NavBlue result reads as empty: no finding, no flag (D118).
@@ -473,6 +484,10 @@ function parseOFP() {
     enrouteScratch:'', oeiVal:'', stabTrim:'', gaFuel:'',
     userNotes:'', fcirAsap:false, fcirNarrative:'',
   });
+  // F-158 point 8: GPS filed or not (_ofpGpsFiled), saved with the flight; not readable: no key. The NOTAM rules read
+  // it through _notamGpsFiled() in both evalNotams() callers. A revised OFP is read here again: the line follows it.
+  const _gps = _ofpGpsFiled(pdfRawText);
+  if (_gps === null) delete S.gpsFiled; else S.gpsFiled = _gps;
   // Item 5 PR 3: the OFP Alerts list, made once, here, and saved with the flight, also when empty. NavBlue: no key.
   const _alerts = _ofpAlertList(result, S.natMessages);
   if (_alerts) S.ofpAlerts = _alerts;

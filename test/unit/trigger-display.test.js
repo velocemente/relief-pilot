@@ -55,6 +55,7 @@ const assert = require('node:assert/strict');
 const vm     = require('vm');
 const { loadApp } = require('../harness');
 const { peek } = require('../lib/app-path');
+const { MAIN_ISSUE_CATEGORY } = require('../lib/f158-oracle');   // F-158 PR 2 (X-Q3): main's NOTES / Descent word test
 
 const run = (app, code) => vm.runInContext(code, app.sandbox);
 const hm  = s => parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(2), 10);
@@ -198,7 +199,7 @@ test('TC-194-001 positive: an OUT edit brings a runway closure into effect: caus
   assert.ok(c && c.shown, 'the cause is recorded for the pending airport');
   assert.deepEqual(c.shown.keys, [key('XXXA', 'A0101/26')], 'the new closure is the NOTAM cause');
   const h = pg.html('XXXA');
-  assert.deepEqual(opened(issuesOf(h)), ['RWY 09/27', 'RWY 09/27 CLSD'], 'its runway group and its own raw text are open');
+  assert.deepEqual(opened(issuesOf(h)), ['RWY 09', 'RWY 09 CLSD', 'RWY 27', 'RWY 27 CLSD'], 'its runway group and its own raw text are open');
   assert.match(issuesOf(h), /<pre class="notam-raw-text">- XXXA A0101\/26 09MAR1600-09MAR1700\nRWY 09\/27 CLSD<\/pre>/, 'the raw text (ID, times, text) is shown');
   assert.equal(markerOf(h, 'XXXA'), 'apt-card-icao nt-red', 'the marker as on #94');
   for (const r of rows(issuesOf(h))) if (r.body) assert.equal(r.chev, r.open, `${r.label}: the chevron follows its body`);
@@ -232,13 +233,14 @@ test('TC-194-003 only the cause path is open: its sibling row and the other grou
   edit(app, 'outZ', '1100');
   const r = rows(issuesOf(pg.html('XXXA')));
   const by = l => r.find(x => x.label === l);
-  assert.deepEqual([by('RWY 09/27').open, by('RWY 09/27 CLSD').open], [true, true], 'the cause path');
-  assert.equal(by('PAPI/VASI U/S RWY 09/27').open, false, 'the sibling in the same group: closed');
+  // F-158 PR 2 (point 1): the closure and the PAPI each have a row under RWY 09 and under RWY 27
+  assert.deepEqual([by('RWY 09').open, by('RWY 09 CLSD').open, by('RWY 27').open, by('RWY 27 CLSD').open], [true, true, true, true], 'the cause paths');
+  assert.deepEqual([by('PAPI/VASI U/S RWY 09').open, by('PAPI/VASI U/S RWY 27').open], [false, false], 'the sibling in the same groups: closed');
   assert.equal(by('RWY 18').open, false, 'another runway group: closed');
   assert.equal(by('Taxiway NOTAMs').open, false, 'the taxiway group: closed');
   assert.equal(by('STARs').open, true, 'the STAR group: open by default, as on main');
   assert.equal(by('STAR ALPHA1 CHANGE').open, false, 'a STAR row that is no cause: closed');
-  assert.deepEqual(opened(issuesOf(pg.html('XXXA'))), ['STARs', 'RWY 09/27', 'RWY 09/27 CLSD']);
+  assert.deepEqual(opened(issuesOf(pg.html('XXXA'))), ['STARs', 'RWY 09', 'RWY 09 CLSD', 'RWY 27', 'RWY 27 CLSD']);
 });
 
 // ══ TC-194-004 ══════════════════════════════════════════════════════════════
@@ -248,7 +250,7 @@ test('TC-194-004 two cause NOTAMs in two groups: both are open (not the first ke
   edit(app, 'outZ', '1100');
   assert.deepEqual([...causeOf(app, 'XXXA').shown.keys].sort(), [key('XXXA', 'A0101/26'), key('XXXA', 'A0107/26')]);
   const o = opened(issuesOf(pg.html('XXXA')));
-  assert.deepEqual(o, ['RWY 09/27', 'RWY 09/27 CLSD', 'Taxiway NOTAMs', 'TWY C CLSD']);
+  assert.deepEqual(o, ['RWY 09', 'RWY 09 CLSD', 'RWY 27', 'RWY 27 CLSD', 'Taxiway NOTAMs', 'TWY C CLSD']);
   assert.ok(!o.includes('TWY B CLSD'), 'the taxiway sibling stays closed');
 });
 
@@ -279,7 +281,7 @@ test('TC-194-006 an existing NOTAM key that rises yellow → red is a cause and 
   run(app, '_aptAlertApply')(before, after);
   assert.deepEqual(pending(app), ['XXXA']);
   app.switchFlightTab('airports');
-  assert.deepEqual(opened(issuesOf(pg.html('XXXA'))), ['RWY 09/27', 'RWY 09/27 CLSD']);
+  assert.deepEqual(opened(issuesOf(pg.html('XXXA'))), ['RWY 09', 'RWY 09 CLSD', 'RWY 27', 'RWY 27 CLSD']);
   // Negative: the same key falling red → yellow is no cause.
   assert.deepEqual(plain(run(app, '_aptAlertCauses')(after.XXXA, before.XXXA)).keys, []);
 });
@@ -319,10 +321,13 @@ test('TC-194-009 F-62: a new NOTAM whose text holds a weather word, weather unch
   const apt = app.getAllAirports().find(a => a.icao === 'XXXA');
   const d = peek(app, 'airportData').XXXA;
   const st = app.evalAirport('XXXA', apt.eta, d.notams, d.weather, apt.wxWindow, apt.role, 'B744');
-  assert.ok(st.issues.some(i => run(app, '_issueCategory')(i) === 'WX' && /LOW VIS/.test(i.text)), 'premise: the Briefing word test would call it WX');
+  // F-158 PR 2 (X-Q3): main's Briefing word test would call it WX; this build sorts a NOTAM line by its source
+  const mainWords = vm.runInContext(`(${MAIN_ISSUE_CATEGORY})`, app.sandbox);
+  assert.ok(st.issues.some(i => mainWords(i) === 'WX' && /LOW VIS/.test(i.text)), 'premise: main\'s Briefing word test would call it WX');
+  assert.ok(st.issues.filter(i => /LOW VIS/.test(i.text)).every(i => run(app, '_issueCategory')(i) === 'NOTAM'), 'this build: NOTAM, as the card');
   assert.equal(causeOf(app, 'XXXA').shown.wx, false);
   assert.equal(labelOf(pg.html('XXXA'), 'XXXA'), '', 'no label (the NOTAM is opened instead)');
-  assert.deepEqual(opened(issuesOf(pg.html('XXXA'))), ['RWY 09/27', 'RWY 09/27 CLSD']);
+  assert.deepEqual(opened(issuesOf(pg.html('XXXA'))), ['RWY 09', 'RWY 09 CLSD', 'RWY 27', 'RWY 27 CLSD']);
 });
 
 // ══ TC-194-010 / -011 ═══════════════════════════════════════════════════════
@@ -388,7 +393,7 @@ test('TC-194-014 first tap on a pending card: marker and label cleared, only the
   assert.equal(t.hdr.attrs['aria-expanded'], 'true');
   assert.deepEqual(t.walks, [], 'the first tap does not open every group (_aptToggleAll not run)');
   assert.ok(t.list.innerHTML !== null, 'the issues list is drawn with only the cause open');
-  assert.deepEqual(opened(t.list.innerHTML), ['RWY 09/27', 'RWY 09/27 CLSD']);
+  assert.deepEqual(opened(t.list.innerHTML), ['RWY 09', 'RWY 09 CLSD', 'RWY 27', 'RWY 27 CLSD']);
   assert.ok(drawn.includes(t.list.innerHTML.trim()), 'the same list as drawn while pending');
   assert.equal(t.paste.style.display, 'flex', 'the paste boxes open, as today');
   assert.deepEqual(pending(app), ['XXXB'], 'that marker is cleared');
@@ -482,7 +487,7 @@ test('TC-194-018 redraw while pending (tab switch and back; buildAirportCards): 
   const app = sketch(); const pg = page(app);
   edit(app, 'outZ', '1100');
   const first = new Map([...pg.cards].map(([id, c]) => [id, c.innerHTML]));
-  assert.deepEqual(opened(issuesOf(first.get('apc-XXXA'))), ['RWY 09/27', 'RWY 09/27 CLSD'], 'premise');
+  assert.deepEqual(opened(issuesOf(first.get('apc-XXXA'))), ['RWY 09', 'RWY 09 CLSD', 'RWY 27', 'RWY 27 CLSD'], 'premise');
   app.switchFlightTab('note'); app.switchFlightTab('airports');
   for (const [id, h] of first) assert.equal(pg.cards.get(id).innerHTML, h, `${id}: tab switch`);
   run(app, 'buildAirportCards()');
@@ -503,7 +508,7 @@ test('TC-194-019 F-82: a paste into a pending card (refreshAptCard) keeps the ca
   edit(app, 'outZ', '1100');
   const r = refreshCard(app, 'XXXA');
   run(app, 'updateApt')('XXXA', 'weather', TAF_A + ' ');
-  assert.deepEqual(opened(r.list.innerHTML), ['RWY 09/27', 'RWY 09/27 CLSD']);
+  assert.deepEqual(opened(r.list.innerHTML), ['RWY 09', 'RWY 09 CLSD', 'RWY 27', 'RWY 27 CLSD']);
   // Negative: a card with no pending alert is drawn with nothing open.
   const r2 = refreshCard(app, 'XXXX');
   run(app, 'updateApt')('XXXX', 'notams', N_PAPI.replace(/XXXA/g, 'XXXX'));
@@ -552,7 +557,7 @@ test('TC-194-021 a cause that leaves effect while pending is not shown; a cause 
   assert.deepEqual(causeOf(app, 'XXXA').shown.keys, [key('XXXA', 'A0123/26')], 'only the cause in effect');
   const h = issuesOf(pg.html('XXXA'));
   assert.ok(!/RWY 09\/27 CLSD/.test(h), 'the NOTAM no longer in effect is not drawn');
-  assert.deepEqual(opened(h), ['RWY 18/36', 'RWY 18/36 CLSD']);
+  assert.deepEqual(opened(h), ['RWY 18', 'RWY 18 CLSD', 'RWY 36', 'RWY 36 CLSD']);
   // Rule 12: a NOTAM whose dates cannot be read is in effect (shown, D27); as a cause it is drawn open.
   const odd = '- XXXA A0124/26 SOMETIME\nRWY 18/36 CLSD\n';
   const app2 = oneAlt(odd + N_PAPI); const pg2 = page(app2);
@@ -561,7 +566,7 @@ test('TC-194-021 a cause that leaves effect while pending is not shown; a cause 
   const before = plain(after); delete before.XXXA.notamIds[key('XXXA', 'A0124/26')];
   run(app2, '_aptAlertApply')(before, after);
   app2.switchFlightTab('airports');
-  assert.deepEqual(opened(issuesOf(pg2.html('XXXA'))), ['RWY 18/36', 'DATE NOT READABLE – CHECK NOTAM — RWY 18/36 CLSD'], 'the module\'s own row (D27), opened');
+  assert.deepEqual(opened(issuesOf(pg2.html('XXXA'))), ['RWY 18', 'DATE NOT READABLE – CHECK NOTAM — RWY 18 CLSD', 'RWY 36', 'DATE NOT READABLE – CHECK NOTAM — RWY 36 CLSD'], 'the module\'s own row (D27), opened');
 });
 
 // ══ TC-194-022 ══════════════════════════════════════════════════════════════
@@ -572,11 +577,15 @@ test('TC-194-022 rule 13: two NOTAMs with the same text and different IDs, one a
   edit(app, 'outZ', '1100');
   assert.deepEqual(causeOf(app, 'XXXA').shown.keys, [key('XXXA', 'A0131/26')]);
   const h = issuesOf(pg.html('XXXA'));
-  assert.match(h, /<pre class="notam-raw-text">- XXXA A0131\/26 09MAR1600-09MAR1700\nRWY 09\/27 CLSD<\/pre>/, 'the cause ID: open');
-  assert.match(h, /<pre class="notam-raw-text" hidden>- XXXA A0132\/26 09MAR0000-10MAR2359\nRWY 09\/27 CLSD<\/pre>/, 'the other ID, same text: closed');
-  assert.deepEqual(rows(h).slice(0, 2).map(x => [x.label, x.open]), [['RWY 09/27', true], ['Closed (2)', true]], 'the group and the sub-group open');
-  const items = rows(h).filter(x => x.label === 'RWY 09/27 CLSD');
-  assert.deepEqual(items.map(x => x.open).sort(), [false, true], 'one of the two rows open');
+  // F-158 PR 2 (point 1): each NOTAM has a row under RWY 09 and under RWY 27; in each group the cause ID's row opens
+  assert.equal(h.split('<pre class="notam-raw-text">- XXXA A0131/26 09MAR1600-09MAR1700\nRWY 09/27 CLSD</pre>').length - 1, 2, 'the cause ID: open, in both rows');
+  assert.equal(h.split('<pre class="notam-raw-text" hidden>- XXXA A0132/26 09MAR0000-10MAR2359\nRWY 09/27 CLSD</pre>').length - 1, 2, 'the other ID, same text: closed, in both rows');
+  assert.deepEqual(rows(h).filter(x => /^RWY \d+$|^Closed/.test(x.label)).map(x => [x.label, x.open]),
+    [['RWY 09', true], ['Closed (2)', true], ['RWY 27', true], ['Closed (2)', true]], 'the groups and the sub-groups open; two NOTAMs in each');
+  for (const r of ['09', '27']) {
+    const items = rows(h).filter(x => x.label === `RWY ${r} CLSD`);
+    assert.deepEqual(items.map(x => x.open).sort(), [false, true], `RWY ${r}: one of the two rows open`);
+  }
 });
 
 // ══ TC-194-023 ══════════════════════════════════════════════════════════════
@@ -635,7 +644,7 @@ test('TC-194-025 O-TBD-4-28 C, not A: a second worsening while the first cause i
   assert.deepEqual(c.base, base, 'the baseline is not overwritten by the second worsening');
   assert.deepEqual(c.last.keys, [key('XXXA', 'A0152/26')], 'the latest edit\'s cause alone');
   assert.deepEqual([...c.shown.keys].sort(), [key('XXXA', 'A0151/26'), key('XXXA', 'A0152/26')], 'both shown (C)');
-  assert.deepEqual(opened(issuesOf(pg.html('XXXA'))), ['RWY 09/27', 'RWY 09/27 CLSD', 'Taxiway NOTAMs', 'TWY C CLSD']);
+  assert.deepEqual(opened(issuesOf(pg.html('XXXA'))), ['RWY 09', 'RWY 09 CLSD', 'RWY 27', 'RWY 27 CLSD', 'Taxiway NOTAMs', 'TWY C CLSD']);
 });
 
 // ══ TC-194-026 ══════════════════════════════════════════════════════════════
@@ -655,7 +664,7 @@ test('TC-194-026 the fall-back: pending but no worse than the baseline: the late
   assert.deepEqual(c.shown.keys, [key('XXXA', 'A0160/26')], 'the latest worsening edit\'s cause (A)');
   const o = opened(issuesOf(pg.html('XXXA')));
   assert.ok(o.length > 0, 'a pending marker never has nothing opened');
-  assert.deepEqual(o, ['RWY 09/27', 'RWY 09/27 CLSD']);
+  assert.deepEqual(o, ['RWY 09', 'RWY 09 CLSD', 'RWY 27', 'RWY 27 CLSD']);
   // A no-change edit keeps it.
   edit(app, 'outZ', '0905');
   assert.deepEqual(causeOf(app, 'XXXA').shown.keys, [key('XXXA', 'A0160/26')]);
@@ -676,15 +685,15 @@ test('TC-194-027 O-TBD-4-25: two pending airports each draw their own cause, nei
   const hA = pg.html('XXXA'), hB = pg.html('XXXB');
   assert.equal(labelOf(hA, 'XXXA'), '·WX');
   assert.equal(labelOf(hB, 'XXXB'), '·CURFEW');
-  assert.deepEqual(opened(issuesOf(hA)), ['RWY 09/27', 'RWY 09/27 CLSD']);
-  assert.deepEqual(opened(issuesOf(hB)), ['RWY 04/22', 'RWY 04/22 CLSD']);
+  assert.deepEqual(opened(issuesOf(hA)), ['RWY 09', 'RWY 09 CLSD', 'RWY 27', 'RWY 27 CLSD']);
+  assert.deepEqual(opened(issuesOf(hB)), ['RWY 04', 'RWY 04 CLSD', 'RWY 22', 'RWY 22 CLSD']);
   // With XXXA listed before XXXB, each still draws its own.
   const app2 = sketch({ altsOrder: [{ icao: 'XXXA', role: 'DEST ALT', off: 330 }, { icao: 'XXXB', role: 'EN ROUTE ALT', off: 200 }] }); const pg2 = page(app2);
   peek(app2, 'airportData').XXXB.notams += nB;
   edit(app2, 'outZ', '1100');
   assert.equal(labelOf(pg2.html('XXXA'), 'XXXA'), '·WX');
   assert.equal(labelOf(pg2.html('XXXB'), 'XXXB'), '·CURFEW');
-  assert.deepEqual(opened(issuesOf(pg2.html('XXXB'))), ['RWY 04/22', 'RWY 04/22 CLSD']);
+  assert.deepEqual(opened(issuesOf(pg2.html('XXXB'))), ['RWY 04', 'RWY 04 CLSD', 'RWY 22', 'RWY 22 CLSD']);
   // Raised in the other order (XXXA at the first edit, XXXB at the second) while XXXB is first in the list.
   const app3 = flight({ alts: [{ icao: 'XXXB', role: 'EN ROUTE ALT', off: 200 }, { icao: 'XXXA', role: 'DEST ALT', off: 330 }],
     data: { XXXA: { notams: nt('XXXA', 'A0109/26', 'RWY 09/27 CLSD', '1600', '1900') + N_PAPI }, XXXB: { notams: nt('XXXB', 'A0203/26', 'RWY 04/22 CLSD', '1600', '1700') } } });
@@ -693,8 +702,8 @@ test('TC-194-027 O-TBD-4-25: two pending airports each draw their own cause, nei
   assert.deepEqual(pending(app3), ['XXXA'], 'premise');
   edit(app3, 'outZ', '1220');                     // XXXB 1540: its closure; XXXA 1750: unchanged
   assert.deepEqual(pending(app3), ['XXXA', 'XXXB'], 'premise: raised in this order');
-  assert.deepEqual(opened(issuesOf(pg3.html('XXXA'))), ['RWY 09/27', 'RWY 09/27 CLSD']);
-  assert.deepEqual(opened(issuesOf(pg3.html('XXXB'))), ['RWY 04/22', 'RWY 04/22 CLSD']);
+  assert.deepEqual(opened(issuesOf(pg3.html('XXXA'))), ['RWY 09', 'RWY 09 CLSD', 'RWY 27', 'RWY 27 CLSD']);
+  assert.deepEqual(opened(issuesOf(pg3.html('XXXB'))), ['RWY 04', 'RWY 04 CLSD', 'RWY 22', 'RWY 22 CLSD']);
 });
 
 // ══ TC-194-028 ══════════════════════════════════════════════════════════════

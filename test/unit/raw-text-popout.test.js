@@ -172,7 +172,10 @@ test('S2b PR 4 criterion 1: every kind of printed text opens at 320, 375 and 390
       for (const e of rows.filter(e => [LONG, SID, STAR].some(t => e.textContent.includes(t))))
         kinds.push([f, 'airportGrid', `${e.closest('.apt-card').id.slice(4)} · ${e.previousElementSibling.querySelector('.notam-item-label').textContent.trim()}`]);
     }
-    assert.equal(kinds.length, 9 + 8);
+    // F-158 PR 2 (NOTAM v1.15.0): per format 7 rows, not 4: RWY 09/27 CLSD has a row under each runway at both airports
+    // (point 1), and the STAR NOTAM's "RNAV 1" is read as runway 01, so it also has a row under RWY 01 (module gap,
+    // reported to the Exec as X-Q4; in no fixture). Every one of them opens its own title and the NOTAM's text.
+    assert.equal(kinds.length, 9 + 14);
     for (const [{ app, p }, where, title] of kinds) {
       const hits = find(p, where, title);
       assert.ok(hits.length >= 1, `${title} at ${w}`);
@@ -251,11 +254,15 @@ test('S2b PR 4 criterion 3 (rule 6): positive a pending airport alert, its cause
   p.tap(cause()); assert.equal(p.open(), true); assert.equal(state(app, p), before, 'pending: unchanged while open');
   run(app, 'closeRawText()'); assert.equal(state(app, p), before, 'and after Done'); assert.equal(run(app, "_aptAlerts.has('XCCC')"), true);
   // the alert's text once the card is opened: kept for the next tap on the card's line
-  run(app, "toggleAptInputs('XCCC')"); assert.equal(run(app, "_aptAlertTexts.get('XCCC').texts.length"), 1);
+  // F-158 PR 2 (point 1): the cause NOTAM has a row under RWY 09 and under RWY 27; both rows are drawn open, the same text
+  run(app, "toggleAptInputs('XCCC')"); assert.equal(run(app, "_aptAlertTexts.get('XCCC').texts.length"), 2);
+  const both = p.texts('airportGrid').filter(e => e.closest('.apt-card').id === 'apc-XCCC' && !e.hasAttribute('hidden'));
+  assert.equal(both.length, 2); assert.equal(both[0].textContent, both[1].textContent, 'one NOTAM, the same text in each row');
   before = state(app, p); const el = cause();
   p.tap(el); run(app, 'closeRawText()');
   assert.equal(state(app, p), before); assert.equal(p.seen.flatMap(o => o.q).length, 0, 'not the crew\'s own tap');
   run(app, "toggleAptInputs('XCCC')"); assert.equal(el.hasAttribute('hidden'), true, 'negative: the next tap on the card closes it, as before');
+  assert.ok(both.every(e => e.hasAttribute('hidden')), 'and the other row\'s text with it');
 });
 
 test('S2b PR 4 point 8: positive Done, a tap outside, another flight and an import close it; negative a tap inside and a redraw of the same flight do not, and closing changes nothing', () => {

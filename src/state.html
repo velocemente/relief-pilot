@@ -680,6 +680,7 @@ function resetStateForNewFlight() {
   delete S.dispatchPrinted; delete S.raimAttention;   // O-184: the flags of the unsaved texts, set only when true
   delete S.ofpRevision;   // Item 6 PR 2: the printed revision (FlightKeys), set only when the parser returns one
   delete S.ofpRevisionChanges;   // Item 6 PR 2: the revision's change list, set only by the revised-OFP path
+  delete S.gpsFiled;   // F-158 point 8: GPS filed (field 10a), set by parseOFP() only when field 10a is read
   airportData = {};
   pdfRawText = '';
   pdfPages = null;
