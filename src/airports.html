@@ -14,8 +14,9 @@ function buildAirportCards() {
     if (!airportData[apt.icao]) airportData[apt.icao]={notams:'',weather:'',opsNotes:null};
     const data = airportData[apt.icao];
     const status = evalAirport(apt.icao, apt.eta, data.notams, data.weather, apt.wxWindow, apt.role, S.acftType);
-    const sc = {green:'g',yellow:'y',red:'r',unknown:'u'}[status.color];
-    const sl = {green:'CLEAR',yellow:'REVIEW',red:'ALERT',unknown:'NO DATA'}[status.color];
+    // ── Curfew evaluation for this airport ──
+    const cf = evalCurfew(apt.icao, apt.eta, apt.role);
+    const { sc, sl, nd } = _aptCardStatus(status, cf.color);   // F-157: the worst of WX, NOTAMs and curfew
     // The status mark (.apt-status-indicator) takes its shape and colour from the card's class st-g / st-y / st-r / st-u.
     const etaDisplay = apt.role === 'ORIG'
       ? (apt.depTime ? `DEP ${apt.depTime}Z` : '')
@@ -33,8 +34,7 @@ function buildAirportCards() {
       wxWindowStr = `${fmt4(wStart)}–${fmt4(wEnd)}Z`;
     }
 
-    // ── Curfew evaluation for this airport ──
-    const cf = evalCurfew(apt.icao, apt.eta, apt.role);
+    // the curfew (cf) is evaluated above: it counts in the card's status (F-157)
     const cause = _aptAlertView(apt, data, status), causeLbl = _aptAlertLabel(cause, status, cf.color);   // D-TBD-4-6
     const hasCurfew = cf.color !== 'none';
     const curfewColor = { green:'var(--sys-green)', yellow:'var(--sys-yellow)', red:'var(--sys-red)' }[cf.color] || '';
@@ -52,7 +52,7 @@ function buildAirportCards() {
     }
 
     const card = document.createElement('div');
-    card.className = `apt-card section st-${sc}`;
+    card.className = `apt-card section st-${sc}${nd ? ' apt-nodata' : ''}`;
     card.id = `apc-${apt.icao}`;
     card.innerHTML = `
       <div class="apt-card-header" onclick="toggleAptInputs('${apt.icao}')" aria-expanded="false" role="button">
@@ -148,10 +148,10 @@ function refreshAptCard(icao) {
   const apt = getAllAirports().find(a=>a.icao===icao); if (!apt) return;
   const data = airportData[icao]||{notams:'',weather:''};
   const status = evalAirport(icao, apt.eta, data.notams, data.weather, apt.wxWindow, apt && apt.role, S.acftType);   // DEF-TBD-4-1: the OFP weather window, as built
-  const sc = {green:'g',yellow:'y',red:'r',unknown:'u'}[status.color];
-  const sl = {green:'CLEAR',yellow:'REVIEW',red:'ALERT',unknown:'NO DATA'}[status.color];
+  const cf = evalCurfew(icao, apt.eta, apt.role);
+  const { sc, sl, nd } = _aptCardStatus(status, cf.color);   // F-157: the worst of WX, NOTAMs and curfew, as buildAirportCards
   // the status mark: the card's class, from the same status as the badge (as buildAirportCards)
-  card.classList.remove('st-g', 'st-y', 'st-r', 'st-u'); card.classList.add(`st-${sc}`);
+  card.classList.remove('st-g', 'st-y', 'st-r', 'st-u', 'apt-nodata'); card.classList.add(`st-${sc}`); if (nd) card.classList.add('apt-nodata');
   let badge = card.querySelector('.apt-badge'), next = badge.nextElementSibling; if (next && next.classList.contains('apt-badge')) badge = next;   // F-80: the status badge (an EWINS airport draws its EWINS badge first)
   badge.className = `apt-badge ${sc}`; badge.textContent = sl;
   const issuesList = document.getElementById(`api-${icao}`);
@@ -505,6 +505,18 @@ function evalAirport(icao, etaZ, notamText, weatherText, wxWindowOverride, role,
 
   if (worst === 'unknown' && (hN || hW_eff || remarksWx.length)) worst = 'green';
   return { color: worst, issues, wxIssues, rwyGroups, sidIssues, starIssues, isEwins: !!isEwins };
+}
+
+// F-157 (D-TBD-2c-11): the card's status, for its dot, badge and red edge, in buildAirportCards and refreshAptCard:
+// the worst of its WX / NOTAM status (evalAirport) and its curfew (evalCurfew), as NOTES counts them. A green curfew
+// or none changes nothing; a curfew never lowers it. Without WX or NOTAMs a yellow or red curfew gives its own level.
+// nd: the card has no WX or NOTAM data, so its "no issues" line stays grey (apt-nodata). Neither result is altered.
+function _aptCardStatus(status, curfewColor) {
+  const rank = { unknown: 0, green: 1, yellow: 2, red: 3 };
+  const cf = curfewColor === 'yellow' || curfewColor === 'red' ? curfewColor : null;
+  const color = cf && rank[cf] > rank[status.color] ? cf : status.color;
+  return { sc: {green:'g',yellow:'y',red:'r',unknown:'u'}[color], sl: {green:'CLEAR',yellow:'REVIEW',red:'ALERT',unknown:'NO DATA'}[color],
+           nd: status.color === 'unknown' };
 }
 
 // ── D67b card rows (step 5e-2 display PR 1, Exec answer O-105 A+) ───────────────
