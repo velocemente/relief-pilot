@@ -476,6 +476,9 @@ function _issueCategory(issue) {
   if (issue.level !== 'red' && issue.level !== 'yellow') return null;
   const t = (issue.text || '').replace(/<[^>]+>/g, '');  // strip HTML spans
   if (/CURFEW|NOISE\s+ABATEMENT/i.test(t))               return 'CURFEW';
+  // F-158: a NOTAM's line (evalAirport marks it) is a NOTAM whatever its words ("REQUIRED —", "LGTS"); the words
+  // below sort only the other lines (weather).
+  if (issue.notam === true)                              return 'NOTAM';
   // WX signals — prevailing conditions, groups, special phenomena
   if (/CEILING|CIG\b|VIS\b|CAVOK|TEMPO|BECMG|PROB\d{2}|TS\b|TSRA|FZRA|FZDZ|FZ\s+PRECIP|PRECIP|Windshear|LLWS|Open|Operational|Red\s*—|Instruments|RVR\b/i.test(t)) return 'WX';
   // NOTAM signals — NOTAMs reviewed with issues

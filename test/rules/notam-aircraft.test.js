@@ -75,6 +75,12 @@ function evaluator(NR, AircraftProfile) {
     evalAt: (text, role, type) => callAsApp(NR.evalNotams, AircraftProfile, [text], role, 600, type, '2026-11-09', 480),
   };
 }
+// F-158 (NOTAM v1.15.0, P-27; Exec rulings F-158 and F-154): the two declared changes of the summary line of a case,
+// none of them in the aircraft filter: a closed runway named by both ends gives a line per end, the first one the
+// summary (RWY 09/27 CLSD → RWY 09 CLSD, with RWY 27 CLSD as its second row, TC-151-010); a closed taxiway is yellow,
+// never red. Applied to v1.11.2's recorded value only where it reads exactly so; everything else must stay equal.
+const F158 = sig => sig.split('[1,"red","RWY 09/27 CLSD"]').join('[1,"red","RWY 09 CLSD"]')
+  .replace(/\[(3|6),"red","TWY E CLSD"\]/g, '[$1,"yellow","TWY E CLSD"]');
 // Differences between an evaluator and v1.11.2's recorded results: 'case/type/what' strings.
 function differences(ev) {
   const types = EXPECTED.types;
@@ -85,7 +91,7 @@ function differences(ev) {
     for (const t of types) {
       if (String(ev.applies(text, t)) !== want.acftApplies[t]) out.push(`${name}/${JSON.stringify(t)}/_acftApplies`);
       for (const role of ['ORIG', 'DEST'])
-        if (D.sig(ev.evalAt(text, role, t)) !== want[role][t]) out.push(`${name}/${JSON.stringify(t)}/evalNotams ${role}`);
+        if (D.sig(ev.evalAt(text, role, t)) !== F158(want[role][t])) out.push(`${name}/${JSON.stringify(t)}/evalNotams ${role}`);
     }
   });
   return out;
@@ -104,13 +110,14 @@ test('TC-151-001 the NOTAM module has no aircraft table, getWingspan or buildAcf
   assert.equal(typeof notam.buildAcftProfile, 'undefined', 'buildAcftProfile is not exported');
   assert.equal(typeof notam.getWingspan, 'undefined');
   assert.equal(typeof notam._acftApplies, 'function', '_acftApplies stays in the NOTAM module');
-  assert.equal(notam.RULESET_VERSION, '1.14.0');   // v1.13.0 (P-25) and v1.14.0 (P-26, built in at step 5e-1) keep every TC-151 property
+  assert.equal(notam.RULESET_VERSION, '1.15.0');   // v1.13.0 (P-25), v1.14.0 (P-26, built in at step 5e-1) and v1.15.0 (P-27, F-158 PR 2) keep every TC-151 property
   assert.equal(notam.SCHEMA_VERSION, 2);
   assert.deepEqual(notam.validateSchema(), { valid: true, errors: [] });
   const e = MANIFEST['notam-rules'];
-  assert.equal(e.version, '1.14.0');
-  assert.equal(e.file, 'notam-rules/notam-rules-v1.14.0.js');
+  assert.equal(e.version, '1.15.0');
+  assert.equal(e.file, 'notam-rules/notam-rules-v1.15.0.js');
   assert.ok(!fs.existsSync(path.join(RULES, 'notam-rules', 'notam-rules-v1.13.0.js')), 'v1.13.0 is removed from rules/ (O-79)');
+  assert.ok(!fs.existsSync(path.join(RULES, 'notam-rules', 'notam-rules-v1.14.0.js')), 'v1.14.0 is removed from rules/ (F-158 PR 2)');
   assert.equal(e.sha256, sha(fs.readFileSync(NOTAM_FILE)));
   assert.ok(!fs.existsSync(path.join(RULES, 'notam-rules', 'notam-rules-v1.11.2.js')), 'v1.11.2 is removed from rules/');
   assert.ok(!fs.existsSync(path.join(RULES, 'notam-rules', 'notam-rules-v1.12.0.js')), 'v1.12.0 is removed from rules/');
@@ -130,6 +137,14 @@ test('TC-151-010 EQUIVALENCE: 42 NOTAMs x 70 types give what v1.11.2 gave (file 
   const varied = EXPECTED.acftApplies.filter(r => Object.keys(r.except).length > 0).length;
   assert.ok(varied >= 25, `cases whose _acftApplies result depends on the type: ${varied}`);
   assert.equal(EXPECTED.types.length, 70);
+  // F-158: the declared change is real (a row per runway end, the taxiway yellow) and the map applies to the recorded
+  // values it names only: every other recorded value is unchanged by it.
+  const ev = evaluator(notam, AP), none = ev.evalAt(D.CASE_TEXT[0], 'DEST', 'B744');
+  assert.deepEqual(none.rwyGroups.get('RWY-09').items.concat(none.rwyGroups.get('RWY-27').items).map(r => r.label), ['RWY 09 CLSD', 'RWY 27 CLSD']);
+  assert.equal(none.issues.length, 1, 'one NOTAM, counted once');
+  const all = ['ORIG', 'DEST'].flatMap(r => EXPECTED.eval[r].flatMap(row => [row.default, ...Object.values(row.except)]));
+  assert.ok(all.some(v => F158(v) !== v), 'the map changes recorded values');
+  assert.ok(all.filter(v => F158(v) !== v).every(v => /RWY 09\/27 CLSD|"red","TWY E CLSD"/.test(v)), 'only those it names');
 });
 
 // ══ TC-151-011 string / nothing = unknown profile = shown ════════════════════
@@ -259,7 +274,8 @@ test('TC-151-021 ONE copy: index.html carries the aircraft-profile module once; 
   assert.equal(ofp.split('const { deriveCallsign } = AircraftProfile;').length - 1, 1, 'src/ofp-parse.html takes deriveCallsign from the module, once');
   const air = fs.readFileSync(path.join(srcDir, 'airports.html'), 'utf8');
   assert.equal(air.split('AircraftProfile.buildAcftProfile(acftType || \'\')').length - 1, 1);
-  assert.equal(air.split('evalNotams(notamArr, evalRole, etaMin, acftProfile, flightISO, depMin, AircraftProfile.getWingspan)').length - 1, 1);
+  // F-158 PR 2: the GPS value follows getWingspan (the same in both callers, _notamGpsFiled()).
+  assert.equal(air.split('evalNotams(notamArr, evalRole, etaMin, acftProfile, flightISO, depMin, AircraftProfile.getWingspan,\n                                 _notamGpsFiled())').length - 1, 1);
   // the app's functions ARE the module's
   const a = app();
   assert.equal(a.deriveCallsign, a.sandbox.AircraftProfile.deriveCallsign, 'the app\'s deriveCallsign is AircraftProfile.deriveCallsign');

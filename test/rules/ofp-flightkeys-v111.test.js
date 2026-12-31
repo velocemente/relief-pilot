@@ -110,7 +110,7 @@ test('TC-183-001 identity: v1.1.1, contract 2.5, frozen in test/oracle (replaced
   assert.equal(sha(fs.readFileSync(BUILT_FILE)), e.sha256, 'the module file = the manifest SHA-256');
   assert.equal(e.sha256, '5562d44c145387379c588df27b3ac6b25ee98656f1f96e35b9efee7212f56676', 'the bytes of the item 5 PR 1 module PR = the Drive master, moved unchanged');
   assert.deepEqual(fs.readdirSync(path.join(RULES, 'ofp-flightkeys')).filter(f => f.endsWith('.js')), ['ofp-flightkeys-v1.3.0.js'], 'one module file in rules/ofp-flightkeys (v1.1.1 and v1.1.0 out)');
-  assert.deepEqual(NOT_BUILT_IN, ['notam-rules-next'], 'F-158 PR 1: only NOTAM v1.15.0 is staged (D90, D96)');
+  assert.deepEqual(NOT_BUILT_IN, [], 'F-158 PR 2: NOTAM v1.15.0 is built in; no *-next key is declared (D90, D96)');
   assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), NOT_BUILT_IN, 'no *-next key but the declared ones');
   assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)), NOT_BUILT_IN, 'no *-next folder but the declared ones');
   // v1.1.0: frozen in test/oracle, byte for byte (the bytes of the 5f module PR, built in by the 5f display PR)
@@ -119,7 +119,7 @@ test('TC-183-001 identity: v1.1.1, contract 2.5, frozen in test/oracle (replaced
   const pinned = {
     'ofp-navblue':      ['2.0.1',  'f7dd7b28f2c61555a1cdfd9a21d601bd6c10ddc0af3d3df890d53541079c6025'],
     'nat-rules':        ['1.2.0',  'a0ed2a31a344680424e96fd31d3046ac8cd65244e58cebd553fe5021fa2ca80d'],
-    'notam-rules':      ['1.14.0', '139ce1691574a440a2c371296aea82985bfe26904d77114fa81969c8e86621cb'],
+    'notam-rules':      ['1.15.0', '314a59f55b2e55e067b7b0ee8451988018cd158a685eca52cc2f92843978aa8e'],   // F-158 PR 2: v1.15.0 built in
     'icao-fpl':         ['1.0.0',  'd7b432506f32a3675ce3ffa68a07b7e194ed523c9e8dcbd3177f78da36d49ad2'],
     'aircraft-profile': ['1.0.0',  '7ca993193303228d595454ac5bf24ee82eddb9ae1fecc56ad7176dad238a4be5'],
     'advisory-rules':   ['1.1.0',  'bf6b11ed65c9600e2d4f0ded8614dd2c7944bb17ad60efc50e38268c415ecef2'],

@@ -136,18 +136,19 @@ const hm = s => parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(2), 10);
 
 // ══ TC-171-001 ═══════════════════════════════════════════════════════════════
 
-test('TC-171-001 v1.13.0 properties in the built module (v1.14.0 since step 5e-1): version, manifest, exports; v1.12.0 and v1.13.0 files gone from rules/', () => {
-  assert.equal(M.RULESET_VERSION, '1.14.0');
+test('TC-171-001 v1.13.0 properties in the built module (v1.14.0 since step 5e-1, v1.15.0 since F-158 PR 2): version, manifest, exports; v1.12.0, v1.13.0 and v1.14.0 files gone from rules/', () => {
+  assert.equal(M.RULESET_VERSION, '1.15.0');
   assert.equal(M13.RULESET_VERSION, '1.13.0');
   assert.deepEqual(Object.keys(M13).filter(k => !(k in M)), [], 'every v1.13.0 export is kept');
   assert.equal(M.SCHEMA_VERSION, 2, 'export shape and evalNotams() return shape unchanged → SCHEMA_VERSION stays 2');
   assert.deepEqual(M.validateSchema(), { valid: true, errors: [] });
   const e = MANIFEST['notam-rules'];
-  assert.equal(e.version, '1.14.0');
-  assert.equal(e.file, 'notam-rules/notam-rules-v1.14.0.js');
+  assert.equal(e.version, '1.15.0');
+  assert.equal(e.file, 'notam-rules/notam-rules-v1.15.0.js');
   assert.equal(e.sha256, crypto.createHash('sha256').update(fs.readFileSync(MOD_FILE)).digest('hex'));
   assert.ok(!fs.existsSync(path.join(RULES, 'notam-rules', 'notam-rules-v1.12.0.js')), 'v1.12.0 removed from rules/');
   assert.ok(!fs.existsSync(path.join(RULES, 'notam-rules', 'notam-rules-v1.13.0.js')), 'v1.13.0 removed from rules/ (O-79)');
+  assert.ok(!fs.existsSync(path.join(RULES, 'notam-rules', 'notam-rules-v1.14.0.js')), 'v1.14.0 removed from rules/ (F-158 PR 2)');
   for (const n of ['_fkHeader', '_fkWindow', '_fkScheduleText']) assert.equal(typeof M[n], 'function', `exports ${n}`);
   // The module never reads positions (brief 5c §2): no x/y, items, pages or width in its code.
   const code = MOD_SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');

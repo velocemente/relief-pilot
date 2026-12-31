@@ -93,13 +93,13 @@ test('TC-181-001 identity: v1.1.0 under advisory-rules (item 5 PR 3; v1.0.0 froz
   assert.equal(sha(fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'advisory-rules-v1.0.0.js'))), V100_SHA, 'v1.0.0 frozen, byte for byte');
   assert.deepEqual(fs.readdirSync(path.join(RULES, 'advisory-rules')).filter(f => f.endsWith('.js')), ['advisory-rules-v1.1.0.js']);
   assert.equal(fs.existsSync(path.join(RULES, 'advisory-rules-next')), NOT_BUILT_IN.includes('advisory-rules-next'), 'rules/advisory-rules-next only while its key is declared (item 5 PR 2: v1.1.0)');
-  assert.deepEqual(NOT_BUILT_IN, ['notam-rules-next'], 'F-158 PR 1: only NOTAM v1.15.0 is staged (D90, D96)');
+  assert.deepEqual(NOT_BUILT_IN, [], 'F-158 PR 2: NOTAM v1.15.0 is built in; no *-next key is declared (D90, D96)');
   assert.deepEqual(Object.keys(MANIFEST).filter(k => !/-next$/.test(k)).slice(-2), ['nat-rules', 'advisory-rules']);
   const pinned = {
     'ofp-flightkeys':   ['1.3.0',  '5562d44c145387379c588df27b3ac6b25ee98656f1f96e35b9efee7212f56676'],
     'ofp-navblue':      ['2.0.1',  'f7dd7b28f2c61555a1cdfd9a21d601bd6c10ddc0af3d3df890d53541079c6025'],
     'nat-rules':        ['1.2.0',  'a0ed2a31a344680424e96fd31d3046ac8cd65244e58cebd553fe5021fa2ca80d'],
-    'notam-rules':      ['1.14.0', '139ce1691574a440a2c371296aea82985bfe26904d77114fa81969c8e86621cb'],
+    'notam-rules':      ['1.15.0', '314a59f55b2e55e067b7b0ee8451988018cd158a685eca52cc2f92843978aa8e'],   // F-158 PR 2: v1.15.0 built in
     'icao-fpl':         ['1.0.0',  'd7b432506f32a3675ce3ffa68a07b7e194ed523c9e8dcbd3177f78da36d49ad2'],
     'aircraft-profile': ['1.0.0',  '7ca993193303228d595454ac5bf24ee82eddb9ae1fecc56ad7176dad238a4be5'],
   };

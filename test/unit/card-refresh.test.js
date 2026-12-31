@@ -36,6 +36,7 @@ const fs     = require('fs');
 const path   = require('path');
 const { loadApp } = require('../harness');
 const { peek } = require('../lib/app-path');
+const { HTML_V14 } = require('../lib/f158-oracle');   // F-158 PR 2: main's digest, on the oracle build
 
 const run = (app, code) => vm.runInContext(code, app.sandbox);
 const unEsc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
@@ -377,7 +378,9 @@ test('TC-198-019 DEF-TBD-4-1 positive: a CFS alternate read through its OFP wind
 const MAIN_NO_WINDOW = 'ed8402d61cb54f50cf01a14ef6358ed2de19fd531794e65615de388035acfb2d';
 test('TC-198-020 DEF-TBD-4-1 negative: an airport with no OFP window: the rows after typing are byte-identical to main\'s', () => {
   const noWin = APTS.filter(a => !a.win);
-  const { app, pg } = flight(Object.fromEntries(noWin.map(a => [a.icao, { weather: WX.green(a.icao) }])));
+  // F-158 PR 2: main's digest, on the oracle build (the frozen NOTAM v1.14.0: one row for RWY 10/28 CLSD, as on main);
+  // the same typing on this build gives the closure a row under each runway end (f158-app.test.js).
+  const { app, pg } = flight(Object.fromEntries(noWin.map(a => [a.icao, { weather: WX.green(a.icao) }])), HTML_V14());
   const out = [];
   for (const a of noWin) {
     const i = a.icao;

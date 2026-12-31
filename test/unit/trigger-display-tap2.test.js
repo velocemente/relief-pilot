@@ -43,6 +43,7 @@ const vm     = require('vm');
 const crypto = require('crypto');
 const { loadApp } = require('../harness');
 const { importFixture, readManifest, requireFixtures, peek } = require('../lib/app-path');
+const { HTML_V14 } = require('../lib/f158-oracle');   // F-158 PR 2: 631c257's pins on the oracle build
 
 const run = (app, code) => vm.runInContext(code, app.sandbox);
 const hm  = s => parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(2), 10);
@@ -239,8 +240,11 @@ function expectTap2(cardHtmlAfterTap1, closeIdx) {
 const idxOf = (list, subset) => pres(list).map((p, i) => (subset.includes(p) ? i : -1)).filter(i => i >= 0);
 
 // ══ Synthetic flights (as trigger-display.test.js builds them) ═════════════════
+// F-158 PR 2: the pins of 631c257 (TC-194-038, TC-194-041) are drawn on the oracle build (the frozen NOTAM v1.14.0,
+// test/lib/f158-oracle) while PIN_HTML is set; every other test runs on this build.
+let PIN_HTML;
 function flight({ out = '0900', destOff = 300, taxi = 20, alts = [], data = {} } = {}) {
-  const app = loadApp();
+  const app = loadApp(PIN_HTML ? { html: PIN_HTML } : undefined);
   run(app, 'resetStateForNewFlight()');
   Object.assign(app.S, {
     fltNum: 'XXX1', date: '09 MAR 26', outZ: out, origIcao: 'XXXO', destIcao: 'XXXX',
@@ -307,7 +311,7 @@ function fixtures() {
 async function fixture(label, mins, { twin = false } = {}) {
   const { dir, byLabel } = fixtures();
   assert.ok(byLabel.has(label), `fixture ${label}`);
-  const imp = await importFixture(byLabel.get(label), dir);
+  const imp = await importFixture(byLabel.get(label), dir, PIN_HTML ? { html: PIN_HTML } : undefined);
   const app = imp.app; const pg = page(app);
   app.switchFlightTab('airports');
   edit(app, 'outZ', addHM(imp.S.outZ, mins));
@@ -332,7 +336,7 @@ function tap12(app, pg, icao, what) {
   assert.equal(openBodies(pg.list(icao)).length, 0, `${what}: every group and sub-group is closed`);
   alertTexts.forEach(p => assert.equal(chevOpen(p), false, `${what}: the row's chevron is closed`));
   assert.equal(pg.paste(icao).style.display, 'none', `${what}: the paste boxes close, as today`);
-  return { texts: alertTexts.length };
+  return { texts: alertTexts.length, notams: new Set(alertTexts.map(p => p.textContent)).size };
 }
 
 // ══ TC-194-032 ════════════════════════════════════════════════════════════════
@@ -342,7 +346,8 @@ test('TC-194-032 a cause row inside a group: after tap 1 its text is open; after
     tap(app, 'XXXA');
     const list = pg.list('XXXA');
     const open1 = openPres(list).map(rowLabel);
-    assert.deepEqual(open1, name === 'two' ? ['RWY 09/27 CLSD', 'TWY C CLSD'] : ['RWY 09/27 CLSD'], `${name}: tap 1 opens only the cause text(s)`);
+    // F-158 PR 2 (point 1): the closure A0101 has a row under RWY 09 and under RWY 27; both open
+    assert.deepEqual(open1, name === 'two' ? ['RWY 09 CLSD', 'RWY 27 CLSD', 'TWY C CLSD'] : ['RWY 09 CLSD', 'RWY 27 CLSD'], `${name}: tap 1 opens only the cause text(s)`);
     const after1 = pg.card('XXXA').innerHTML;
     const alertTexts = openPres(list);
     tap(app, 'XXXA');
@@ -354,7 +359,9 @@ test('TC-194-032 a cause row inside a group: after tap 1 its text is open; after
   // T1 OUT −60: DEST (three cause texts with rows) and DEST ALT (two, one a lone no-row row).
   const f = await fixture('T1', -60);
   const r = ['DEST', 'DEST ALT'].map(role => tap12(f.app, f.pg, f.byRole(role)[0], `T1 ${role}`));
-  assert.deepEqual(r.map(x => x.texts), [3, 2], 'T1: the alert opened 3 and 2 texts');
+  // F-158 PR 2 (point 1): one of DEST's three cause NOTAMs now has a row under each of two runways: 4 texts, 3 NOTAMs
+  assert.deepEqual(r.map(x => x.texts), [4, 2], 'T1: the alert opened 4 and 2 texts');
+  assert.deepEqual(r.map(x => x.notams), [3, 2], 'T1: of 3 and 2 NOTAMs, as before');
 });
 
 // ══ TC-194-033 ════════════════════════════════════════════════════════════════
@@ -415,12 +422,12 @@ test('TC-194-035 R5: a non-cause text the crew opened by hand is unchanged by ta
     const { app, pg } = syn('group', { twin });
     tap(app, 'XXXA');
     const list = pg.list('XXXA');
-    const papi = pres(list).find(p => rowLabel(p) === 'PAPI/VASI U/S RWY 09/27');
+    const papi = pres(list).find(p => rowLabel(p) === 'PAPI/VASI U/S RWY 09');   // F-158 PR 2: its RWY 09 row
     assert.ok(papi && papi.hasAttribute('hidden'), 'premise: the PAPI text is closed after tap 1');
     handToggle(app, papi.previousElementSibling); flush();
     const out = [];
     for (let k = 2; k <= 4; k++) { tap(app, 'XXXA'); out.push([papi.hasAttribute('hidden'), seen(papi, pg.list('XXXA'))]); }
-    const cause = pres(pg.list('XXXA')).find(p => rowLabel(p) === 'RWY 09/27 CLSD');
+    const cause = pres(pg.list('XXXA')).find(p => rowLabel(p) === 'RWY 09 CLSD');
     return { out, cause };
   };
   const mine = seq(false), twin = seq(true);
@@ -439,8 +446,9 @@ test('TC-194-036 R5: a cause text closed and re-opened by hand is not closed by 
     const { app, pg } = syn('two');
     tap(app, 'XXXA');
     const list = pg.list('XXXA');
-    const [rwy, twy] = openPres(list);
-    assert.deepEqual([rowLabel(rwy), rowLabel(twy)], ['RWY 09/27 CLSD', 'TWY C CLSD'], 'premise');
+    // F-158 PR 2 (point 1): the closure's rows under RWY 09 and RWY 27, and the taxiway closure
+    const [rwy, rwy27, twy] = openPres(list);
+    assert.deepEqual([rowLabel(rwy), rowLabel(rwy27), rowLabel(twy)], ['RWY 09 CLSD', 'RWY 27 CLSD', 'TWY C CLSD'], 'premise');
     handToggle(app, twy.previousElementSibling); if (handed) flush();
     handToggle(app, twy.previousElementSibling); if (handed) flush();
     assert.equal(twy.hasAttribute('hidden'), false, 'premise: re-opened by hand');
@@ -449,6 +457,7 @@ test('TC-194-036 R5: a cause text closed and re-opened by hand is not closed by 
     assert.equal(chevOpen(twy), true);
     assert.equal(seen(twy, list), false, 'it hides with its group, as a hand-opened text does today');
     assert.equal(rwy.hasAttribute('hidden'), true, 'the other alert text, untouched, is closed (the positive)');
+    assert.equal(rwy27.hasAttribute('hidden'), true, 'and the closure\'s other row');
     tap(app, 'XXXA');
     assert.equal(seen(twy, list), true, 'tap 3: shown again, open, as today');
     assert.equal(seen(rwy, list), false, 'tap 3: the alert\'s text stays closed');
@@ -540,6 +549,8 @@ const PIN_038 = {
   ],
 };
 test('TC-194-038 a card with no alert: taps 1 to 4 are byte-identical to 631c257 and are close-all / open-all (negative)', async () => {
+  PIN_HTML = HTML_V14();   // F-158 PR 2: 631c257's pins, on the oracle build
+  try {
   const cycle = (app, pg, icao, name) => {
     const got = [];
     for (let k = 1; k <= 4; k++) {
@@ -576,6 +587,7 @@ test('TC-194-038 a card with no alert: taps 1 to 4 are byte-identical to 631c257
     assert.ok(!pending(f.app).includes(icao), 'premise: T1 ORIG not pending');
     cycle(f.app, f.pg, icao, 'T1-60 ORIG');
   }
+  } finally { PIN_HTML = undefined; }
 });
 
 // ══ TC-194-039 ════════════════════════════════════════════════════════════════
@@ -642,12 +654,13 @@ test('TC-194-040 two pending cards: tap 2 on one closes only that card\'s alert 
   assert.deepEqual(pending(app).sort(), ['XXXA', 'XXXB'], 'premise');
   tap(app, 'XXXA'); tap(app, 'XXXB');
   const a = openPres(pg.list('XXXA')), b = openPres(pg.list('XXXB'));
-  assert.deepEqual([a.map(rowLabel), b.map(rowLabel)], [['RWY 09/27 CLSD'], ['RWY 04/22 CLSD']], 'premise: each card opened its own cause');
+  // F-158 PR 2 (point 1): each closure has a row under each of its runways; all open
+  assert.deepEqual([a.map(rowLabel), b.map(rowLabel)], [['RWY 09 CLSD', 'RWY 27 CLSD'], ['RWY 04 CLSD', 'RWY 22 CLSD']], 'premise: each card opened its own cause');
   assert.equal(kept(app), 2);
   const bCard = pg.card('XXXB').innerHTML;
   tap(app, 'XXXA');
-  assert.equal(a[0].hasAttribute('hidden'), true, 'XXXA: its alert text closed');
-  assert.equal(b[0].hasAttribute('hidden'), false, 'XXXB: its alert text is not touched');
+  assert.ok(a.every(p => p.hasAttribute('hidden')), 'XXXA: its alert texts closed');
+  assert.ok(b.every(p => !p.hasAttribute('hidden')), 'XXXB: its alert texts are not touched');
   assert.equal(pg.card('XXXB').innerHTML, bCard, 'XXXB: the card is unchanged');
   assert.equal(kept(app), 1, 'XXXB is still remembered');
   tap(app, 'XXXB');
@@ -694,6 +707,8 @@ const PIN_041 = {
   "L23-60 ORIG #1 after tap 1": '99043c6214551b1b0b491690ad96e5b36dc4f938a776dc5275426e6604c99bca',
 };
 test('TC-194-041 the look freeze: the pending draw and the draw after tap 1 are byte-identical to 631c257', async () => {
+  PIN_HTML = HTML_V14();   // F-158 PR 2: 631c257's pins, on the oracle build
+  try {
   const got = {};
   const take = (app, pg, icao, k) => {
     got[`${k} pending`] = sha(cardAsMain(pg.card(icao)));
@@ -713,6 +728,7 @@ test('TC-194-041 the look freeze: the pending draw and the draw after tap 1 are 
   const missing = Object.keys(got).filter(k => !(k in PIN_041));
   assert.deepEqual(missing.map(k => `${k}: ${got[k]}`), [], 'every card has a digest from 631c257');
   for (const [k, v] of Object.entries(PIN_041)) assert.equal(got[k], v, `${k}: byte-identical to 631c257`);
+  } finally { PIN_HTML = undefined; }
 });
 
 // ══ TC-194-042 ════════════════════════════════════════════════════════════════
@@ -785,7 +801,7 @@ test('TC-194-043 the first tap still clears the marker and the word and opens on
   const h = pg.card('XXXA').innerHTML;
   assert.match(h, /<div class="apt-card-icao">XXXA<\/div><\/div>/, 'code drawn as before, the word removed');
   assert.equal(pg.list('XXXA').innerHTML.trim(), pendingList.trim(), 'the issues list as drawn while pending (bar the template\'s white space): only the cause open');
-  assert.deepEqual(openPres(pg.list('XXXA')).map(rowLabel), ['RWY 09/27 CLSD']);
+  assert.deepEqual(openPres(pg.list('XXXA')).map(rowLabel), ['RWY 09 CLSD', 'RWY 27 CLSD']);   // F-158 PR 2 (point 1)
   assert.equal(pg.paste('XXXA').style.display, 'flex', 'the paste boxes open');
   assert.equal(pg.card('XXXA').querySelector('.apt-card-header').getAttribute('aria-expanded'), 'true');
 });

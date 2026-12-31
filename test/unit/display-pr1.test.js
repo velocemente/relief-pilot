@@ -69,6 +69,7 @@ const { loadApp } = require('../harness');
 const { findFixtures, readManifest, importFixture, importItems, peek, notamKey } = require('../lib/app-path');
 const { MODULES } = require('../../build/build');
 const { NOT_BUILT_IN } = require('../lib/not-built-in');   // step 5f: the declared *-next keys (D90, D96)
+const { HTML_V14 } = require('../lib/f158-oracle');   // F-158 PR 2: NOTAM v1.14.0 frozen (TC-176-070 / 071)
 
 const ROOT     = path.resolve(__dirname, '..', '..');
 const RULES    = path.join(ROOT, 'rules');
@@ -89,6 +90,13 @@ const _imp = new Map();
 async function imported(fx) {
   if (!_imp.has(fx.id)) _imp.set(fx.id, await importFixture(fx, FIX));
   return _imp.get(fx.id);
+}
+// F-158 PR 2: TC-176-070 / 071 are the record of the D67b rows under NOTAM v1.14.0 (change list v1.2). They read the
+// oracle build (this index.html with the frozen v1.14.0, test/lib/f158-oracle); v1.15.0's rows: f158-app.test.js.
+const _imp14 = new Map();
+async function imported14(fx) {
+  if (!_imp14.has(fx.id)) _imp14.set(fx.id, await importFixture(fx, FIX, { html: HTML_V14() }));
+  return _imp14.get(fx.id);
 }
 // The crew record fields the OFP parsers return (a name, a number, a date of the person); none may be stored.
 const CREW_RECORD = ['empNum', 'lastName', 'firstName', 'initial', 'name', 'toLndgExpiry'];
@@ -653,7 +661,7 @@ async function d67bAll() {
   if (_d67) return _d67;
   const out = [];
   for (const fx of manifest().fixtures) {
-    const imp = await imported(fx), app = imp.app, sb = app.sandbox;
+    const imp = await imported14(fx), app = imp.app, sb = app.sandbox;
     const orig = sb._d67bRows;
     let cur = null;
     sb._d67bRows = r => (cur = orig(r));
@@ -714,7 +722,7 @@ fixtureTest('TC-176-071 D67b negatives: no added row changes a card colour or is
     const key = `${r.pkg} ${r.icao} ${r.role}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const imp = await imported(manifest().fixtures.find(f => f.id === r.pkg)), app = imp.app;
+    const imp = await imported14(manifest().fixtures.find(f => f.id === r.pkg)), app = imp.app;
     const apt = app.getAllAirports().find(a => a.icao === r.icao && a.role === r.role);
     const d = imp.airportData[apt.icao];
     const orig = app.sandbox._d67bRows;

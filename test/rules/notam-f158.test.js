@@ -2,7 +2,7 @@
 // SYNTHETIC ONLY. Exercise the complete evaluator, including both header readers.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const rules = require('../../rules/notam-rules-next/notam-rules-v1.15.0');
+const rules = require('../../rules/notam-rules/notam-rules-v1.15.0');   // F-158 PR 2: built in (was notam-rules-next)
 
 function evaluate(raw, role, gps) {
   return rules.evalNotams([].concat(raw), role, 690, null, '2034-05-11', 420, undefined, gps);
@@ -236,19 +236,22 @@ for (const role of ['ORIG', 'DEST']) {
     assert.deepEqual(labels(run('STAND 45 CLSD. TWY Z CLOSED'),'TAXIWAYS'),['TWY Z CLSD']);
     assert.deepEqual(labels(run('TWY Z BTN TWY A AND TWY Q CLSD'),'TAXIWAYS'),['TWY Z CLSD']);
     const unknown = 'FLW TWY CLSD: SEE DIAGRAM.';
-    const original = require('../../rules/notam-rules/notam-rules-v1.14.0');
+    const original = require('../../test/oracle/notam-rules-v1.14.0');
     assert.deepEqual(labels(run(unknown),'TAXIWAYS'),labels(original.evalNotams([unknown],role,null,null,'2034-05-11'),'TAXIWAYS'));
   });
 }
 
 test('F158 X-F4 candidate files contain no airport examples or notice numbers', () => {
   const fs=require('node:fs'), path=require('node:path');
-  const dir=path.resolve(__dirname,'../../rules/notam-rules-next');
+  // F-158 PR 2: the candidate's files moved to rules/notam-rules beside the earlier versions' documents.
+  const dir=path.resolve(__dirname,'../../rules/notam-rules');
+  const files=['notam-rules-v1.15.0.js','SPEC-NOTAM-Ruleset-UPD-20261228-v1.15.0.md','RPT-NOTAM-RevisionLedger-UPD-20261228-v1.7.md'];
+  assert.deepEqual(files.filter(f=>!fs.existsSync(path.join(dir,f))),[],'the candidate files are there');
   const identifier = /\b[A-Z]\d{1,5}\/\d{2}\b|\b(?:AT|FROM|TO) [A-Z]{4}(?= (?:RWY|NOTAM)\b)/;
   assert.ok(identifier.test('AT QZZQ RWY 15'));
   assert.ok(identifier.test('Z9876/34'));
   assert.ok(!identifier.test('RWY nn CLSD'));
-  for (const f of fs.readdirSync(dir)) {
+  for (const f of files) {
     const lines=fs.readFileSync(path.join(dir,f),'utf8').split('\n');
     assert.ok(!lines.some(s=>identifier.test(s)), 'remove identifiers from '+f);
   }
@@ -256,7 +259,7 @@ test('F158 X-F4 candidate files contain no airport examples or notice numbers', 
 
 for (const role of ['ORIG','DEST']) {
   test('F158 X-F2 and X-F3 retain previously grouped sources '+role, () => {
-    const prior = require('../../rules/notam-rules/notam-rules-v1.14.0');
+    const prior = require('../../test/oracle/notam-rules-v1.14.0');
     for (const text of ['ILS RWY 26 APCH PROC UNCHANGED.', 'APRON NORTH OF TWY Z CLSD']) {
       const before = prior.evalNotams([text], role, 690, null, '2034-05-11', 420);
       assert.equal(before.rwyGroups.size, 1);
