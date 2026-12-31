@@ -6,8 +6,12 @@
  *         amber triangle, green dot); the words beside them stay.
  * Part 2: the short message (S2-F29, F-125) stands 24 px above the bottom, inside the safe area, on a solid ground in its
  *         colour; S2-F42: every call of showToast gives the type first, so each message shows its own text in its colour.
+ * Part 3: S2-F39 (rule 6, airport NOTAM): a row label too long for its line goes on to the next line, in every row with
+ *         that class (airport cards, Company Remarks, NOTES, Enroute); a label that fits keeps its lines. Measured in a
+ *         browser on the 56 packages for the PR; here the rule itself, so that the test fails if it is taken out.
  *
- * The rules are read from the built index.html. All texts are the app's own; nothing here comes from a package.
+ * The rules are read from the built index.html. All texts are the app's own; airports (XXX_), NOTAM
+ * numbers and taxiway names are SYNTHETIC. All times are UTC.
  */
 const test   = require('node:test');
 const assert = require('node:assert/strict');
@@ -108,4 +112,40 @@ test('S2c PR 4 part 2 (S2-F42): the delete and the two Rest messages show their 
   ]);
   assert.equal(app.getFlights().length, 1, 'the flight is kept');
   assert.equal(run('S.crewMembers[0].active'), true, 'the third pilot stays on');
+});
+
+// ══ Part 3: S2-F39 ════════════════════════════════════════════════════════════
+// Every rule, in any width, whose selector ends in the label or its row: { selector: declarations }.
+function rulesFor(re) {
+  const out = [];
+  for (const [, sels, body] of CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+    for (const sel of sels.split(',').map(x => x.trim().replace(/\s+/g, ' '))) if (re.test(sel)) out.push([sel, body]);
+  return out;
+}
+test('S2c PR 4 part 3 (S2-F39, rule 6): a long row label goes on to the next line; NEGATIVE: nothing keeps it on one line, cuts it or breaks a label that fits', () => {
+  // positive: the rule, on the class every such row uses
+  assert.equal(rule('.notam-item-label')['overflow-wrap'], 'anywhere', 'a label too long for its line goes on to the next line');
+  // negative: no other rule, at any width or on any screen, takes it back or hides what does not fit
+  const label = rulesFor(/(^|[\s>])\.notam-item-label$/), row = rulesFor(/(^|[\s>])\.notam-item-hdr$/);
+  assert.ok(label.length >= 1 && row.length >= 1, 'premise: the rules are read');
+  for (const [sel, body] of [...label, ...row]) {
+    assert.ok(!/white-space\s*:\s*(nowrap|pre)\b/.test(body), `${sel}: not kept on one line`);
+    assert.ok(!/(^|;)\s*overflow(-x)?\s*:\s*(hidden|clip)/.test(body) && !/text-overflow/.test(body), `${sel}: nothing cut`);
+    assert.ok(!/word-break\s*:\s*(break-all|keep-all)/.test(body), `${sel}: a word that fits is not broken (and a long one may break)`);
+    if (sel === '.notam-item-label') continue;
+    assert.ok(!/overflow-wrap|word-wrap/.test(body), `${sel}: no other wrapping rule`);
+  }
+  // the label keeps its size and line height: a label that fits today draws as before
+  assert.deepEqual([rule('.notam-item-label')['font-size'], rule('.notam-item-label')['line-height'], rule('.notam-item-label').flex], ['15px', '1.4', '1']);
+  // the rows draw the whole list in that class: a taxiway list printed without spaces, and a short label beside it
+  const app = loadApp();
+  const run = code => vm.runInContext(code, app.sandbox);
+  Object.assign(app.S, { origIcao: 'XXXO', destIcao: 'XXXD', outZ: '1000', etaDest: '1500', destEtaOffsetMins: 300, altData: [], date: '08 MAR 26' });
+  run('window._flightDateISO = "2026-03-08"');
+  const LIST = 'TWY Q1,Q2,Q3-Q10,R1,R2,R3,R4,R5,R6,R7,R11,R12,R13,R14,R15,S1 CLSD';
+  const N = `- XXXD A0001/26 08MAR0000-10MAR2359\n${LIST}\n- XXXD A0002/26 08MAR0000-10MAR2359\nTWY K CLSD\n`;
+  const h = run(`renderAptIssues(evalAirport('XXXD', '1500', ${JSON.stringify(N)}, '', null, 'DEST', S.acftType), null)`);
+  const labels = [...h.matchAll(/<span class="notam-item-label">([^<]*)<\/span>/g)].map(m => m[1]);
+  assert.ok(labels.includes(LIST), 'the whole list, every taxiway, in a label of that class');
+  assert.ok(labels.includes('TWY K CLSD'), 'a short label in the same class');
 });
