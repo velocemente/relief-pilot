@@ -420,7 +420,8 @@ body {
     calc(var(--sal) + var(--sp4));
 }
 .scroll-view.no-padding { padding: 0; }
-#airportGrid, #altRouteGrid {   /* the Briefing page's side margins, inside the safe areas */
+#airportGrid, #altRouteGrid,   /* the Briefing page's side margins, inside the safe areas */
+#screen-flights > .scroll-view, #screen-import > .scroll-view, #screen-settings > .scroll-view, #screen-help > .scroll-view {
   padding: var(--sp4)
     calc(var(--sar) + var(--gut))
     calc(var(--sab) + var(--sp10))
@@ -435,11 +436,11 @@ body {
 }
 .section-header {
   font-family: var(--font);
-  font-size: 13px; font-weight: 400;
-  color: var(--label2);
+  font-size: 15px; font-weight: 600;
+  color: var(--label);
   text-transform: uppercase;
-  letter-spacing: 0.02em;
-  padding: 0 var(--sp4) var(--sp1);
+  letter-spacing: 0.035em;
+  padding: 0 var(--sp4) var(--sp2);
 }
 .section-footer {
   font-size: 15px; color: var(--label2);
@@ -455,8 +456,8 @@ body {
 .cell {
   display: flex; align-items: center;
   padding: 0 var(--sp4);
-  min-height: var(--touch);
-  border-bottom: 0.5px solid var(--sep);
+  min-height: 52px;
+  border-bottom: 0.5px solid var(--line);
   gap: var(--sp3);
   background: var(--sys-grouped2);
   cursor: pointer;
@@ -558,6 +559,7 @@ body {
   transition: opacity 0.1s;
 }
 .btn-primary:active { opacity: 0.75; }
+#screen-import .btn-primary { min-height: 48px; }   /* Import Text */
 .btn-primary svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .btn-secondary {
   display: flex; align-items: center; justify-content: center; gap: var(--sp2);
@@ -577,7 +579,7 @@ body {
 .drop-zone {
   background: var(--sys-grouped2);
   border-radius: var(--r-lg);
-  border: 1.5px dashed var(--sep-opaque);
+  border: 1.5px dashed var(--edge);
   padding: var(--sp10) var(--sp6);
   display: flex; flex-direction: column; align-items: center;
   gap: var(--sp3); cursor: pointer; position: relative;
@@ -645,7 +647,7 @@ body {
 .textarea-field {
   width: 100%; min-height: 120px; resize: vertical;
   background: var(--sys-grouped2); color: var(--label);
-  border: 1px solid var(--border-interactive); border-radius: var(--r-md);
+  border: 1px solid var(--edge); border-radius: var(--r-lg);
   padding: var(--sp3) var(--sp4);
   font-family: var(--font-mono); font-size: 15px;
   outline: none; -webkit-appearance: none; line-height: 1.5;
@@ -658,9 +660,11 @@ body {
   border-radius: var(--r-md); padding: var(--sp3) var(--sp4);
   font-size: 15px; display: none; line-height: 1.5;
 }
-.import-toast.info { background: var(--tint-bg); color: var(--tint); }
-.import-toast.ok   { background: var(--sys-green-bg); color: var(--sys-green); }
-.import-toast.err  { background: var(--sys-red-bg); color: var(--sys-red); }
+.import-toast.info { background: linear-gradient(var(--tint-bg), var(--tint-bg)), var(--sys-bg2); color: var(--tint); }   /* a solid ground in its colour */
+.import-toast.ok   { background: linear-gradient(var(--sys-green-bg), var(--sys-green-bg)), var(--sys-bg2); color: var(--sys-green); }
+.import-toast.err  { background: linear-gradient(var(--sys-red-bg), var(--sys-red-bg)), var(--sys-bg2); color: var(--sys-red); }
+/* The short message on any screen: 24 px above the bottom, inside the safe area (its place: src/settings.html) */
+#globalToast { font-weight: 600; box-shadow: 0 4px 16px rgba(18,37,75,.22); }
 
 /* ── SW Update Banner ─────────────────────────────────
    Shown only when a new Service Worker activates.
@@ -718,6 +722,7 @@ body {
   color: var(--sys-red); flex-shrink: 0;
 }
 .flight-del-btn svg { width: 20px; height: 20px; }
+#flightListBody .section { margin-bottom: var(--sp3); }   /* one card per flight, a little closer than other groups */
 
 /* Empty state */
 .empty-state {
@@ -804,10 +809,10 @@ body {
 #screen-settings {
   background: var(--sys-grouped);
 }
-.settings-section-header {
-  font-size: 13px; font-weight: 400; color: var(--label3);
-  text-transform: uppercase; letter-spacing: 0.04em;
-  padding: var(--sp4) var(--sp4) var(--sp2) calc(var(--sal) + var(--sp4));
+.settings-section-header {   /* the side safe area is in the scroll view's padding */
+  font-size: 15px; font-weight: 600; color: var(--label);
+  text-transform: uppercase; letter-spacing: 0.035em;
+  padding: 0 var(--sp4) var(--sp2);
 }
 .settings-row {
   display: flex; align-items: center;
@@ -944,7 +949,7 @@ body {
     align-content: start;
     padding-left:  max(calc(var(--sal) + var(--sp3)), 12px);
     padding-right: max(calc(var(--sar) + var(--sp3)), 12px);
-    padding-bottom: 0;
+    padding-bottom: var(--sp2);
     row-gap: 0;
   }
   #screen-flights .nav-brand-title {
@@ -1651,8 +1656,8 @@ body {
   padding: 3px 0; min-height: 40px;
   cursor: pointer; user-select: none; -webkit-user-select: none;
 }
-.notam-item-label {
-  flex: 1; font-size: 15px; color: var(--label); line-height: 1.4;
+.notam-item-label {   /* S2-F39: a label too long for its line (a taxiway list without spaces) goes on to the next line */
+  flex: 1; font-size: 15px; color: var(--label); line-height: 1.4; overflow-wrap: anywhere;
 }
 .notam-raw-text {
   font-family: var(--font-mono); font-size: var(--type-caption); line-height: 1.5;
@@ -2005,20 +2010,28 @@ body {
 /* ═══════════════════════════════════════════════════════
    SETTINGS SCREEN
    ═══════════════════════════════════════════════════════ */
-.settings-seg {
-  display: flex; background: var(--fill2); border-radius: 10px; padding: 2px; gap: 2px;
+.settings-seg {   /* Light / Auto / Dark: as the phase tabs */
+  display: flex; background: var(--bar); border-radius: 22px; padding: 3px; gap: 0;
 }
 .seg-btn {
-  flex: 1; padding: var(--sp2) var(--sp3);
-  border-radius: 8px; border: none; cursor: pointer;
-  font-family: var(--font); font-size: 13px; font-weight: 500;
+  flex: 1; padding: var(--sp2) var(--sp3); min-height: 38px;
+  border-radius: 19px; border: none; cursor: pointer;
+  font-family: var(--font); font-size: 15px; font-weight: 500;
   background: transparent; color: var(--label2);
   transition: background 0.15s, color 0.15s;
 }
 .seg-btn.active {
-  background: var(--sys-bg2); color: var(--label);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.06);
+  background: var(--lift); color: var(--label); font-weight: 700;
+  box-shadow: 0 1px 3px rgba(18,37,75,.22);
 }
+/* Help: the status marks of the airport card in the lines that explain them (red octagon, amber triangle, green dot) */
+.help-mark {
+  display: inline-block; width: 14px; height: 14px; vertical-align: -1px;
+  background: var(--sys-red);
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+}
+.help-mark.y { background: var(--sys-yellow-mark); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.help-mark.g { background: var(--sys-green); clip-path: circle(5px); }
 
 /* ═══════════════════════════════════════════════════════
    SCROLLBAR
@@ -2281,7 +2294,7 @@ body {
 .flights-add-btn {
   display: flex; align-items: center; gap: 6px;
   background: var(--tint-fill); color: #fff; border: none;
-  border-radius: var(--r-md); padding: 0 var(--sp4);
+  border-radius: 22px; padding: 0 var(--sp4);
   height: 36px; min-height: 36px;
   font-family: var(--font); font-size: var(--type-body-sm); font-weight: 600;
   cursor: pointer; white-space: nowrap;

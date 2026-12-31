@@ -131,6 +131,7 @@ function rows(html) {
   const out = [];
   const re = /<span class="notam-(group|item)-label"[^>]*>([^<]*)<\/span>(<svg class="notam-chev( open)?"[\s\S]*?<\/svg>)?<\/div>(<(?:div|pre)[^>]*>)?/g;
   let m;
+  html = html.replace(/<wbr>/g, '');   // S2-F44: the break points in row labels are not text
   while ((m = re.exec(html))) {
     const tag = m[5] || '';
     const body = /notam-group-body|padding-left:14px|notam-raw-text/.test(tag);

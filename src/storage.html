@@ -63,7 +63,7 @@ function deleteFlight(id) {
   // Block deletion if FCIR/ASAP is active — must be turned off first
 
   if (_fcirActive) {
-    showToast('Turn off FCIR/ASAP toggle before deleting this flight.', 'error');
+    showToast('err', 'Turn off FCIR/ASAP toggle before deleting this flight.');
     return;
   }
   putFlights(getFlights().filter(f => f.id !== id));
@@ -226,7 +226,7 @@ function renderFlightList() {
       <div class="cell-group">
         <div class="cell${isFCIR ? ' flight-cell-fcir' : ''}" role="button" tabindex="0" aria-label="Load flight ${f.fltNum||''}">
           <div class="cell-content">
-            <div class="cell-title" style="font-weight:700; font-size:17px; font-family:var(--font-mono); letter-spacing:0.02em">${esc(f.fltNum||'—')}</div>
+            <div class="cell-title" style="font-weight:700; font-size:17px">${esc(f.fltNum||'—')}</div>
             <div class="cell-subtitle">${esc(f.date||'')}  ·  Saved ${saved}${isFCIR ? '  ·  <span style="color:var(--sys-yellow);font-weight:600">FCIR/ASAP</span>' : ''}</div>
           </div>
           <button class="flight-del-btn" onclick="event.stopPropagation();deleteFlight('${f.id}')" aria-label="Delete ${f.fltNum}">

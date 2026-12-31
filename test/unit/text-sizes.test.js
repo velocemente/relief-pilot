@@ -2,7 +2,7 @@
 /**
  * Sprint 2b PR 2 (text sizes, cut-off weights, flight header), acceptance criteria 1, 4, 5 and 8.
  *
- * Criterion 1: only 13, 15, 17, 20 and 28 px are set for the flight screens (Settings and Help are step 2c).
+ * Criterion 1: only 13, 15, 17, 20 and 28 px are set, the flight screens and, since S2c PR 4, Flights, Import, Settings and Help too.
  * Criterion 4 (rule 6): MINF ADJ and CHECK BLOCK FUEL, each with its value; negative: without their cause neither shows.
  * Criterion 5: the narrow-screen rules of the Fuel & Weight card, the airport card and the flight header.
  * Criterion 8: every section of the airport card has the same side padding.
@@ -66,8 +66,8 @@ const each = (from, to, f) => { const ws = WIDTHS.filter(w => w >= from && w <= 
 
 // ══ Criterion 1 ═══════════════════════════════════════════════════════════════
 const FIVE = ['13px', '15px', '17px', '20px', '28px'];
-const NOT_YET = ['.section-header', '.settings-section-header', '.seg-btn'];   // Settings and Help only: step 2c
-test('S2b PR 2 criterion 1: the flight screens set only 13, 15, 17, 20 and 28 px; the shared names hold them', () => {
+const NOT_YET = [];   // S2c PR 4: the three rules of Settings and Help that waited (.section-header, .settings-section-header, .seg-btn) are in
+test('S2b PR 2 criterion 1, S2c PR 4: every screen sets only 13, 15, 17, 20 and 28 px; the shared names hold them', () => {
   const names = { h1: 28, h2: 28, h3: 20, 'body-lg': 20, body: 17, 'body-sm': 17, caption: 15, overline: 13 };
   for (const [n, v] of Object.entries(names)) assert.equal(css(':root', 820)[`--type-${n}`], `${v}px`, n);
   let read = 0;
@@ -77,7 +77,7 @@ test('S2b PR 2 criterion 1: the flight screens set only 13, 15, 17, 20 and 28 px
     read++; assert.ok(FIVE.includes(px(f[1], w)), `${r.sels.join(', ')} at ${w}: ${f[1]}`);
   }
   assert.ok(read > 1000, `premise: ${read} rules read`);
-  for (const file of fs.readdirSync(SRC, { recursive: true }).filter(f => f.endsWith('.html') && !['settings.html', 'styles.html'].includes(f)))
+  for (const file of fs.readdirSync(SRC, { recursive: true }).filter(f => f.endsWith('.html') && f !== 'styles.html'))
     for (const m of fs.readFileSync(path.join(SRC, file), 'utf8').matchAll(/font-size:\s*([^;"'}]+)/g))
       for (const w of [320, 1180]) assert.ok(FIVE.includes(px(m[1].trim(), w)), `${file}: ${m[0]}`);
 });
