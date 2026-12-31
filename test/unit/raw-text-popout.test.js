@@ -1,18 +1,21 @@
 'use strict';
 /**
  * Sprint 2b PR 4 (D-TBD-2a-2, D-TBD-2a-5, D-TBD-2b-14 Sketch 18, D-TBD-2b-15): a tap on a printed NOTAM or weather
- * text with a line too long for its place opens it in a bottom sheet, every printed line whole; the text box has 6 px
- * side margins. The app's own markup and its own tap listener, in a small DOM whose texts are laid out with Menlo's
- * character width (0.602 of the size). All flights, airports (X___) and texts are SYNTHETIC. All times are UTC.
+ * text with a line too long for its place opens it in a bottom sheet; the text box has 6 px side margins.
+ * S3 PR 1 (D-TBD-3-1, Sketch 2 without the switch): the sheet is the reader: the text at 15 px at every width (no
+ * shrink-to-fit), wrapping at a space; "Read all" opens every item of a group, a line between them. The app's own
+ * markup and its own tap listener, in a small DOM whose texts are laid out with Menlo's character width (0.602 of the
+ * size). All flights, airports (X___) and texts are SYNTHETIC. All times are UTC.
  *
  *   1  every kind of text opens (FlightKeys and NavBlue), with its title and its text, character for character, escaped
  *   2  the text decides: a line that does not fit in place opens, a text that fits does not, at each width
- *   3  the size: the largest at which every line is whole, at most 15 px; again when the window changes; not known: 15 px
+ *   3  the size: 15 px at every width, set by the style sheet only; the window changing changes nothing; not known: opens
+ *   3a "Read all": every item of the group in printed order, the type headings as labels, escaped; nothing else opens it
  *   4  RAW not available, an empty text and selected text open nothing
  *   5  (rule 6) a pending airport alert, its cause text, the statuses and the rows are the same after the tap
  *   6  closing: Done, a tap outside, another flight, an import; a redraw of the same flight leaves it open
  *      (a revised OFP: test/unit/ofp-revision.test.js)
- *   7  the look: the OFP Alerts sheet's classes, the grey box, the margins; an 80-character line in place at 820 px
+ *   7  the look: the OFP Alerts sheet's classes, the grey box, the margins; the reader text's style
  */
 const test   = require('node:test');
 const assert = require('node:assert/strict');
@@ -94,7 +97,7 @@ function page(app, width) {
   p.note = (target, name) => p.seen.forEach(o => { if (o.on.has(target) && o.on.get(target).attributeFilter.includes(name)) o.q.push({ target }); });
   app.sandbox.MutationObserver = class { constructor() { this.on = new Map(); this.q = []; p.seen.push(this); } observe(t, o) { this.on.set(t, o); } takeRecords() { return this.q.splice(0); } disconnect() { this.on.clear(); } };
   const root = new El(p, 'body');
-  for (const id of ['airportGrid', 'noteBody', 'emptyAirports', 'rawTextOverlay', 'rawTextTitle', 'rawTextBox', 'rawTextBody']) { p.els[id] = new El(p, id === 'rawTextBody' ? 'pre' : 'div', { id }); root.append(p.els[id]); }
+  for (const id of ['airportGrid', 'noteBody', 'emptyAirports', 'rawTextOverlay', 'rawTextTitle', 'rawTextBox', 'rawTextBody']) { p.els[id] = new El(p, 'div', { id }); root.append(p.els[id]); }
   // the text box in place, as measured in a browser: the window less 82 px on the airport card, less 74 up to 440 px
   p.room = el => (el.matches('.notam-raw-text') ? p.width - (p.width > 440 ? 82 : 74) - 2 * boxPad() : p.width - 74);
   p.rect = el => {
@@ -118,7 +121,7 @@ function page(app, width) {
   p.resize = w => { p.width = w; fire('window', 'resize', {}); };
   p.open = () => p.els.rawTextOverlay.classList.contains('open');
   p.title = () => p.els.rawTextTitle.textContent;
-  p.px = () => parseFloat(p.els.rawTextBody.style.fontSize);
+  p.shown = () => p.els.rawTextBody.children;   // the reader's items and labels
   p.texts = where => p.els[where].all().filter(e => e.tagName === 'PRE');
   p.root = root;
   return p;
@@ -181,10 +184,13 @@ test('S2b PR 4 criterion 1: every kind of printed text opens at 320, 375 and 390
       assert.ok(hits.length >= 1, `${title} at ${w}`);
       for (const el of hits) {
         p.tap(el);
-        const body = p.els.rawTextBody;
+        const body = p.els.rawTextBody, [pre] = p.shown();
         assert.equal(body.textContent, el.textContent, `${title}: the same text`);
-        assert.equal(body.innerHTML, el.innerHTML, `${title}: the same marks, escaped as in place`);
-        assert.ok(body.all().every(e => e.tagName === 'MARK'), 'no element but the waypoint marks');
+        // S3 PR 1: the reader holds one item, a copy of the shown text: the same marks, escaped as in place
+        assert.deepEqual(p.shown().map(e => [e.tagName, e.className]), [['PRE', 'raw-reader-text']], `${title}: one item`);
+        assert.equal(pre.innerHTML, el.innerHTML, `${title}: the same marks, escaped as in place`);
+        assert.ok(pre.all().every(e => e.tagName === 'MARK' || e.matches('span.raw-nb')), 'no element but the waypoint marks and the no-break groups');
+        assert.equal(pre.style.fontSize, undefined, 'no size set on it: the style sheet\'s 15 px');
         assert.equal(p.root.children.filter(e => e.style.cssText).length, 0, 'the ruler is gone');
         run(app, 'closeRawText()');
       }
@@ -205,22 +211,76 @@ test('S2b PR 4 criterion 2: the text decides: positive a line that does not fit 
   for (const n of [79, 80, 99]) assert.equal(opens(1180, n), false, `${n} at 1180`);
 });
 
-test('S2b PR 4 point 4: the text size is the largest at which the longest line is whole, at most 15 px; it fits again when the window changes; not known: 15 px', () => {
-  const { app, p } = setup({}, 375);
-  const size = (w, text) => { p.width = w; const el = new El(p, 'pre', { class: 'notam-raw-text' }); el.append(new Text(text)); app.sandbox.__el = el; run(app, "openRawText('T', __el)"); return p.px(); };
-  const want = { 320: [6.1, 6.05, 4.85], 375: [7.25, 7.2, 5.8], 390: [7.6, 7.5, 6.05], 744: [15, 14.85, 12], 820: [15, 15, 13.25] };
-  for (const [w, s] of Object.entries(want)) assert.deepEqual([79, 80, 99].map(n => size(+w, 'A\n' + line(n) + '\nB')), s, `at ${w}`);
-  assert.equal(size(375, line(53)), 10.85, 'a NOTAM of 53 characters a line'); assert.equal(size(375, line(20)), 15, 'never above 15');
-  // the window changes while it is open
-  const box = p.els.rawTextBox;
-  Object.defineProperty(box, 'scrollHeight', { get: () => p.px() * 100 });   // as high as the text is large
-  size(375, line(80)); assert.equal(box.scrollTop, 0); box.scrollTop = 360;
-  p.resize(820); assert.equal(p.px(), 15); assert.equal(Math.round(box.scrollTop), 750, 'still halfway down');
-  p.resize(320); assert.equal(p.px(), 6.05); assert.ok(p.open());
-  run(app, 'closeRawText()'); p.els.rawTextBody.style.fontSize = 'x'; p.resize(375); assert.equal(p.els.rawTextBody.style.fontSize, 'x', 'negative: closed, nothing to fit');
-  // it cannot be worked out: the tap still opens it, at 15 px, and it wraps
+// S3 PR 1 (D-TBD-3-1: no shrink-to-fit): was "the text size is the largest at which the longest line is whole, at most
+// 15 px; it fits again when the window changes". The reader now keeps 15 px at every width and nothing sets a size.
+test('S3 PR 1 criterion 5: the reader text is 15 px at every width: no size is set on it, the window changing changes nothing; the layout not known: it still opens', () => {
+  for (const w of [320, 375, 390, 744, 820, 1180]) {
+    const { app, p } = setup({}, w);
+    for (const n of [20, 53, 79, 80, 99]) {
+      const el = new El(p, 'pre', { class: 'notam-raw-text' }); el.append(new Text('A\n' + line(n) + '\nB')); app.sandbox.__el = el;
+      run(app, "openRawText('T', __el)");
+      assert.deepEqual(p.shown().map(e => [e.className, e.style.fontSize]), [['raw-reader-text', undefined]], `${n} at ${w}`);
+      assert.equal(p.els.rawTextBody.style.fontSize, undefined, `${n} at ${w}: nor on the body`);
+    }
+    p.resize(w === 320 ? 1180 : 320); assert.ok(p.open(), 'the window changes: open'); assert.equal(p.shown()[0].style.fontSize, undefined, 'and no size');
+  }
+  // the size the style sheet gives: 15 px, and no other rule (a narrow window included) gives the reader another
+  const css = HTML.slice(HTML.indexOf('<style'), HTML.indexOf('</style>'));
+  const rules = [...css.matchAll(/([^{}]*raw-reader-text[^{}]*)\{([^}]*)\}/g)].filter(m => /font-size/.test(m[2]));
+  assert.deepEqual(rules.map(m => m[2].match(/font-size:\s*([^;]+);/)[1]), ['15px']);
+  assert.ok(!/rawTextBody[^{}]*\{[^}]*font-size/.test(css.replace(rules[0][0], '')), 'no other size for the reader');
+  // it cannot be worked out: the tap still opens it, and it wraps
+  const { p } = setup({}, 375);
   p.broken = true; const el = p.texts('airportGrid')[0]; p.tap(el);
-  assert.ok(p.open()); assert.equal(p.px(), 15); assert.equal(p.els.rawTextBody.textContent, el.textContent);
+  assert.ok(p.open()); assert.equal(p.els.rawTextBody.textContent, el.textContent);
+});
+
+// ── "Read all" (S3 PR 1, D-TBD-3-2, PM reading: it always opens, with every item of the group) ──
+const fkN = (icao, id, body) => `${icao} ${id}   2026-Mar-09 09:00 - 2026-Mar-09 10:00\nCREATED:2026-Mar-01 01:23   FL: SFC - UNL\n${body}\n\n`;
+const HEAD = n => `${' '.repeat(30)}${n}\n`;
+const ITEMS = HEAD('RUNWAY') + fkN('XBBB', 'A0301/26', 'RWY 09 CLSD <WIP> & "Q"') + fkN('XBBB', 'A0302/26', 'RWY 27 CLSD')
+  + HEAD('TAXIWAY') + fkN('XBBB', 'A0303/26', 'TWY B CLSD ' + 'ABCDE FGHI '.repeat(8));
+const WX = `${' '.repeat(38)}TAF\nTAF XBBB 090900Z <X> & "Q"\n${' '.repeat(37)}METAR\nMETAR XBBB 090850Z\n${' '.repeat(38)}ATIS\nXBBB ATIS B\n`;
+function readAll(w = 375) {
+  const app = flight(), p = page(app, w); p.app = app;
+  app.sandbox.__t = { n: ITEMS, w: WX };
+  run(app, "_rawViews.apt.XBBB = { notams: __t.n, weather: __t.w, notamItems: _rawItems(__t.n), weatherParts: _rawWxParts(__t.w) }");
+  app.S.activePhase = 'enroute'; app.renderNote(); run(app, 'buildAirportCards()');
+  const btns = p.els.airportGrid.querySelectorAll('button.raw-read-all');
+  const of = lbl => btns.find(b => b.closest('.notam-group-hdr').querySelector('.notam-group-label').textContent.trim() === lbl);
+  return { app, p, btns, of, press: b => { app.sandbox.__b = b; run(app, 'openRawGroup(__b)'); } };
+}
+test('S3 PR 1 Read all: positive every item of the group, printed order, a type heading as a label, the text as printed and escaped, rows open or not; negative nothing but the button opens it, and a text with no items has none', () => {
+  for (const w of [320, 820]) {
+    const { app, p, btns, of, press } = readAll(w);
+    // one button, on the NOTAMS group: the NOTAM groups have items (Weather's sub-blocks are not items; Remarks Weather
+    // keeps its single block)
+    assert.deepEqual(btns.map(b => b.closest('.notam-group-hdr').querySelector('.notam-group-label').textContent.trim()), ['NOTAMS']);
+    assert.ok(btns.every(b => b.textContent === 'Read all'));
+    press(of('NOTAMS'));
+    assert.ok(p.open()); assert.equal(p.title(), 'XBBB · NOTAMS');
+    const shown = p.shown().map(e => [e.tagName, e.className, e.textContent]);
+    assert.deepEqual(shown.map(x => x[1]), ['raw-sub-label', 'raw-reader-text', 'raw-reader-text', 'raw-sub-label', 'raw-reader-text']);
+    assert.deepEqual(shown.filter(x => x[0] === 'SPAN').map(x => x[2]), ['RUNWAY', 'TAXIWAY']);
+    const items = shown.filter(x => x[0] === 'PRE').map(x => x[2]);
+    assert.equal(items.length, 3); ['A0301/26', 'A0302/26', 'A0303/26'].forEach((id, k) => assert.ok(items[k].startsWith(`XBBB ${id}`), id));
+    assert.ok(items[0].includes('RWY 09 CLSD <WIP> & "Q"'), 'printed characters as printed');
+    // escaped: the markup holds the entities, and no element came from the text
+    const pre = p.shown()[1];
+    assert.ok(pre.innerHTML.includes('&lt;WIP&gt; &amp; "Q"'));
+    assert.ok(pre.all().every(e => e.matches('span.raw-nb')));
+    run(app, 'closeRawText()');
+    // the weather group on the card: ATIS, METAR, TAF, each its own box under its label (D-TBD-3-6)
+    const wx = p.els.airportGrid.querySelectorAll('.notam-group').find(g => g.querySelector('.notam-group-label').textContent.trim() === 'Weather');
+    assert.deepEqual(wx.querySelectorAll('.raw-sub-label, pre.notam-raw-text').map(e => e.textContent),
+      ['ATIS', 'XBBB ATIS B\n', 'METAR', 'METAR XBBB 090850Z\n', 'TAF', 'TAF XBBB 090900Z <X> & "Q"\n']);
+    // negative: a tap on the group's header or on a row's header opens nothing
+    p.tap(of('NOTAMS').closest('.notam-group-hdr')); assert.equal(p.open(), false, 'the group header');
+    p.tap(p.els.airportGrid.querySelector('.notam-item-hdr')); assert.equal(p.open(), false, 'a row');
+  }
+  // negative: RAW not available: no Read all
+  const app = flight({ missing: true }), p = drawn(app, 375);
+  assert.equal(p.els.airportGrid.querySelectorAll('button.raw-read-all').length, 0);
 });
 
 test('S2b PR 4 criterion 2, negative: RAW not available, an empty text and selected text open nothing', () => {
@@ -290,7 +350,11 @@ test('S2b PR 4 criteria 5 and 7: the look: the OFP Alerts sheet with a title, th
   assert.match(s, /<div class="oei-sheet" onclick="event\.stopPropagation\(\)" style="max-height:70vh;display:flex;flex-direction:column;padding-left:8px;padding-right:8px">/);
   assert.match(s, /<button class="oei-cancel-btn" onclick="closeRawText\(\)" style="flex-shrink:0">Done<\/button>/);
   assert.equal(style('rawTextBox'), 'flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--fill4);border-radius:var(--r-md);padding:var(--sp2)6px;min-height:80px');
-  assert.equal(style('rawTextBody'), 'font-family:var(--font-mono);font-size:15px;line-height:1.5;color:var(--label);white-space:pre-wrap;word-break:break-all');
+  // S3 PR 1: the reader's body holds the items; their style is in the style sheet (D-TBD-3-7: --label, bold, 15 px)
+  assert.match(s, /<div id="rawTextBody"><\/div>/);
+  assert.match(HTML, /\n#rawTextBody > \.raw-reader-text \{\s*margin: 0; padding: var\(--sp2\) 0;\s*font-family: var\(--font-mono\); font-size: 15px; line-height: 1\.5; font-weight: 700;\s*color: var\(--label\); white-space: pre-wrap; overflow-wrap: anywhere;\s*\}/);
+  assert.match(HTML, /\n#rawTextBody > \.raw-reader-text \+ \.raw-reader-text \{ border-top: 1px solid var\(--line\); \}/, 'a line between the items');
+  assert.ok(!/word-break: break-all/.test(HTML.match(/\n\.notam-raw-text \{[^}]*\}/)[0]), 'no break inside a word');
   assert.equal(s.replace(/<[^>]+>/g, ' ').trim(), 'Done', 'no other text');
   assert.equal(boxPad(), 6); assert.equal((HTML.match(/^\s*\.notam-raw-text \{/gm) || []).length, 1, 'at every width');
   assert.match(HTML, /\n\.notam-raw-text, \[id\^="enr-notam-"\] > pre \{ cursor: pointer; \}/, 'Safari sends the tap');

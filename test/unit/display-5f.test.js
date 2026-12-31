@@ -71,6 +71,7 @@ const { findFixtures, readManifest, importFixture, importItems, fakePdfjs } = re
 const { MODULES } = require('../../build/build');
 const { NOT_BUILT_IN } = require('../lib/not-built-in');
 const { HTML_V14, mainSort } = require('../lib/f158-oracle');   // F-158 PR 2: the pins of main, on the oracle build
+const { s3Main } = require('../lib/s3-main');   // S3 PR 1: main's printed-text markup put back (marks only)
 const S5 = require('../lib/fk-synth');
 
 const ROOT     = path.resolve(__dirname, '..', '..');
@@ -653,7 +654,7 @@ fixtureTest('TC-182-050 D118: the NavBlue screens (30 packages, 406 screens, raw
   // screen must still be main's, byte for byte, so nothing else of this build changes a NavBlue screen.
   let n = 0;
   for (const fx of nbFixtures()) {
-    const imp = await importFixture(fx, FIX, { html: HTML_V14() }), app = mainSort(imp.app);
+    const imp = await importFixture(fx, FIX, { html: HTML_V14() }), app = s3Main(mainSort(imp.app));   // S3 PR 1: test/lib/s3-main.js
     const got = { pre: sha(app.renderPreflightPhase()), enr: sha(app.renderEnroutePhase()), des: sha(run(app, 'renderDescentPhase()')), notes: sha(run(app, 'renderNotesSection()')) };
     for (const a of app.getAllAirports()) {
       got['card:' + a.icao] = sha(run(app, `(function(){const d=airportData[${J(a.icao)}]||{notams:'',weather:''};const a=getAllAirports().find(x=>x.icao===${J(a.icao)});return renderAptIssues(evalAirport(a.icao,a.eta,d.notams,d.weather,a.wxWindow,a.role,S.acftType))})()`)

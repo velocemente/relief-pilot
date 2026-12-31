@@ -306,7 +306,7 @@ function _natCardTrack() {
 
 // ── Enroute RAW groups (step 5e-2 display PR 2; FlightKeys PDF import only) ─────
 // O-104, O-112, D64, D71: one collapsed group per printed FIR block of the NOTAM Briefing, labelled
-// "FIR XXXX NOTAMs", its text as printed; the Company items FlightKeys keys to that FIR follow in their
+// "FIR XXXX NOTAMs", its text as printed, one row per NOTAM (S3 PR 1); the Company items FlightKeys keys to that FIR follow in their
 // own collapsed group "Company NOTAMs" directly after it (O-131), never inside it.
 // D76: one collapsed group per Hazard Briefing FIR block that prints a product,
 // never in weather or E-WINS. O-180 (step 5f display): a FIR NOTAMs, Company NOTAMs or FIR Hazards group
@@ -321,9 +321,10 @@ function renderEnrouteRaw() {
   let h = '';
   (ix.fir || []).forEach((b, k) => {
     const vb = v && Array.isArray(v.fir) ? v.fir[k] : null;
-    h += renderRawGroup(`FIR ${b.code || b.name} NOTAMs`, _rawBody(vb ? vb.raw : null), b.open === true);
-    // O-131: the Company items keyed to this FIR, their own collapsed group directly after it (D71).
-    if (b.company) h += renderRawGroup('Company NOTAMs', vb ? vb.company.map(t => _rawBody(t)).join('') : _rawBody(null), b.companyOpen === true);
+    // S3 PR 1 (D-TBD-3-2, D-TBD-3-3): one row per NOTAM, cut from the printed FIR text (S3-F1); "Read all" opens the reader.
+    h += renderRawGroup(`FIR ${b.code || b.name} NOTAMs`, vb ? _rawItemsBody(vb.raw, vb.items) : _rawBody(null), b.open === true, !!vb);
+    // O-131: the Company items keyed to this FIR, their own collapsed group directly after it (D71); a row each.
+    if (b.company) h += renderRawGroup('Company NOTAMs', vb ? vb.company.map((t, j) => _rawItemsBody(t, (vb.companyItems || [])[j])).join('') : _rawBody(null), b.companyOpen === true, !!vb);
   });
   (ix.haz || []).forEach((z, k) => {
     const vz = v && Array.isArray(v.haz) ? v.haz[k] : null;

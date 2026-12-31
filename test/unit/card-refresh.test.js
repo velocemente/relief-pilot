@@ -37,6 +37,7 @@ const path   = require('path');
 const { loadApp } = require('../harness');
 const { peek } = require('../lib/app-path');
 const { HTML_V14 } = require('../lib/f158-oracle');   // F-158 PR 2: main's digest, on the oracle build
+const { s3Main } = require('../lib/s3-main');           // S3 PR 1: main's printed-text markup put back (marks only)
 
 const run = (app, code) => vm.runInContext(code, app.sandbox);
 const unEsc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
@@ -381,6 +382,7 @@ test('TC-198-020 DEF-TBD-4-1 negative: an airport with no OFP window: the rows a
   // F-158 PR 2: main's digest, on the oracle build (the frozen NOTAM v1.14.0: one row for RWY 10/28 CLSD, as on main);
   // the same typing on this build gives the closure a row under each runway end (f158-app.test.js).
   const { app, pg } = flight(Object.fromEntries(noWin.map(a => [a.icao, { weather: WX.green(a.icao) }])), HTML_V14());
+  s3Main(app);   // S3 PR 1: the NOTAM text under a row gains .raw-nb marks only (D-TBD-3-1; test/unit/s3-reader.test.js)
   const out = [];
   for (const a of noWin) {
     const i = a.icao;

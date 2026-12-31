@@ -924,7 +924,10 @@ test('TC-171-104 D61: the airport card shows the flag on the NOTAM\'s own row, w
   assert.ok(flagged.includes('<span class="notam-item-label">DATE NOT READABLE – CHECK NOTAM — '), 'the flag on the NOTAM row');
   assert.ok(!plain.includes('DATE NOT READABLE'), 'NEGATIVE: no flag on a readable NOTAM');
   // Same elements, classes and order: only the text differs (no new element, no layout change).
-  const skeleton = h => h.replace(/>[^<]*</g, '><').replace(/>[^<]*$/, '>');
+  // S3 PR 1 (D-TBD-3-1): the .raw-nb marks in the text under the row (a date with its time on one line) are marks, not
+  // elements of the row: taken out first (test/lib/s3-main.js)
+  const { unNb } = require('../lib/s3-main');
+  const skeleton = h => unNb(h).replace(/>[^<]*</g, '><').replace(/>[^<]*$/, '>');
   assert.equal(skeleton(flagged), skeleton(plain), 'the same markup as an unflagged row');
   assert.ok(!flagged.includes('<B>'), 'escaped');
   // The NavBlue twin is rendered the same way.

@@ -46,6 +46,7 @@ const crypto = require('crypto');
 const { loadApp } = require('../harness');
 const { importFixture, readManifest, requireFixtures, peek } = require('../lib/app-path');
 const { HTML_V14 } = require('../lib/f158-oracle');   // F-158 PR 2: main's pins (TC-198-014) on the oracle build
+const { s3Main } = require('../lib/s3-main');   // S3 PR 1: main's printed-text markup put back for the pins (marks only)
 
 const run = (app, code) => vm.runInContext(code, app.sandbox);
 const hm  = s => parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(2), 10);
@@ -646,6 +647,7 @@ async function lfRun(c, html) {
     atNoon(app, fx.date);   // the clock the diagnosis used: the package's date at 12:00Z
     app = (await importFixture(fx, dir, { app })).app;
   }
+  if (html) s3Main(app);   // S3 PR 1: the NOTAM text under a row gains .raw-nb marks only (test/unit/s3-reader.test.js)
   const pg = page(app);
   app.switchFlightTab('airports');
   const out0 = app.S.outZ, off0 = addHM(app.S.outZ, Number(app.S.taxiMins) || 0);

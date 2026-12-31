@@ -27,6 +27,7 @@ const test   = require('node:test');
 const assert = require('node:assert/strict');
 const vm     = require('vm');
 const { loadApp } = require('../harness');
+const { unNb } = require('../lib/s3-main');   // S3 PR 1: the .raw-nb marks of a printed text (not text)
 const { fakePdfjs, peek, readManifest, requireFixtures, importFixture } = require('../lib/app-path');
 const S5 = require('../lib/fk-synth');
 
@@ -299,7 +300,9 @@ test('F158-APP-06 point 4: every row opens the NOTAM\'s own full text, escaped; 
   const c = card(app, 'ZZFB');
   assert.deepEqual(c.groups, ['RWY 06L', 'RWY 06R']);
   assert.equal(c.texts.length, 2, 'a text under each row');
-  for (const t of c.texts) assert.equal(t.text, esc(raw.trim()), 'the NOTAM\'s own full text, escaped');
+  // S3 PR 1 (D-TBD-3-1): the text with its .raw-nb marks (U/S on one line); the text itself is the NOTAM's, escaped
+  for (const t of c.texts) assert.equal(unNb(t.text), esc(raw.trim()), 'the NOTAM\'s own full text, escaped');
+  for (const t of c.texts) assert.ok(t.text.includes('<span class="raw-nb">U/S</span>'), 'U/S kept on one line');
   assert.ok(!/<WIP>/.test(c.html), 'no markup from the NOTAM');
   assert.equal(status(app, 'ZZFB').issues.filter(i => i.notam).length, 1, 'one NOTAM: one issue');
   // a sub-group: one NOTAM with two approach rows under one runway is (1); two NOTAMs are (2)
