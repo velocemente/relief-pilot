@@ -51,7 +51,7 @@ const run = (app, code) => vm.runInContext(code, app.sandbox);
 const hm  = s => parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(2), 10);
 const addHM = (hhmm, mins) => { const t = ((hm(hhmm) + mins) % 1440 + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + String(t % 60).padStart(2, '0'); };
 const unEsc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
-const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+const sha = s => crypto.createHash('sha256').update(s.replace(/<wbr>/g, '')).digest('hex');   // S2-F44 (S2-Q9 A): the <wbr> break points in row labels are not text; the pins of main are compared without them
 // Sprint 2c: the status mark takes its colour from the card's class (st-g / st-y / st-r / st-u). With main's inline colour
 // of that status put back, the card must still give main's digest.
 // So too the curfew row (D-TBD-2c-9): the time's colour, which must be the word's, is taken off and main's line is put back.

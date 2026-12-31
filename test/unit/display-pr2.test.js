@@ -782,7 +782,7 @@ fixtureTest('TC-177-034 esc() on every RAW and remark text (synthetic markup)', 
 
 // ══ TC-177-040 / 041 NavBlue unchanged, labels ═══════════════════════════════════
 
-const sha16 = s => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 16);
+const sha16 = s => crypto.createHash('sha256').update(String(s).replace(/<wbr>/g, '')).digest('hex').slice(0, 16);   // S2-F44 (S2-Q9 A): the <wbr> break points in row labels are not text; the pins of main are compared without them
 fixtureTest('TC-177-040 NavBlue screens (30) byte-identical to main; OFP Alerts unchanged (D92)', async () => {
   // F-158 PR 2: main's pins, on the oracle build (the frozen NOTAM v1.14.0 and main's NOTES sort; see TC-182-050)
   for (const fx of nbFixtures()) {

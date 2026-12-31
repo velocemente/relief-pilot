@@ -100,7 +100,7 @@ const FIR_OPEN = { L02: ['PAZA'], L03: ['PAZA'], L06: ['LIRR', 'LIBB'], L09: ['P
   L16: ['PAZA'], L18: ['PAZA'], L19: ['PAZA'], L20: ['PAZA'] };   // TC-181-011: the 24 volcanic items, by FIR
 const HAZ_OPEN = { L15: ['WAAF'] };
 
-const sha    = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+const sha    = s => crypto.createHash('sha256').update(String(s).replace(/<wbr>/g, '')).digest('hex');   // S2-F44 (S2-Q9 A): the <wbr> break points in row labels are not text; the pins of main are compared without them
 const plain  = x => JSON.parse(JSON.stringify(x));
 const J      = JSON.stringify;
 const run    = (app, expr) => vm.runInContext(expr, app.sandbox);

@@ -408,6 +408,12 @@ function toggleNotamItem(hdrEl) {
   if (chev) chev.classList.toggle('open', opening);
 }
 
+// S2-F44 (S2-Q9 A): a long list in a row label goes on to the next line only after a comma or slash, so a
+// taxiway name is never split (A1,A2,C14 → A1,<wbr>A2,<wbr>C14). Only before a letter: 1,000 · 18/36 · 1/2 keep
+// their lines. Takes text that esc() has already made safe; <wbr> is not text, so the label reads the same
+// (also as the pop-out's title). overflow-wrap on .notam-item-label stays the fallback for a name too long for a line.
+const _lblBreaks = h => h.replace(/([,/])(?=[A-Za-z])/g, '$1<wbr>');
+
 // ── NOTAM group renderer ──────────────────────────────────────────────────
 // Renders rwyGroups Map (from evalNotams) as collapsible runway/taxiway rows.
 // Each group collapses to show individual NOTAM items.
@@ -456,7 +462,7 @@ function renderNotamGroups(rwyGroups, cause) {
   // ── Item renderer (shared for all levels) ────────────────────────────
   function _renderItem(item, extraStyle) {
     const ic  = item.level === 'red' ? 'r' : 'y';
-    const lbl = esc(item.rowLabel || item.label || '');
+    const lbl = _lblBreaks(esc(item.rowLabel || item.label || ''));
     const raw = (item.notamRaw || '').trim();
     const open = _isCause(item);
     let h = `<div class="notam-item"${extraStyle ? ` style="${extraStyle}"` : ''}>`;
@@ -590,7 +596,7 @@ function renderAptIssues(status, cause) {
   // Item renderer — mirrors _renderItem inside renderNotamGroups
   function _renderSidStarItem(item) {
     const ic  = item.level === 'red' ? 'r' : 'y';
-    const lbl = esc(item.rowLabel || item.label || '');
+    const lbl = _lblBreaks(esc(item.rowLabel || item.label || ''));
     const raw = (item.notamRaw || '').trim();
     const open = !!(raw && keys && keys.has(_aptNotamKey(item.notamRaw)));
     let ih = `<div class="notam-item">`;

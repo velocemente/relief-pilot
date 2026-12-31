@@ -9,6 +9,8 @@
  * Part 3: S2-F39 (rule 6, airport NOTAM): a row label too long for its line goes on to the next line, in every row with
  *         that class (airport cards, Company Remarks, NOTES, Enroute); a label that fits keeps its lines. Measured in a
  *         browser on the 56 packages for the PR; here the rule itself, so that the test fails if it is taken out.
+ * S2-F44 (S2-Q9 A, rule 6): in a NOTAM row label a long list goes on to the next line only after a comma or slash, so a
+ *         taxiway name is never split; esc() comes first, the label's text stays the same, overflow-wrap stays the fallback.
  *
  * The rules are read from the built index.html. All texts are the app's own; airports (XXX_), NOTAM
  * numbers and taxiway names are SYNTHETIC. All times are UTC.
@@ -145,7 +147,49 @@ test('S2c PR 4 part 3 (S2-F39, rule 6): a long row label goes on to the next lin
   const LIST = 'TWY Q1,Q2,Q3-Q10,R1,R2,R3,R4,R5,R6,R7,R11,R12,R13,R14,R15,S1 CLSD';
   const N = `- XXXD A0001/26 08MAR0000-10MAR2359\n${LIST}\n- XXXD A0002/26 08MAR0000-10MAR2359\nTWY K CLSD\n`;
   const h = run(`renderAptIssues(evalAirport('XXXD', '1500', ${JSON.stringify(N)}, '', null, 'DEST', S.acftType), null)`);
-  const labels = [...h.matchAll(/<span class="notam-item-label">([^<]*)<\/span>/g)].map(m => m[1]);
+  const labels = [...h.matchAll(/<span class="notam-item-label">((?:[^<]|<wbr>)*)<\/span>/g)].map(m => m[1].replace(/<wbr>/g, ''));   // S2-F44 break points are not text
   assert.ok(labels.includes(LIST), 'the whole list, every taxiway, in a label of that class');
   assert.ok(labels.includes('TWY K CLSD'), 'a short label in the same class');
+});
+
+// ══ S2-F44 (S2-Q9 A) ══════════════════════════════════════════════════════════
+// Both row renderers: _renderItem (runway, taxiway and general groups) and _renderSidStarItem (SIDs, STARs).
+function rowLabels(rows) {
+  const app = loadApp();
+  const run = code => vm.runInContext(code, app.sandbox);
+  run(`globalThis.__rows = ${JSON.stringify(rows)}`);
+  const h = run(`renderAptIssues({ starIssues: __rows, rwyGroups: new Map([['TAXIWAYS', { rwy: null, groupType: 'taxiway', label: '', items: __rows }]]) }, null)`);
+  const labels = [...h.matchAll(/<span class="notam-item-label">([\s\S]*?)<\/span>/g)].map(m => m[1]);
+  assert.equal(labels.length, rows.length * 2, 'premise: every row is drawn by both renderers');
+  return { star: labels.slice(0, rows.length), twy: labels.slice(rows.length), esc: s => run(`esc(${JSON.stringify(s)})`) };
+}
+const row = rowLabel => ({ level: 'yellow', rowLabel, notamRaw: '- XXXD A0001/26 08MAR0000-10MAR2359\n' + rowLabel });
+test('S2c PR 4 (S2-F44, S2-Q9 A, rule 6): a long list may go on to the next line after each comma and each slash', () => {
+  const LIST = 'TWY Q1,Q2,Q3-Q10,R1,R12,R13,S1A,T CLSD', SLASH = 'TWY K/L/M1 CLSD';
+  const { star, twy } = rowLabels([row(LIST), row(SLASH)]);
+  for (const l of [star, twy]) {
+    assert.equal(l[0], 'TWY Q1,<wbr>Q2,<wbr>Q3-Q10,<wbr>R1,<wbr>R12,<wbr>R13,<wbr>S1A,<wbr>T CLSD', 'a break point after every comma');
+    assert.equal(l[1], 'TWY K/<wbr>L/<wbr>M1 CLSD', 'a break point after every slash');
+  }
+});
+test('S2c PR 4 (S2-F44): NEGATIVE: no break inside a name; a short label is unchanged; HTML characters stay escaped', () => {
+  const LIST = 'TWY Q1,Q2,Q3-Q10,R1,R12,R13,S1A,T CLSD', SHORT = 'TWY K CLSD', NUM = 'RWY 18/36 CLSD 1,000FT 1/2SM', HTML_ = 'TWY A,<B>&C/D,"E" CLSD';
+  const { star, twy, esc } = rowLabels([row(LIST), row(SHORT), row(NUM), row(HTML_)]);
+  for (const l of [star, twy]) {
+    // every break point follows a comma or slash and comes before a letter: never inside a name
+    for (const lbl of l) for (const m of lbl.matchAll(/<wbr>/g)) {
+      assert.ok(/[,/]$/.test(lbl.slice(0, m.index)), `a break point follows a comma or slash: ${lbl}`);
+      assert.ok(/^[A-Za-z]/.test(lbl.slice(m.index + 5)), `a break point comes before the next name: ${lbl}`);
+    }
+    // the names between the break points are the names of the list, whole
+    assert.deepEqual(l[0].replace(/^TWY | CLSD$/g, '').split(/(?<=[,/])<wbr>/).map(n => n.replace(/[,/]$/, '')), ['Q1', 'Q2', 'Q3-Q10', 'R1', 'R12', 'R13', 'S1A', 'T']);
+    // a short label, and numbers with a comma or slash, are drawn as before
+    assert.equal(l[1], SHORT);
+    assert.equal(l[2], esc(NUM), 'no break point in 18/36, 1,000 or 1/2');
+    // esc() first: the characters stay escaped, no break point lands in an entity, the text is the same
+    assert.equal(l[3], 'TWY A,&lt;B&gt;&amp;C/<wbr>D,&quot;E&quot; CLSD');
+    assert.ok(!/<(?!wbr>)/.test(l[3]), 'no markup but the break points');
+    // the label reads the same without the break points (also the pop-out title, which reads its text)
+    l.forEach((lbl, i) => assert.equal(lbl.replace(/<wbr>/g, ''), esc([LIST, SHORT, NUM, HTML_][i])));
+  }
 });

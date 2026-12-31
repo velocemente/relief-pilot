@@ -736,7 +736,7 @@ fixtureTest('TC-176-071 D67b negatives: no added row changes a card colour or is
     const h = app.renderAptIssues(on);
     for (const x of all.filter(y => `${y.pkg} ${y.icao} ${y.role}` === key)) {
       const lbl = app.sandbox.esc(x.item.rowLabel);
-      assert.ok(h.includes(`<span class="notam-item-label">${lbl}</span>`), `${key} ${x.id}: a row`);
+      assert.ok(h.replace(/<wbr>/g, '').includes(`<span class="notam-item-label">${lbl}</span>`), `${key} ${x.id}: a row`);   // S2-F44: break points are not text
     }
     assert.ok(app.renderAptIssues(off).length < h.length);
   }

@@ -44,7 +44,7 @@ let _man = null;
 const manifest = () => (_man = _man || readManifest(FIX));
 const fkFixtures = () => manifest().fixtures.filter(f => f.format === 'flightkeys');
 const nbFixtures = () => manifest().fixtures.filter(f => f.format !== 'flightkeys');
-const sha16 = s => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 16);
+const sha16 = s => crypto.createHash('sha256').update(String(s).replace(/<wbr>/g, '')).digest('hex').slice(0, 16);   // S2-F44 (S2-Q9 A): the <wbr> break points in row labels are not text; the pins of main are compared without them
 
 // A card with the given opsNotes body, remark rows and CAT II/III rows (synthetic).
 function card(body, remarks, cat) {

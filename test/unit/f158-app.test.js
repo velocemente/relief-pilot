@@ -88,7 +88,7 @@ function card(app, icao) {
   const h = app.renderAptIssues(status(app, icao));
   const out = [];
   const re = /<span class="notam-group-label">([^<]*)<\/span>|<span class="notam-dot (r|y)"><\/span><span class="notam-item-label"( style="font-weight:600")?>([^<]*)<\/span>|<pre class="notam-raw-text"( hidden)?>([\s\S]*?)<\/pre>/g;
-  for (const m of h.matchAll(re)) {
+  for (const m of h.replace(/<wbr>/g, '').matchAll(re)) {   // S2-F44: the break points in row labels are not text
     if (m[1] !== undefined) out.push({ g: m[1] });
     else if (m[4] !== undefined) out.push(m[3] ? { sub: m[4] } : { row: m[4], lvl: m[2] === 'r' ? 'red' : 'yellow' });
     else out.push({ text: m[6], open: !m[5] });
