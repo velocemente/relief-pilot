@@ -660,9 +660,11 @@ body {
   border-radius: var(--r-md); padding: var(--sp3) var(--sp4);
   font-size: 15px; display: none; line-height: 1.5;
 }
-.import-toast.info { background: var(--tint-bg); color: var(--tint); }
-.import-toast.ok   { background: var(--sys-green-bg); color: var(--sys-green); }
-.import-toast.err  { background: var(--sys-red-bg); color: var(--sys-red); }
+.import-toast.info { background: linear-gradient(var(--tint-bg), var(--tint-bg)), var(--sys-bg2); color: var(--tint); }   /* a solid ground in its colour */
+.import-toast.ok   { background: linear-gradient(var(--sys-green-bg), var(--sys-green-bg)), var(--sys-bg2); color: var(--sys-green); }
+.import-toast.err  { background: linear-gradient(var(--sys-red-bg), var(--sys-red-bg)), var(--sys-bg2); color: var(--sys-red); }
+/* The short message on any screen: 24 px above the bottom, inside the safe area (its place: src/settings.html) */
+#globalToast { font-weight: 600; box-shadow: 0 4px 16px rgba(18,37,75,.22); }
 
 /* ── SW Update Banner ─────────────────────────────────
    Shown only when a new Service Worker activates.
@@ -9109,7 +9111,7 @@ function deleteFlight(id) {
   // Block deletion if FCIR/ASAP is active — must be turned off first
 
   if (_fcirActive) {
-    showToast('Turn off FCIR/ASAP toggle before deleting this flight.', 'error');
+    showToast('err', 'Turn off FCIR/ASAP toggle before deleting this flight.');
     return;
   }
   putFlights(getFlights().filter(f => f.id !== id));
@@ -18238,7 +18240,7 @@ function toggleCrewMember(idx) {
   const activeCount = S.crewMembers.filter(
     m => m.role !== 'JS' && m.role !== 'DH' && m.active !== false).length;
   if (c.active !== false && activeCount <= 3) {
-    showToast('Minimum 3 operating crew required', 'info'); return;
+    showToast('info', 'Minimum 3 operating crew required'); return;
   }
   c.active = (c.active === false) ? true : false;
   S.crewVerified = false; _crewCountSync(); saveFlight(); renderNote();
@@ -18273,7 +18275,7 @@ function removeManualCrew(idx) {
 }
 function copyInflightRestLog() {
   const data = calcInflightRest();
-  if (!data) { showToast('No schedule to copy', 'info'); return; }
+  if (!data) { showToast('info', 'No schedule to copy'); return; }
   const fmtZ   = hhmm => hhmm ? `${hhmm.slice(0,2)}:${hhmm.slice(2,4)}Z` : '——';
   const fmtDur = mins  => `${Math.floor(mins/60)}h ${String(mins%60).padStart(2,'0')}m`;
   const lines = [
@@ -21560,7 +21562,7 @@ function loadPdfJs() {
 </script>
 
 <!-- Global toast (visible on any screen) -->
-<div id="globalToast" class="import-toast" style="display:none;position:fixed;bottom:calc(var(--sab)+20px);left:50%;transform:translateX(-50%);z-index:9999;min-width:260px;text-align:center"></div>
+<div id="globalToast" class="import-toast" style="display:none;position:fixed;bottom:calc(var(--sab) + 24px);left:50%;transform:translateX(-50%);z-index:9999;min-width:260px;text-align:center"></div>
 
 <!-- SW Update Banner — shown only when a new Service Worker activates.
      Never appears offline: SW activation requires a network fetch of sw.js. -->

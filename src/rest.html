@@ -369,7 +369,7 @@ function toggleCrewMember(idx) {
   const activeCount = S.crewMembers.filter(
     m => m.role !== 'JS' && m.role !== 'DH' && m.active !== false).length;
   if (c.active !== false && activeCount <= 3) {
-    showToast('Minimum 3 operating crew required', 'info'); return;
+    showToast('info', 'Minimum 3 operating crew required'); return;
   }
   c.active = (c.active === false) ? true : false;
   S.crewVerified = false; _crewCountSync(); saveFlight(); renderNote();
@@ -404,7 +404,7 @@ function removeManualCrew(idx) {
 }
 function copyInflightRestLog() {
   const data = calcInflightRest();
-  if (!data) { showToast('No schedule to copy', 'info'); return; }
+  if (!data) { showToast('info', 'No schedule to copy'); return; }
   const fmtZ   = hhmm => hhmm ? `${hhmm.slice(0,2)}:${hhmm.slice(2,4)}Z` : '——';
   const fmtDur = mins  => `${Math.floor(mins/60)}h ${String(mins%60).padStart(2,'0')}m`;
   const lines = [

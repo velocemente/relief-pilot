@@ -63,7 +63,7 @@ function deleteFlight(id) {
   // Block deletion if FCIR/ASAP is active — must be turned off first
 
   if (_fcirActive) {
-    showToast('Turn off FCIR/ASAP toggle before deleting this flight.', 'error');
+    showToast('err', 'Turn off FCIR/ASAP toggle before deleting this flight.');
     return;
   }
   putFlights(getFlights().filter(f => f.id !== id));
