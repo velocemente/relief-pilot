@@ -834,7 +834,7 @@ test('TC-171-101 F1 + D61: each unreadable / impossible header date, directly af
   console.log(`TC-171-101: ${UNREADABLE_FORMS.length} unreadable + ${IMPOSSIBLE_FORMS.length} impossible header-date forms, ${points} evaluations: two items each, the second shown and flagged at every one, the first unchanged`);
 });
 
-test('TC-171-102 D61: an impossible / unreadable date with a readable schedule is shown outside the schedule, flagged; a readable date with a schedule is unchanged', () => {
+test('TC-171-102 D61: an impossible / unreadable date with a readable schedule is shown outside the schedule, flagged; a readable date with a schedule is unchanged', (tc) => {
   const at = (t, eta, date = D0, dep = hm('0700')) => M.evalNotams([t], 'DEST', hm(eta), null, date, dep).issues.find(i => i.notamRaw === t) || null;
   // POSITIVE (D61): the schedule says 0800-1000; at 1500Z (outside it) the NOTAM is still shown, flagged.
   const bad = [
@@ -855,7 +855,10 @@ test('TC-171-102 D61: an impossible / unreadable date with a readable schedule i
     assert.equal(M.xNW_standalone(t, D0), null, `${what}: no window`);
     for (const eta of ['1500', '0300', '2200', '0900']) assert.ok(FLAGGED(at(t, eta)), `${what}: shown at ${eta}Z, flagged`);
     assert.ok(FLAGGED(at(t, '1500', '2026-11-20')), `${what}: shown on another day, flagged`);
+    // Given no flight date, the ruleset reads the computer's date, so the test sets it here.
+    tc.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 10, 4) });
     assert.ok(FLAGGED(M.evalNotams([t], 'ORIG', null, null, null, null).issues[0]), `${what}: no ETA, no flight date: shown, flagged`);
+    tc.mock.timers.reset();
   }
   // NEGATIVE: a readable date with the same schedules → the schedule still applies; no flag.
   const good = [
