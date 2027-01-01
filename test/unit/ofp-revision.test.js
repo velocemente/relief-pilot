@@ -62,6 +62,8 @@
  *   TC-199-125  item 5 PR 3, the change list end to end: positive a route remark removed (L23) = one alert removed;
  *               negative the same alerts: no OFP Alerts line; the new list saved with the flight
  *   TC-198-060  F-120: a block entry made through the edit box (S.blockFuelEntered) is reset by a revision (D-TBD-6-8)
+ *   TC-198-084  S3 PR 3 (D-TBD-6-8): a revised OFP drops every reader highlight, from S and the save, and the three kept
+ *               things stay; negative an ordinary reopen of the same flight keeps them (the same items)
  *
  * Every revised package is SYNTHETIC: a fixture's positioned items, copied and changed in memory only (never written):
  * the release title number, the "Revision:" line, the TLR number and the one printed value under test. Expected values
@@ -1491,4 +1493,27 @@ test('TC-199-125 the change list end to end (L23): positive the route remark rem
   assert.equal(env.app.S.ofpRevision, '8.0'); assert.deepStrictEqual(alertCodes(env), ['CURFEW-UNCERTAIN']);
   assert.deepStrictEqual(alertRows(env).map(r => r[1]), ['removed']);
   assert.deepStrictEqual(groupIn(els, 'Remarks').filter(l => l[0] === 'OFP Alerts').map(l => l.slice(1)), [['—', '1 removed']]);
+});
+
+// ══ TC-198-084 S3 PR 3: highlights and a revised OFP ═══════════════════════════════════════════════════════════
+test('TC-198-084 S3 PR 3 (D-TBD-6-8): a revised OFP drops every reader highlight (S and the save), the three kept things stay; negative a reopen keeps them', async () => {
+  const env = await opened(doc('L09'), 'old');
+  Object.assign(env.app.S, KEEP);
+  // two highlights made as the reader makes them: the first characters of an airport's first NOTAM and weather items
+  vm.runInContext(`(function () {
+    const bs = _hlBlocks().filter(b => b.g === 'N' || b.g === 'W').slice(0, 2);
+    S.highlights = bs.map(b => { const it = b.items[0], t = b.text.slice(it.at, it.at + 6);
+      return { b: b.b, g: b.g, k: it.k, id: it.id, s: 0, e: 6, n: it.end - it.at, h: _hlCheckNo(t), c: 'blue' }; });
+    saveFlight();
+  })()`, env.app.sandbox);
+  assert.equal(read(env, 'S.highlights.filter(x => _hlItem(x)).length'), 2, 'premise: two highlights on their items');
+  // negative: the same flight opened again: kept
+  env.app.loadFlight(clone(env.app.getFlights()[0])); await settle();
+  assert.equal(clone(env.app.S.highlights).length, 2, 'a reopen keeps them');
+  const r = await revise(env, bump(doc('L09'), 7), 'new');
+  assert.equal(r.ok, true, 'accepted');
+  assert.equal(env.app.S.highlights, undefined, 'none in S');
+  assert.equal(env.app.getFlights()[0].state.highlights, undefined, 'none in the save');
+  assert.equal(env.app.getFlights().length, 1);
+  for (const k of Object.keys(KEEP)) assert.deepStrictEqual(env.app.S[k], KEEP[k], `${k} kept`);
 });

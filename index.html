@@ -1699,6 +1699,29 @@ body {
 .raw-back { flex-shrink: 0; align-self: flex-start; padding: 0 6px; }
 .raw-back[hidden] { display: none; }
 #rawTextBody > .raw-reader-text.raw-reader-mark { outline: 2px solid var(--edge); outline-offset: 2px; border-radius: 2px; }
+/* S3 PR 3 (D-TBD-3-5, Sketch 6): a highlight in the reader, dark text on its colour in light and dark (10.8:1 or more) */
+.raw-hl { color: #1c1c1e; border-radius: 2px; cursor: pointer; }
+.raw-hl-yellow { background: #FFEE58; }
+.raw-hl-blue   { background: #A8D4FF; }
+.raw-hl-violet { background: #DCC4FF; }
+.raw-hl-teal   { background: #8FE3DC; }
+/* S3 PR 3 (D-TBD-3-8, Sketch 8): the dark callout above a selection or a highlight, in light and dark; 44 px targets */
+.raw-hl-bar {
+  position: fixed; top: 8px; left: 8px; z-index: 210; display: flex; align-items: center; padding: 0 4px;
+  background: #1c1c1e; color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.raw-hl-bar[hidden] { display: none; }
+.raw-hl-bar > button {
+  background: none; border: none; color: #fff; font-family: inherit; font-size: 15px;
+  min-height: 44px; padding: 0 14px; cursor: pointer;
+}
+.raw-hl-sep { width: 1px; align-self: stretch; margin: 10px 0; background: rgba(255,255,255,0.35); }
+.raw-hl-bar > .raw-hl-dot { width: 44px; padding: 0; }
+.raw-hl-dot > span { display: block; width: 26px; height: 26px; margin: 0 auto; border-radius: 50%; }
+.raw-hl-dot.on > span { box-shadow: 0 0 0 2px #1c1c1e, 0 0 0 4px #fff; }
+.raw-hl-bar > .raw-hl-done { padding: 0 6px 0 10px; }
+.raw-hl-done > span { display: block; padding: 5px 14px; border-radius: 999px; background: rgba(255,255,255,0.2); font-weight: 600; }
 .notam-chev {
   width: 9px; height: 14px; flex-shrink: 0; color: var(--label3);
   transition: transform 0.18s var(--spring);
@@ -2809,6 +2832,9 @@ body {
     </div>
     <button class="oei-cancel-btn" onclick="closeRawText()" style="flex-shrink:0">Done</button>
   </div>
+  <!-- S3 PR 3 (D-TBD-3-8, Sketch 8): the dark callout over a selection or a highlight: "Copy | Highlight", the colour
+       picker with "Done", or "Remove" (_hlOpen) -->
+  <div class="raw-hl-bar" id="rawHlBar" onclick="event.stopPropagation()" hidden></div>
 </div>
 
 <!-- D-TBD-6-15 / -16: the question before a revised OFP loads (_ofpReviseAsk); No or a tap outside: not loaded -->
@@ -8712,6 +8738,7 @@ function resetStateForNewFlight() {
   delete S.ofpRevision;   // Item 6 PR 2: the printed revision (FlightKeys), set only when the parser returns one
   delete S.ofpRevisionChanges;   // Item 6 PR 2: the revision's change list, set only by the revised-OFP path
   delete S.gpsFiled;   // F-158 point 8: GPS filed (field 10a), set by parseOFP() only when field 10a is read
+  delete S.highlights;   // S3 PR 3 (D-TBD-3-5): the reader's highlights, set only while there is one; a revised OFP drops them (D-TBD-6-8)
   airportData = {};
   pdfRawText = '';
   pdfPages = null;
@@ -9257,6 +9284,7 @@ function _ofpRederive(buf, seq) {
       else if (_ofpTextIsFlightKeys(fullText)) { try { r = _ofpParse(fullText, pages); } catch (e) { r = null; } }
       if (S.rawIndex) {
         _rawViews = r && Array.isArray(r.firRaw) ? _ofpRawViews(r) : { missing: true };
+        _hlCheck();   // S3 PR 3 (scoping §2.6): a highlight whose printed item changed is dropped from the save
         _ofpTexts = r && Array.isArray(r.firRaw) ? _ofpRemarkTexts(r, _ofpAdvisories(r)) : { missing: true };
       } else if (_ofpTextsFlagged()) _ofpTexts = { missing: true };   // O-184: nothing to rebuild them from
       _ofpPills = r && Array.isArray(r.firRaw) ? _ofpBookmarkPills(r.sections, r.volcanicAsh) : null;
@@ -19970,19 +19998,35 @@ function _rawBody(text) {
 // character for character. A / before a digit (09/27) gives a browser no break.
 const _RAW_NB_GROUP = /\d{4}-[A-Za-z]{3}-\d{1,2}[ \t]+\d{1,2}:\d{2}|UFN[ \t]*\([ \t]*EST[ \t]+[^)\n]*\)/g;
 const _RAW_NB_INSIDE = w => /[-\u2010\u2011](?=\S)|\/(?=[^\d\s])|[ \t]|.[([{]/.test(w) || /[?!|\u2012-\u2015]/.test(w.slice(0, -1));
-function _rawHtml(text) {
+// S3 PR 3 (scoping R2): marks (optional), the highlights to draw: [{ a, z, i, c }], the characters a..z of the text in
+// colour c, highlight i (S.highlights); a later one is drawn over an earlier. Each marked piece is its own span, esc() on
+// each piece; without marks the HTML is as before.
+function _rawHtml(text, marks) {
   const s = String(text || '');
   const held = new Set();   // the spaces inside a date with its time or a UFN(EST …)
   s.replace(_RAW_NB_GROUP, (m, at) => { for (let k = 0; k < m.length; k++) if (m[k] === ' ' || m[k] === '\t') held.add(at + k); return m; });
   const gap = k => /\s/.test(s[k]) && !held.has(k);
+  const on = Array.isArray(marks) && marks.length ? new Array(s.length).fill(null) : null;
+  if (on) marks.forEach(m => { for (let k = Math.max(0, m.a); k < Math.min(s.length, m.z); k++) on[k] = m; });
+  const put = (a, z) => {
+    if (!on) return esc(s.slice(a, z));
+    let h = '';
+    for (let k = a; k < z;) {
+      let j = k + 1;
+      while (j < z && on[j] === on[k]) j++;
+      h += on[k] ? `<span class="raw-hl raw-hl-${on[k].c}" data-hl="${on[k].i}">${esc(s.slice(k, j))}</span>` : esc(s.slice(k, j));
+      k = j;
+    }
+    return h;
+  };
   let h = '', k = 0;
   while (k < s.length) {
     let j = k;
-    if (gap(k)) { while (j < s.length && gap(j)) j++; h += esc(s.slice(k, j)); }
+    if (gap(k)) { while (j < s.length && gap(j)) j++; h += put(k, j); }
     else {
       while (j < s.length && !gap(j)) j++;
       const w = s.slice(k, j);
-      h += _RAW_NB_INSIDE(w) ? `<span class="raw-nb">${esc(w)}</span>` : esc(w);
+      h += _RAW_NB_INSIDE(w) ? `<span class="raw-nb">${put(k, j)}</span>` : put(k, j);
     }
     k = j;
   }
@@ -20084,6 +20128,7 @@ function _rawReaderText(el) {
 function _rawReaderOpen(title, nodes) {
   document.getElementById('rawTextBack').setAttribute('hidden', '');
   _rawBackRow = null;
+  _hlClose(); _hlMap = new Map();
   document.getElementById('rawTextTitle').textContent = title;
   document.getElementById('rawTextBody').replaceChildren(...nodes);
   document.getElementById('rawTextOverlay').classList.add('open');
@@ -20091,16 +20136,20 @@ function _rawReaderOpen(title, nodes) {
   _rawTextSeq = _loadSeq;
 }
 // title: plain text; el: the shown element.
+// S3 PR 3: its highlights drawn (_hlBind), if the text is a printed item's.
 function openRawText(title, el) {
-  _rawReaderOpen(title, [_rawReaderText(el)]);
+  const pre = _rawReaderText(el);
+  _rawReaderOpen(title, [pre]);
+  _hlBind([[pre, _hlSegOfCard(el)]]);
 }
 // "Read all" (btn, in the group's header): every item of the group, in printed order, with the printed type headings
 // as their labels; the items' texts are the ones on the card (open or not), copied.
 function openRawGroup(btn) {
   const hdr = btn.closest('.notam-group-hdr'), body = hdr ? hdr.nextElementSibling : null;
   if (!body) return;
+  const pairs = [];
   const nodes = Array.from(body.querySelectorAll('.raw-sub-label, pre.notam-raw-text'), n => {
-    if (n.classList.contains('notam-raw-text')) return _rawReaderText(n);
+    if (n.classList.contains('notam-raw-text')) { const pre = _rawReaderText(n); pairs.push([pre, _hlSegOfCard(n)]); return pre; }
     const lbl = document.createElement('span');
     lbl.className = 'raw-sub-label';
     lbl.textContent = n.textContent;
@@ -20109,9 +20158,11 @@ function openRawGroup(btn) {
   if (!nodes.length) return;
   const card = hdr.closest('.apt-card'), lbl = hdr.querySelector('.notam-group-label');
   _rawReaderOpen([card ? card.id.replace(/^apc-/, '') : '', lbl ? lbl.textContent.trim() : ''].filter(Boolean).join(' \u00b7 '), nodes);
+  _hlBind(pairs);
 }
 function closeRawText(e) {
   if (e && e.target !== document.getElementById('rawTextOverlay')) return;
+  _hlClose(); _hlMap = new Map();
   document.getElementById('rawTextOverlay').classList.remove('open');
   document.getElementById('rawTextBody').replaceChildren();
   document.getElementById('rawTextBack').setAttribute('hidden', '');
@@ -20148,6 +20199,7 @@ function openAptRaw(el, kind, k) {
   box.innerHTML = _aptRawHtml(icao, kind);
   if (!box.childNodes.length) return;
   _rawReaderOpen(`${icao} \u00b7 ${kind === 'W' ? 'Weather' : 'NOTAMS'}`, Array.from(box.childNodes));
+  _hlBind(_hlAptPairs(icao, kind));
   if (k === undefined) return;
   const item = Array.from(document.getElementById('rawTextBody').children).find(n => n.getAttribute('data-k') === String(k));
   if (!item) return;
@@ -20233,6 +20285,298 @@ document.addEventListener('click', e => {
   if (!el.textContent.trim() || el.textContent === _RAW_MISSING || _rawTextFitsInPlace(el)) return;
   openRawText(_rawTextTitle(el), el);
 });
+
+// ── S3 PR 3: Highlight and Copy in the reader (D-TBD-3-5, D-TBD-3-8, Sketches 8 and 6; scoping §2.6, R2 to R5) ─────
+// A highlight belongs to one printed item and is drawn wherever the reader shows that item; cards show none. It is
+// saved with the flight (S.highlights, only while there is one: saveFlight keeps it, resetStateForNewFlight drops it,
+// and with it a revised OFP, D-TBD-6-8) as a position and a colour, never as text (D107, R3): { b: the airport or FIR
+// code; g: the group ('N' an airport's NOTAMs, 'W' its weather, 'F<n>' / 'C<n>' the FIR / Company NOTAMs of printed FIR
+// block n); k: the item's number in the block; id: its NOTAM ID (a weather part: its sub-heading; a piece with none:
+// ''); s, e: start and end in the item; n: the item's length; h: a check number of the highlighted characters; c: the
+// colour }. At every read of the PDF the item must still be there as it was (_hlItem), else the highlight is dropped
+// from the save and drawn nowhere (_hlCheck); the PDF missing: kept, not drawn (R4).
+const _HL_COLOURS = ['yellow', 'blue', 'violet', 'teal'];
+// FNV-1a, 32 bits: a number, not text (R3).
+function _hlCheckNo(t) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0;
+  return h;
+}
+// The printed blocks of the open flight (_rawViews, in memory only): [{ b, nm, g, text, items: [{ k, id, at, end }] }]
+// (an item is text.slice(at, end); a printed type heading is none; a text the cut cannot read is one item, k 0). The
+// views not read yet, or the PDF missing: null.
+let _hlBlocksOf = null, _hlBlocksAre = null;
+function _hlBlocks() {
+  const v = _rawViews;
+  if (!v || v.missing || !v.apt) return null;
+  if (_hlBlocksOf === v) return _hlBlocksAre;
+  const cut = (text, list, at0 = 0, k0 = 0) => (Array.isArray(list)
+    ? list.map((x, k) => ({ k: k0 + k, id: x.kind === 'item' ? String(x.id) : '', at: at0 + x.at, end: at0 + x.end, head: x.kind === 'head' })).filter(x => !x.head)
+    : [{ k: k0, id: '', at: at0, end: at0 + text.length }]);
+  const out = [];
+  Object.keys(v.apt).forEach(icao => {
+    const a = v.apt[icao];
+    if (String(a.notams || '').trim()) out.push({ b: icao, g: 'N', text: a.notams, items: cut(a.notams, a.notamItems) });
+    if (String(a.weather || '').trim()) {
+      const parts = Array.isArray(a.weatherParts) ? a.weatherParts.map((p, k) => ({ k, id: String(p.head), at: p.body, end: p.end })) : cut(a.weather, null);
+      out.push({ b: icao, g: 'W', text: a.weather, items: parts });
+    }
+  });
+  (Array.isArray(v.fir) ? v.fir : []).forEach((f, n) => {
+    const raw = String(f.raw || ''), co = Array.isArray(f.company) ? f.company : [];
+    out.push({ b: String(f.code || ''), nm: String(f.name || ''), g: `F${n}`, text: raw, items: cut(raw, f.items) });
+    if (!co.length) return;
+    const items = [];
+    let at = 0, k = 0;
+    co.forEach((t, j) => {
+      const list = (f.companyItems || [])[j];
+      items.push(...cut(t, list, at, k));
+      k += Array.isArray(list) ? list.length : 1; at += t.length;
+    });
+    out.push({ b: String(f.code || ''), nm: String(f.name || ''), g: `C${n}`, text: co.join(''), items });
+  });
+  _hlBlocksOf = v; _hlBlocksAre = out;
+  return out;
+}
+// A saved highlight's block and item, if the item is there as it was: its number, ID and length, and the check number of
+// its highlighted characters; else (or the views not read) null.
+function _hlItem(x) {
+  const blocks = _hlBlocks();
+  if (!blocks || !x || typeof x !== 'object' || !_HL_COLOURS.includes(x.c)) return null;
+  const blk = blocks.find(bk => bk.b === x.b && bk.g === x.g), it = blk ? blk.items.find(i => i.k === x.k) : null;
+  if (!it || it.id !== x.id || it.end - it.at !== x.n) return null;
+  if (!Number.isInteger(x.s) || !Number.isInteger(x.e) || x.s < 0 || x.s >= x.e || x.e > x.n) return null;
+  return _hlCheckNo(blk.text.slice(it.at + x.s, it.at + x.e)) === x.h ? { blk, it } : null;
+}
+function _hlSet(list) { if (list.length) S.highlights = list; else delete S.highlights; }
+// Called at every read of the PDF (_ofpRederive): a highlight whose item changed is dropped from the save.
+function _hlCheck() {
+  if (!Array.isArray(S.highlights) || !_hlBlocks()) return;
+  const kept = S.highlights.filter(x => _hlItem(x));
+  if (kept.length === S.highlights.length) return;
+  _hlSet(kept);
+  saveFlight();
+}
+// Where a text in the reader is in its printed block: { blk, base, lo, hi }: its characters lo..hi are the block's
+// base + lo .. base + hi. A text from a card (el: openRawText, openRawGroup): an evaluated row's the printed item whose
+// text it is (_rawRowItem, never by its ID alone); on Enroute by its group (the FIR by its label, a Company group by the
+// FIR group before it) and its place in it, when the group's texts are that block's items, in order, in one block only;
+// an Other briefing airport's the airport's whole printed block. Any other text (Remarks Weather, hazards, NavBlue): null.
+function _hlSegOfCard(el) {
+  const blocks = _hlBlocks();
+  if (!blocks || !el || !el.closest) return null;
+  const t = el.textContent;
+  const card = el.closest('.apt-card');
+  if (card) {
+    const icao = card.id.replace(/^apc-/, ''), k = _rawRowItem(icao, t);
+    const blk = blocks.find(x => x.b === icao && x.g === 'N'), it = blk && k >= 0 ? blk.items.find(i => i.k === k) : null;
+    if (!it) return null;
+    const lead = s => s.length - s.trimStart().length, lo = lead(t);
+    return { blk, base: it.at + lead(blk.text.slice(it.at, it.end)) - lo, lo, hi: lo + t.trim().length };
+  }
+  const grp = el.closest('.notam-group'), lb = grp ? grp.querySelector('.notam-group-label') : null;
+  const label = lb ? lb.textContent.trim() : '';
+  if (label === 'Other briefing airports') {
+    const row = el.closest('.notam-item'), il = row ? row.querySelector('.notam-item-label') : null, icao = il ? il.textContent.trim() : '';
+    const hits = blocks.filter(x => x.b === icao && (x.g === 'N' || x.g === 'W') && x.text === t);
+    return hits.length === 1 ? { blk: hits[0], base: 0, lo: 0, hi: t.length } : null;
+  }
+  let fir = label.match(/^FIR (.*) NOTAMs$/), kind = 'F';
+  if (!fir && label === 'Company NOTAMs') {
+    const prev = grp.previousElementSibling, pl = prev ? prev.querySelector('.notam-group-label') : null;
+    fir = pl ? pl.textContent.trim().match(/^FIR (.*) NOTAMs$/) : null; kind = 'C';
+  }
+  if (!fir) return null;
+  const pres = Array.from(grp.querySelectorAll('pre.notam-raw-text')), at = pres.indexOf(el);
+  const hits = blocks.filter(x => x.g[0] === kind && (x.b || x.nm) === fir[1] && x.items.length === pres.length
+    && x.items.every((it, i) => x.text.slice(it.at, it.end) === pres[i].textContent));
+  if (hits.length !== 1 || at < 0) return null;
+  const it = hits[0].items[at];
+  return { blk: hits[0], base: it.at, lo: 0, hi: it.end - it.at };
+}
+// An airport's Weather or NOTAMS in the reader (openAptRaw): each text is its block's next item, as _aptRawHtml draws them.
+function _hlAptPairs(icao, kind) {
+  const blk = (_hlBlocks() || []).find(x => x.b === icao && x.g === (kind === 'W' ? 'W' : 'N'));
+  const pres = Array.from(document.getElementById('rawTextBody').children).filter(n => n.classList.contains('raw-reader-text'));
+  if (!blk || pres.length !== blk.items.length) return [];
+  return pres.map((p, i) => [p, p.textContent === blk.text.slice(blk.items[i].at, blk.items[i].end)
+    ? { blk, base: blk.items[i].at, lo: 0, hi: blk.items[i].end - blk.items[i].at } : null]);
+}
+// The reader's texts whose items are known (_hlMap: the text's element -> where it is) and their highlights drawn.
+let _hlMap = new Map();
+function _hlBind(pairs) {
+  _hlMap = new Map();
+  pairs.forEach(([pre, seg]) => {
+    if (pre && seg) _hlMap.set(pre, { ...seg, text: pre.textContent, orig: Array.from(pre.childNodes, n => n.cloneNode(true)), drawn: false });
+  });
+  _hlDraw();
+}
+function _hlDraw() {
+  const list = Array.isArray(S.highlights) ? S.highlights : [];
+  _hlMap.forEach((seg, pre) => {
+    const marks = [];
+    list.forEach((x, i) => {
+      const r = _hlItem(x);
+      if (!r || r.blk.b !== seg.blk.b || r.blk.g !== seg.blk.g) return;
+      const a = Math.max(r.it.at + x.s - seg.base, seg.lo), z = Math.min(r.it.at + x.e - seg.base, seg.hi);
+      if (a < z) marks.push({ a, z, i, c: x.c });
+    });
+    if (marks.length) { pre.innerHTML = _rawHtml(seg.text, marks); seg.drawn = true; }
+    else if (seg.drawn) { pre.replaceChildren(...seg.orig.map(n => n.cloneNode(true))); seg.drawn = false; }
+  });
+}
+// The selection in the reader: { text: its characters as shown (the text nodes from its start to its end, as a Range
+// reads them: the .raw-nb marks add none), marks: the highlights it would make, one per printed item it covers (only its
+// characters that are in a text whose item is known; an item it covers with nothing but spaces: none), rect }; none: null.
+function _hlSelection() {
+  let sel = null;
+  try { sel = window.getSelection(); } catch (e) { sel = null; }
+  const body = document.getElementById('rawTextBody');
+  if (!sel || sel.isCollapsed || !sel.rangeCount || !body) return null;
+  const r = sel.getRangeAt(0), pos = new Map();
+  let n = 0;
+  const walk = x => { const a = n; if (x.nodeType === 3) n += x.textContent.length; else Array.from(x.childNodes).forEach(walk); pos.set(x, [a, n]); };
+  Array.from(body.childNodes).forEach(walk);
+  pos.set(body, [0, n]);
+  const point = (c, o, out) => {
+    if (!pos.has(c)) return out;
+    if (c.nodeType === 3) return pos.get(c)[0] + o;
+    return o < c.childNodes.length ? pos.get(c.childNodes[o])[0] : pos.get(c)[1];
+  };
+  if (!pos.has(r.startContainer) && !pos.has(r.endContainer)) return null;
+  const a = point(r.startContainer, r.startOffset, 0), z = point(r.endContainer, r.endOffset, n);
+  if (!(a < z)) return null;
+  const marks = [];
+  Array.from(body.children).forEach(pre => {
+    const seg = _hlMap.get(pre), p = pos.get(pre);
+    if (!seg || !p) return;
+    const A = seg.base + Math.max(Math.max(a, p[0]) - p[0], seg.lo), Z = seg.base + Math.min(Math.min(z, p[1]) - p[0], seg.hi);
+    seg.blk.items.forEach(it => {
+      const f = Math.max(A, it.at), t = Math.min(Z, it.end), s = seg.blk.text.slice(f, t);
+      if (f < t && s.trim()) marks.push({ b: seg.blk.b, g: seg.blk.g, k: it.k, id: it.id, s: f - it.at, e: t - it.at, n: it.end - it.at, h: _hlCheckNo(s) });
+    });
+  });
+  let rect = null;
+  try { rect = r.getBoundingClientRect(); } catch (e) { rect = null; }
+  return { text: body.textContent.slice(a, z), marks, rect };
+}
+// The dark callout over the reader (#rawHlBar, Sketch 8): 'sel' "Copy | Highlight" (Copy alone where the selection is in
+// no printed item); 'pick' the four colours and "Done"; 'rm' "Remove". One at a time; a tap anywhere else closes it
+// and does nothing else (_hlDown): the mark stays as shown and the reader stays open.
+let _hlMode = null, _hlSel = null, _hlPick = null, _hlRm = null, _hlBarDown = false, _hlSwallow = false;
+function _hlBarHtml(mode) {
+  if (mode === 'rm') return '<button onclick="_hlRemove(event)">Remove</button>';
+  if (mode === 'pick') {
+    const on = _hlPick && _hlPick[0] ? _hlPick[0].c : 'yellow';
+    return _HL_COLOURS.map(c => `<button class="raw-hl-dot${c === on ? ' on' : ''}" aria-label="${c[0].toUpperCase()}${c.slice(1)}" aria-pressed="${c === on}" onclick="_hlColour(event,'${c}')"><span class="raw-hl-${c}"></span></button>`).join('')
+      + '<button class="raw-hl-done" onclick="_hlClose()"><span>Done</span></button>';
+  }
+  return '<button onclick="_hlCopy(event)">Copy</button>'
+    + (_hlSel && _hlSel.marks.length ? '<span class="raw-hl-sep"></span><button onclick="_hlMark(event)">Highlight</button>' : '');
+}
+// Above rect (the selection or the mark) so the text stays in view; below it when there is no room above.
+function _hlOpen(mode, rect) {
+  const bar = document.getElementById('rawHlBar');
+  if (!bar) return;
+  _hlMode = mode;
+  bar.innerHTML = _hlBarHtml(mode);
+  bar.removeAttribute('hidden');
+  try {
+    if (!rect) return;
+    const w = bar.offsetWidth, h = bar.offsetHeight;
+    const top = rect.top - h - 8 >= 8 ? rect.top - h - 8 : rect.bottom + 8;
+    bar.style.top = `${Math.round(top)}px`;
+    bar.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - w - 8, rect.left + rect.width / 2 - w / 2)))}px`;
+  } catch (e) { /* where the style sheet puts it */ }
+}
+function _hlClose() {
+  const bar = document.getElementById('rawHlBar');
+  if (bar) { bar.setAttribute('hidden', ''); bar.replaceChildren(); }
+  _hlMode = null; _hlSel = null; _hlPick = null; _hlRm = null; _hlBarDown = false;
+}
+// a: a selection in the reader shows the callout; the selection gone (not by a tap on the callout) closes it.
+function _hlSelChange() {
+  if (_rawTextSeq === null || _hlMode === 'pick' || _hlMode === 'rm') return;
+  const s = _hlSelection();
+  if (!s) { if (_hlMode === 'sel' && !_hlBarDown) _hlClose(); return; }
+  _hlSel = s;
+  _hlOpen('sel', s.rect);
+}
+// Copy (R5): the selected characters as shown, only in the tap on Copy; the callout closes; refused: nothing else.
+function _hlCopy(e) {
+  if (!e || e.type !== 'click' || _hlMode !== 'sel' || !_hlSel) return;
+  const t = _hlSel.text;
+  _hlClose();
+  try {
+    const p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : null;
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch (err) { /* refused: nothing else */ }
+}
+// b: Highlight: one highlight per printed item, yellow at once (D-TBD-3-8, whatever colour was chosen last), saved; the
+// selection ends and the picker opens with yellow chosen.
+function _hlMark(e) {
+  if (!e || e.type !== 'click' || _hlMode !== 'sel' || !_hlSel || !_hlSel.marks.length) return;
+  const add = _hlSel.marks.map(m => ({ ...m, c: 'yellow' })), rect = _hlSel.rect;
+  _hlSet([...(Array.isArray(S.highlights) ? S.highlights : []), ...add]);
+  saveFlight();
+  _hlDraw();
+  try { window.getSelection().removeAllRanges(); } catch (err) { /* the selection stays */ }
+  _hlSel = null; _hlPick = add;
+  _hlOpen('pick', rect);
+}
+// c: a colour: the marks change at once and are saved; the picker stays open.
+function _hlColour(e, c) {
+  if (!e || _hlMode !== 'pick' || !_hlPick || !_HL_COLOURS.includes(c)) return;
+  _hlPick.forEach(x => { x.c = c; });
+  saveFlight();
+  _hlDraw();
+  const bar = document.getElementById('rawHlBar');
+  if (bar) bar.innerHTML = _hlBarHtml('pick');
+}
+// A tap on a highlight (no selection, no callout open): "Remove" over it; Remove takes it off the text and out of the save.
+function _hlTap(e) {
+  if (_rawTextSeq === null || _hlMode) return;
+  const m = e && e.target && e.target.closest ? e.target.closest('.raw-hl') : null;
+  const pre = m ? m.closest('.raw-reader-text') : null;
+  if (!m || !pre || !_hlMap.has(pre)) return;
+  let sel = null;
+  try { sel = window.getSelection(); } catch (err) { sel = null; }
+  if (sel && !sel.isCollapsed) return;
+  const x = (Array.isArray(S.highlights) ? S.highlights : [])[Number(m.getAttribute('data-hl'))];
+  if (!x) return;
+  _hlRm = x;
+  let rect = null;
+  try { rect = m.getBoundingClientRect(); } catch (err) { rect = null; }
+  _hlOpen('rm', rect);
+}
+function _hlRemove(e) {
+  if (!e || _hlMode !== 'rm' || !_hlRm) return;
+  const x = _hlRm;
+  _hlSet((Array.isArray(S.highlights) ? S.highlights : []).filter(y => y !== x));
+  saveFlight();
+  _hlDraw();
+  _hlClose();
+}
+// d and a: with the callout open, a finger down anywhere else closes it, and that tap does nothing else (the reader
+// stays open); on the callout it keeps it (the selection may end under the finger). In the capture phase, before the
+// sheet's own onclick stops the tap (a tap on a highlight, _hlTap, too).
+function _hlDown(e) {
+  const bar = document.getElementById('rawHlBar');
+  _hlSwallow = false; _hlBarDown = false;
+  if (!_hlMode || !bar) return;
+  if (e && e.target && e.target.closest && e.target.closest('.raw-hl-bar')) { _hlBarDown = true; return; }
+  _hlClose();
+  _hlSwallow = true;
+}
+function _hlClickGuard(e) {
+  if (!_hlSwallow) return;
+  _hlSwallow = false;
+  if (e) { if (e.stopImmediatePropagation) e.stopImmediatePropagation(); e.stopPropagation(); e.preventDefault(); }
+}
+document.addEventListener('pointerdown', _hlDown, true);
+document.addEventListener('click', _hlClickGuard, true);
+document.addEventListener('click', _hlTap, true);
+document.addEventListener('selectionchange', _hlSelChange);
 function buildAirportCards() {
   _aptAlertTextsDrop();   // D-TBD-4-6 (Q67 B): a redraw leaves no alert text to close
   const grid = document.getElementById('airportGrid');

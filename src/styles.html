@@ -1699,6 +1699,29 @@ body {
 .raw-back { flex-shrink: 0; align-self: flex-start; padding: 0 6px; }
 .raw-back[hidden] { display: none; }
 #rawTextBody > .raw-reader-text.raw-reader-mark { outline: 2px solid var(--edge); outline-offset: 2px; border-radius: 2px; }
+/* S3 PR 3 (D-TBD-3-5, Sketch 6): a highlight in the reader, dark text on its colour in light and dark (10.8:1 or more) */
+.raw-hl { color: #1c1c1e; border-radius: 2px; cursor: pointer; }
+.raw-hl-yellow { background: #FFEE58; }
+.raw-hl-blue   { background: #A8D4FF; }
+.raw-hl-violet { background: #DCC4FF; }
+.raw-hl-teal   { background: #8FE3DC; }
+/* S3 PR 3 (D-TBD-3-8, Sketch 8): the dark callout above a selection or a highlight, in light and dark; 44 px targets */
+.raw-hl-bar {
+  position: fixed; top: 8px; left: 8px; z-index: 210; display: flex; align-items: center; padding: 0 4px;
+  background: #1c1c1e; color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.raw-hl-bar[hidden] { display: none; }
+.raw-hl-bar > button {
+  background: none; border: none; color: #fff; font-family: inherit; font-size: 15px;
+  min-height: 44px; padding: 0 14px; cursor: pointer;
+}
+.raw-hl-sep { width: 1px; align-self: stretch; margin: 10px 0; background: rgba(255,255,255,0.35); }
+.raw-hl-bar > .raw-hl-dot { width: 44px; padding: 0; }
+.raw-hl-dot > span { display: block; width: 26px; height: 26px; margin: 0 auto; border-radius: 50%; }
+.raw-hl-dot.on > span { box-shadow: 0 0 0 2px #1c1c1e, 0 0 0 4px #fff; }
+.raw-hl-bar > .raw-hl-done { padding: 0 6px 0 10px; }
+.raw-hl-done > span { display: block; padding: 5px 14px; border-radius: 999px; background: rgba(255,255,255,0.2); font-weight: 600; }
 .notam-chev {
   width: 9px; height: 14px; flex-shrink: 0; color: var(--label3);
   transition: transform 0.18s var(--spring);

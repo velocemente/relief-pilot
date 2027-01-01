@@ -176,6 +176,7 @@ function _ofpRederive(buf, seq) {
       else if (_ofpTextIsFlightKeys(fullText)) { try { r = _ofpParse(fullText, pages); } catch (e) { r = null; } }
       if (S.rawIndex) {
         _rawViews = r && Array.isArray(r.firRaw) ? _ofpRawViews(r) : { missing: true };
+        _hlCheck();   // S3 PR 3 (scoping §2.6): a highlight whose printed item changed is dropped from the save
         _ofpTexts = r && Array.isArray(r.firRaw) ? _ofpRemarkTexts(r, _ofpAdvisories(r)) : { missing: true };
       } else if (_ofpTextsFlagged()) _ofpTexts = { missing: true };   // O-184: nothing to rebuild them from
       _ofpPills = r && Array.isArray(r.firRaw) ? _ofpBookmarkPills(r.sections, r.volcanicAsh) : null;
