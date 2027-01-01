@@ -1659,15 +1659,36 @@ body {
 .notam-item-label {   /* S2-F39: a label too long for its line (a taxiway list without spaces) goes on to the next line */
   flex: 1; font-size: 15px; color: var(--label); line-height: 1.4; overflow-wrap: anywhere;
 }
-.notam-raw-text {
-  font-family: var(--font-mono); font-size: var(--type-caption); line-height: 1.5;
-  color: var(--label2); white-space: pre-wrap; word-break: break-all;
+.notam-raw-text {   /* S3 PR 1 (D-TBD-3-7 style 3): full-strength colour, bold; lines break at a space only (D-TBD-3-1) */
+  font-family: var(--font-mono); font-size: var(--type-caption); line-height: 1.5; font-weight: 700;
+  color: var(--label); white-space: pre-wrap; overflow-wrap: anywhere;
   background: var(--well); border-radius: var(--r-md);
   padding: var(--sp2) 6px; margin: 2px 0 var(--sp2);   /* D-TBD-2b-15: a line of 80 characters stands on one line at 820 px */
 }
 .notam-group-body .notam-raw-text { margin-left: -22px; }   /* the full width of the card */
-/* The printed texts that open the pop-out (openRawText); Safari sends their taps to the page only with this */
+/* The printed texts that open the reader (openRawText); Safari sends their taps to the page only with this */
 .notam-raw-text, [id^="enr-notam-"] > pre { cursor: pointer; }
+/* S3 PR 1 (D-TBD-3-1): a word, a date with its time or a UFN(EST …) of a printed text (_rawHtml) goes to the next line
+   whole; one longer than the whole line breaks at its edge, never cut off */
+.raw-nb { display: inline-block; max-width: 100%; white-space: pre-wrap; word-break: break-all; }
+/* S3 PR 1 (Sketches 1, 3): a printed type heading or weather sub-heading as a small label above its rows or box */
+.raw-sub-label {
+  display: block; font-size: 13px; font-weight: 600; color: var(--label2);
+  letter-spacing: 0.05em; padding: var(--sp2) 0 var(--sp1);
+}
+/* S3 PR 1 (Sketch 1 mark 4): "Read all" beside a NOTAM group's label */
+.raw-read-all {
+  background: none; border: none; color: var(--tint); font-size: 15px; font-family: inherit;
+  min-height: 44px; padding: 0 var(--sp2); cursor: pointer;
+}
+/* S3 PR 1 (D-TBD-3-1, D-TBD-3-7): the reader's text, 15 px at every width, a line between the items */
+#rawTextBody > .raw-reader-text {
+  margin: 0; padding: var(--sp2) 0;
+  font-family: var(--font-mono); font-size: 15px; line-height: 1.5; font-weight: 700;
+  color: var(--label); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+#rawTextBody > .raw-reader-text + .raw-reader-text { border-top: 1px solid var(--line); }
+#rawTextBody > .raw-sub-label:first-child { padding-top: 0; }
 .notam-chev {
   width: 9px; height: 14px; flex-shrink: 0; color: var(--label3);
   transition: transform 0.18s var(--spring);
@@ -2762,7 +2783,9 @@ body {
   </div>
 </div>
 
-<!-- D-TBD-2b-14 (Sketch 18): a printed text as printed, every line whole (opened by a tap on the text: openRawText) -->
+<!-- S3 PR 1 (D-TBD-3-1, Sketch 2 without the switch): the reader, full width: a printed text, or "Read all" a group's
+     items with a line between them, 15 px, wrapping at a space; it scrolls, the title and Done stay in view
+     (openRawText, openRawGroup; was the pop-out of D-TBD-2b-14) -->
 <div class="oei-overlay" id="rawTextOverlay" onclick="closeRawText(event)">
   <div class="oei-sheet" onclick="event.stopPropagation()" style="max-height:70vh;display:flex;flex-direction:column;padding-left:8px;padding-right:8px">
     <div class="oei-sheet-title" id="rawTextTitle" style="flex-shrink:0;padding-left:6px;padding-right:6px;overflow-wrap:anywhere"></div>
@@ -2770,9 +2793,7 @@ body {
       style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
              background:var(--fill4);border-radius:var(--r-md);
              padding:var(--sp2) 6px;min-height:80px">
-      <pre id="rawTextBody"
-        style="font-family:var(--font-mono);font-size:15px;line-height:1.5;
-               color:var(--label);white-space:pre-wrap;word-break:break-all"></pre>
+      <div id="rawTextBody"></div>
     </div>
     <button class="oei-cancel-btn" onclick="closeRawText()" style="flex-shrink:0">Done</button>
   </div>
@@ -16123,19 +16144,78 @@ function _ofpRawViews(result) {
     const a = ad[icao] || {};
     const n = typeof a.notamsRaw === 'string' ? a.notamsRaw : '';
     const w = typeof a.weatherRaw === 'string' ? a.weatherRaw : '';
-    if (n.trim() || w.trim()) apt[icao] = { notams: n, weather: w };
+    if (n.trim() || w.trim()) apt[icao] = { notams: n, weather: w, notamItems: _rawItems(n), weatherParts: _rawWxParts(w) };
   });
   const fn = Array.isArray(result.firNotams) ? result.firNotams : [];
   const fir = (Array.isArray(result.firRaw) ? result.firRaw : []).map((b, k) => {
     // firNotams and firRaw both hold one record per printed block, in printed order (contract 2.4).
     const blk = fn[k] && fn[k].code === b.code ? fn[k] : null;
     const company = blk ? (blk.items || []).filter(i => i && i.origin === 'COMPANY' && i.text).map(i => String(i.text)) : [];
-    return { code: String(b.code || ''), name: String(b.name || ''), raw: String(b.raw || ''), company };
+    const raw = String(b.raw || '');
+    // S3 PR 1 (D-TBD-3-3, S3-F1): the FIR items are cut from the printed FIR text, never from the parser's list.
+    return { code: String(b.code || ''), name: String(b.name || ''), raw, company,
+             items: _rawItems(raw), companyItems: company.map(t => _rawItems(t)) };
   });
   // at: the block's index in hazards (the advisory rules' hazard index, O-180)
   const haz = (Array.isArray(result.hazards) ? result.hazards : []).map((z, at) => ({ z, at })).filter(({ z }) => z && !z.empty && z.text)
     .map(({ z, at }) => ({ code: String(z.code || ''), name: String(z.name || ''), text: String(z.text), at }));
   return { apt, fir, haz };
+}
+// S3 PR 1 (D-TBD-3-2, D43, S3-F5): the limits of the items of a printed NOTAM text, in printed order, by the NOTAM
+// ruleset's own cut (_splitNotams: at each item header and around each type heading). Kept in _rawViews only, never
+// saved (D107). Each limit: { at, end } (the text is text.slice(at, end); laid end to end they give the whole text back,
+// character for character) and kind: 'head' (a printed type heading: head, its words), 'item' (a NOTAM: id, and line,
+// its first printed text line) or 'text' (a piece with no ID, shown as printed). No item with an ID (the printed
+// "no active NOTAMs" box) or a cut that does not give the text back: null, the text is shown whole, as before.
+function _rawItems(text) {
+  const t = String(text || '');
+  if (!t.trim()) return null;
+  const pieces = _splitNotams(t);
+  const out = [];
+  let at = 0;
+  for (const p of pieces) {
+    const k = t.indexOf(p, at);
+    if (k < 0 || t.slice(at, k).trim()) return null;
+    const lines = p.split('\n').filter(l => l.trim());
+    const end = k + p.length;
+    if (lines.length && lines.every(l => NotamRules._fkTypeHeading(l))) {
+      out.push({ at, end, kind: 'head', head: lines.map(l => l.trim()).join(' ') });
+    } else {
+      const h = NotamRules._fkHeader(p);
+      out.push(h && h.id ? { at, end, kind: 'item', id: h.id, line: _rawFirstLine(p, h) } : { at, end, kind: 'text' });
+    }
+    at = end;
+  }
+  if (!out.length || !out.some(x => x.kind === 'item')) return null;
+  out[out.length - 1].end = t.length;   // blank lines after the last piece stay with it
+  return out;
+}
+// The first printed text line of an item: the first line after its header rows, its SCHEDULE: cell and a SUBJECT:
+// line (Company NOTAMs); none: ''.
+function _rawFirstLine(piece, h) {
+  const lines = piece.split('\n');
+  let k = Math.max(...h.headerRows, ...(h.scheduleRows || [])) + 1;
+  while (k < lines.length && (!lines[k].trim() || /^[ \t]*SUBJECT:/.test(lines[k]))) k++;
+  return k < lines.length ? lines[k].trim() : '';
+}
+// S3 PR 1 (D-TBD-3-6, D65 amended for display only): a printed weather block as its sub-blocks, each { head, at, body,
+// end } from its printed sub-heading (TAF, METAR, ATIS: a centred line, at) and the reports under it (body) to the next
+// sub-heading, in the order of operation (ATIS,
+// METAR, TAF; the printed order within a kind). Every line stays in its sub-block. Text before the first sub-heading,
+// or none: null, the block is shown whole, as printed.
+const _RAW_WX_ORDER = ['ATIS', 'METAR', 'TAF'];
+function _rawWxParts(text) {
+  const t = String(text || '');
+  const lines = t.split('\n'), starts = [];
+  let at = 0;
+  lines.forEach(l => {
+    const m = l.match(/^ {15,}(TAF|METAR|ATIS)\s*$/);
+    if (m) starts.push({ head: m[1], at, body: Math.min(at + l.length + 1, t.length) });
+    at += l.length + 1;
+  });
+  if (!starts.length || t.slice(0, starts[0].at).trim()) return null;
+  const parts = starts.map((s, k) => ({ head: s.head, at: s.at, body: s.body, end: k + 1 < starts.length ? starts[k + 1].at : t.length }));
+  return parts.map((p, k) => ({ p, k })).sort((x, y) => _RAW_WX_ORDER.indexOf(x.p.head) - _RAW_WX_ORDER.indexOf(y.p.head) || x.k - y.k).map(x => x.p);
 }
 // What the screens need to draw the RAW groups when the views are not (yet) there: which airport has
 // which block (N = NOTAMs, W = weather), the FIR and hazard blocks by code and name. No printed text.
@@ -17827,7 +17907,7 @@ function _natCardTrack() {
 
 // ── Enroute RAW groups (step 5e-2 display PR 2; FlightKeys PDF import only) ─────
 // O-104, O-112, D64, D71: one collapsed group per printed FIR block of the NOTAM Briefing, labelled
-// "FIR XXXX NOTAMs", its text as printed; the Company items FlightKeys keys to that FIR follow in their
+// "FIR XXXX NOTAMs", its text as printed, one row per NOTAM (S3 PR 1); the Company items FlightKeys keys to that FIR follow in their
 // own collapsed group "Company NOTAMs" directly after it (O-131), never inside it.
 // D76: one collapsed group per Hazard Briefing FIR block that prints a product,
 // never in weather or E-WINS. O-180 (step 5f display): a FIR NOTAMs, Company NOTAMs or FIR Hazards group
@@ -17842,9 +17922,10 @@ function renderEnrouteRaw() {
   let h = '';
   (ix.fir || []).forEach((b, k) => {
     const vb = v && Array.isArray(v.fir) ? v.fir[k] : null;
-    h += renderRawGroup(`FIR ${b.code || b.name} NOTAMs`, _rawBody(vb ? vb.raw : null), b.open === true);
-    // O-131: the Company items keyed to this FIR, their own collapsed group directly after it (D71).
-    if (b.company) h += renderRawGroup('Company NOTAMs', vb ? vb.company.map(t => _rawBody(t)).join('') : _rawBody(null), b.companyOpen === true);
+    // S3 PR 1 (D-TBD-3-2, D-TBD-3-3): one row per NOTAM, cut from the printed FIR text (S3-F1); "Read all" opens the reader.
+    h += renderRawGroup(`FIR ${b.code || b.name} NOTAMs`, vb ? _rawItemsBody(vb.raw, vb.items) : _rawBody(null), b.open === true, !!vb);
+    // O-131: the Company items keyed to this FIR, their own collapsed group directly after it (D71); a row each.
+    if (b.company) h += renderRawGroup('Company NOTAMs', vb ? vb.company.map((t, j) => _rawItemsBody(t, (vb.companyItems || [])[j])).join('') : _rawBody(null), b.companyOpen === true, !!vb);
   });
   (ix.haz || []).forEach((z, k) => {
     const vz = v && Array.isArray(v.haz) ? v.haz[k] : null;
@@ -19517,7 +19598,7 @@ function renderNotamGroups(rwyGroups, cause) {
     h += `<span class="notam-item-label">${lbl}</span>`;
     if (raw) h += open ? CHEV_OPEN : CHEV;
     h += `</div>`;
-    if (raw) h += `<pre class="notam-raw-text"${open ? '' : ' hidden'}>${esc(raw)}</pre>`;
+    if (raw) h += `<pre class="notam-raw-text"${open ? '' : ' hidden'}>${_rawHtml(raw)}</pre>`;
     h += `</div>`;
     return h;
   }
@@ -19651,7 +19732,7 @@ function renderAptIssues(status, cause) {
     ih += `<span class="notam-item-label">${lbl}</span>`;
     if (raw) ih += open ? CHEV_OPEN : CHEV;
     ih += `</div>`;
-    if (raw) ih += `<pre class="notam-raw-text"${open ? '' : ' hidden'}>${esc(raw)}</pre>`;
+    if (raw) ih += `<pre class="notam-raw-text"${open ? '' : ' hidden'}>${_rawHtml(raw)}</pre>`;
     ih += `</div>`;
     return ih;
   }
@@ -19862,49 +19943,101 @@ function renderAptOpsNotes(icao) {
 // Each RAW view is a collapsed group (the existing .notam-group); its body is the text exactly as
 // printed in one .notam-raw-text block (D54: line breaks and indentation kept, never reflowed).
 // The text is in _rawViews (never saved). A flight whose stored PDF is missing says so (O-107).
+// S3 PR 1: a printed NOTAM text is one row per NOTAM (_rawItemsBody), printed weather its sub-blocks (_rawWxBody).
 const _RAW_MISSING = 'RAW not available \u2013 re-import the package';
 function _rawBody(text) {
-  if (typeof text === 'string') return `<pre class="notam-raw-text">${esc(text)}</pre>`;
+  if (typeof text === 'string') return `<pre class="notam-raw-text">${_rawHtml(text)}</pre>`;
   return _rawViews && _rawViews.missing ? `<pre class="notam-raw-text">${esc(_RAW_MISSING)}</pre>` : '';
 }
+// S3 PR 1 (D-TBD-3-1): a printed text's HTML, esc() on all of it. A line breaks only at a space: a word a browser
+// could break inside (a hyphen inside it: 0900-1700, 2026-Mar-01; a / before a letter: U/S; a bracket after its
+// start: A)(B; ? ! | or a dash), a date with its time (2026-Mar-01 00:00) and UFN(EST …) are each one span that moves
+// to the next line whole; one longer than the whole line breaks at its edge (.raw-nb). Only marks are added: the text (textContent) is the printed text,
+// character for character. A / before a digit (09/27) gives a browser no break.
+const _RAW_NB_GROUP = /\d{4}-[A-Za-z]{3}-\d{1,2}[ \t]+\d{1,2}:\d{2}|UFN[ \t]*\([ \t]*EST[ \t]+[^)\n]*\)/g;
+const _RAW_NB_INSIDE = w => /[-\u2010\u2011](?=\S)|\/(?=[^\d\s])|[ \t]|.[([{]/.test(w) || /[?!|\u2012-\u2015]/.test(w.slice(0, -1));
+function _rawHtml(text) {
+  const s = String(text || '');
+  const held = new Set();   // the spaces inside a date with its time or a UFN(EST …)
+  s.replace(_RAW_NB_GROUP, (m, at) => { for (let k = 0; k < m.length; k++) if (m[k] === ' ' || m[k] === '\t') held.add(at + k); return m; });
+  const gap = k => /\s/.test(s[k]) && !held.has(k);
+  let h = '', k = 0;
+  while (k < s.length) {
+    let j = k;
+    if (gap(k)) { while (j < s.length && gap(j)) j++; h += esc(s.slice(k, j)); }
+    else {
+      while (j < s.length && !gap(j)) j++;
+      const w = s.slice(k, j);
+      h += _RAW_NB_INSIDE(w) ? `<span class="raw-nb">${esc(w)}</span>` : esc(w);
+    }
+    k = j;
+  }
+  return h;
+}
+// S3 PR 1 (D-TBD-3-2, Sketch 1): a printed NOTAM text as one row per NOTAM ID, in printed order: the ID and its first
+// printed text line, a chevron; a tap opens the item's printed text in place, as the evaluated rows do. A printed type
+// heading is a small label between the rows (D64); a piece with no ID is shown as printed. items: _rawItems(text);
+// none (the "no active NOTAMs" box): the text whole, as one block.
+const _RAW_ROW_CHEV = `<svg class="notam-chev" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6.5 6L1 13"/></svg>`;
+function _rawItemsBody(text, items) {
+  if (typeof text !== 'string' || !Array.isArray(items)) return _rawBody(text);
+  return items.map(x => {
+    const piece = text.slice(x.at, x.end);
+    if (x.kind === 'head') return `<span class="raw-sub-label">${esc(x.head)}</span>`;
+    if (x.kind !== 'item') return `<pre class="notam-raw-text">${_rawHtml(piece)}</pre>`;
+    let r = `<div class="notam-item"><div class="notam-item-hdr" onclick="toggleNotamItem(this)">`;
+    r += `<span class="notam-item-label">${esc(x.line ? `${x.id} \u00b7 ${x.line}` : x.id)}</span>${_RAW_ROW_CHEV}</div>`;
+    return r + `<pre class="notam-raw-text" hidden>${_rawHtml(piece)}</pre></div>`;
+  }).join('');
+}
+// S3 PR 1 (D-TBD-3-6, Sketch 3): printed weather as ATIS, then METAR, then TAF: each printed sub-heading a small label,
+// its reports in their own box, as printed. parts: _rawWxParts(text); none: the text whole, as one block.
+function _rawWxBody(text, parts) {
+  if (typeof text !== 'string' || !Array.isArray(parts)) return _rawBody(text);
+  return parts.map(p => `<span class="raw-sub-label">${esc(p.head)}</span><pre class="notam-raw-text">${_rawHtml(text.slice(p.body, p.end))}</pre>`).join('');
+}
 // open (optional, O-164): the group starts expanded (the crew can collapse it); default collapsed.
-function renderRawGroup(label, bodyHtml, open) {
+// readAll (optional, S3 PR 1 Sketch 1 mark 4): "Read all" beside the label opens the reader on all the group's items.
+function renderRawGroup(label, bodyHtml, open, readAll) {
   const CHEV = `<svg class="notam-chev${open ? ' open' : ''}" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6.5 6L1 13"/></svg>`;
   let h = `<div class="notam-group"><div class="notam-group-hdr" onclick="toggleNotamGroup(this)">`;
-  h += `<span class="notam-group-label">${esc(label)}</span>${CHEV}</div>`;
+  h += `<span class="notam-group-label">${esc(label)}</span>`;
+  if (readAll) h += `<button class="raw-read-all" onclick="event.stopPropagation();openRawGroup(this)">Read all</button>`;
+  h += `${CHEV}</div>`;
   h += `<div class="notam-group-body"${open ? '' : ' hidden'}>${bodyHtml}</div></div>`;
   return h;
 }
-// The airport card's RAW groups (FlightKeys): its NOTAM Briefing block, its Weather Briefing block
-// (TAF -> METAR -> ATIS, D65) and the weather its OFP Remarks print (D46; both weather sources expandable).
+// The airport card's RAW groups (FlightKeys): its Weather Briefing block (ATIS -> METAR -> TAF, D-TBD-3-6), its
+// NOTAM Briefing block, one row per NOTAM (D-TBD-3-2), and the weather its OFP Remarks print (D46; both weather
+// sources expandable; one block per record, as before).
 function renderAptRaw(icao) {
   const ix = S.rawIndex && S.rawIndex.apt ? S.rawIndex.apt[icao] : null;
   const v  = _rawViews && _rawViews.apt ? _rawViews.apt[icao] : null;
   const rw = (airportData[icao] || {}).remarksWeather;
   let h = '';
   // O-157 / O-158: "Weather" first, then "NOTAMS"; the printed text is unchanged.
-  if (ix && ix.includes('W')) h += renderRawGroup('Weather', _rawBody(v ? v.weather : null));
-  if (ix && ix.includes('N')) h += renderRawGroup('NOTAMS', _rawBody(v ? v.notams : null));
+  if (ix && ix.includes('W')) h += renderRawGroup('Weather', v ? _rawWxBody(v.weather, v.weatherParts) : _rawBody(null));
+  if (ix && ix.includes('N')) h += renderRawGroup('NOTAMS', v ? _rawItemsBody(v.notams, v.notamItems) : _rawBody(null), false, !!v);
   if (Array.isArray(rw) && rw.length) {
     h += renderRawGroup('Remarks Weather', rw.map(w => _rawBody([w.source, w.text].filter(Boolean).join('\n'))).join(''));
   }
   return h ? `<div class="apt-issues-list"><div class="notam-groups">${h}</div></div>` : '';
 }
 
-// ── The pop-out for printed text (D-TBD-2a-2, D-TBD-2b-14: Sketch 18) ─────────
+// ── The reader for printed text (S3 PR 1: D-TBD-3-1, Sketch 2 without the switch; was the pop-out, D-TBD-2b-14) ─
 // A tap on a printed text (.notam-raw-text; the Company NOTAM groups on Enroute) that has a line too long for its
-// place opens the same text in the bottom sheet, as large as every printed line still stands on one line, at most
-// 15 px. A text whose lines all fit: the tap does nothing. The text in place is only read, never changed.
+// place opens the same text in the bottom sheet; a text whose lines all fit: the tap does nothing. "Read all" opens it
+// on every item of its group, a line between them. The text is 15 px at every width and wraps at a space only
+// (.raw-nb); it scrolls in the sheet, the title and Done stay in view. The text in place is only read, never changed.
 const _RAW_TEXTS = 'pre.notam-raw-text, [id^="enr-notam-"] > pre';
-const _RAW_TEXT_PX = 15;
 // The open sheet's flight (its _loadSeq); null: closed.
 let _rawTextSeq = null;
-// Measures el's text on a hidden copy: fits(size, width) is true when no printed line breaks at that size in that
-// width. The drawn height is counted in lines of a whole 20 px (a line height of 1.5 is rounded at odd sizes).
+// Measures el's text on a hidden copy, in the card's wrapping: fits(size, width) is true when no printed line breaks
+// at that size in that width. The drawn height is counted in lines of a whole 20 px.
 function _rawTextRuler(el) {
   const r = document.createElement('pre');
   r.append(...Array.from(el.childNodes, n => n.cloneNode(true)));
-  r.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;font-family:var(--font-mono);line-height:20px;white-space:pre-wrap;word-break:break-all';
+  r.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;font-family:var(--font-mono);font-weight:700;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere';
   document.body.appendChild(r);
   const lines = r.textContent.replace(/\n$/, '').split('\n').length;
   return {
@@ -19924,30 +20057,40 @@ function _rawTextFitsInPlace(el) {
     return ruler.fits(parseFloat(cs.fontSize), el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
   } catch (e) { return false; } finally { if (ruler) ruler.remove(); }
 }
-// The sheet's text size, in steps of 0.05 px. It cannot be worked out: 15 px, and the long lines wrap as in place.
-function _rawTextFit() {
-  const body = document.getElementById('rawTextBody');
-  let size = _RAW_TEXT_PX, ruler = null;
-  try {
-    const width = body.getBoundingClientRect().width;
-    ruler = _rawTextRuler(body);
-    const fits = n => ruler.fits(n / 20, width);
-    let lo = 20, hi = _RAW_TEXT_PX * 20;
-    if (!fits(hi) && fits(lo)) {
-      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fits(mid)) lo = mid; else hi = mid; }
-      size = lo / 20;
-    }
-  } catch (e) { size = _RAW_TEXT_PX; } finally { if (ruler) ruler.remove(); }
-  body.style.fontSize = `${size}px`;
+// A copy of a shown printed text for the sheet: its content copied as it is (the waypoint marks and the .raw-nb
+// spans with it), never as HTML.
+function _rawReaderText(el) {
+  const pre = document.createElement('pre');
+  pre.className = 'raw-reader-text';
+  pre.append(...Array.from(el.childNodes, n => n.cloneNode(true)));
+  return pre;
 }
-// title: plain text; el: the shown element, whose content is copied as it is (the waypoint marks with it).
-function openRawText(title, el) {
+function _rawReaderOpen(title, nodes) {
   document.getElementById('rawTextTitle').textContent = title;
-  document.getElementById('rawTextBody').replaceChildren(...Array.from(el.childNodes, n => n.cloneNode(true)));
+  document.getElementById('rawTextBody').replaceChildren(...nodes);
   document.getElementById('rawTextOverlay').classList.add('open');
   document.getElementById('rawTextBox').scrollTop = 0;
   _rawTextSeq = _loadSeq;
-  _rawTextFit();
+}
+// title: plain text; el: the shown element.
+function openRawText(title, el) {
+  _rawReaderOpen(title, [_rawReaderText(el)]);
+}
+// "Read all" (btn, in the group's header): every item of the group, in printed order, with the printed type headings
+// as their labels; the items' texts are the ones on the card (open or not), copied.
+function openRawGroup(btn) {
+  const hdr = btn.closest('.notam-group-hdr'), body = hdr ? hdr.nextElementSibling : null;
+  if (!body) return;
+  const nodes = Array.from(body.querySelectorAll('.raw-sub-label, pre.notam-raw-text'), n => {
+    if (n.classList.contains('notam-raw-text')) return _rawReaderText(n);
+    const lbl = document.createElement('span');
+    lbl.className = 'raw-sub-label';
+    lbl.textContent = n.textContent;
+    return lbl;
+  });
+  if (!nodes.length) return;
+  const card = hdr.closest('.apt-card'), lbl = hdr.querySelector('.notam-group-label');
+  _rawReaderOpen([card ? card.id.replace(/^apc-/, '') : '', lbl ? lbl.textContent.trim() : ''].filter(Boolean).join(' \u00b7 '), nodes);
 }
 function closeRawText(e) {
   if (e && e.target !== document.getElementById('rawTextOverlay')) return;
@@ -19985,13 +20128,6 @@ document.addEventListener('click', e => {
   if (!el.textContent.trim() || el.textContent === _RAW_MISSING || _rawTextFitsInPlace(el)) return;
   openRawText(_rawTextTitle(el), el);
 });
-window.addEventListener('resize', () => {   // the size is worked out again; the crew's place in the text stays
-  if (_rawTextSeq === null) return;
-  const box = document.getElementById('rawTextBox'), at = box.scrollTop / box.scrollHeight;
-  _rawTextFit();
-  box.scrollTop = at * box.scrollHeight;
-});
-
 function buildAirportCards() {
   _aptAlertTextsDrop();   // D-TBD-4-6 (Q67 B): a redraw leaves no alert text to close
   const grid = document.getElementById('airportGrid');

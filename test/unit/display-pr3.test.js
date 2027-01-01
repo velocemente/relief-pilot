@@ -41,6 +41,7 @@ const SYN  = path.join(ROOT, 'test', 'synthetic', 'SYNTHETIC-o68-filed-nat-not-i
 const plain = x => JSON.parse(JSON.stringify(x));
 const J = JSON.stringify;
 const run = (app, expr) => vm.runInContext(expr, app.sandbox);
+const S3 = require('../lib/s3-items');   // S3 PR 1: the drawn rows and sub-blocks against the printed text
 const unesc = s => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const D79 = (l, tmi, dir) => `FILED NAT ${l} NOT IN TRACK MESSAGE TMI ${tmi} (${dir}) – CHECK OCEANIC CLEARANCE`;
 const D79_ALERT = (l, tmi, dir) => `FILED NAT ${l} NOT IN TRACK MESSAGE TMI ${tmi} (${dir})`;   // Item 5 PR 3: its text on OFP Alerts and on the NAT card (row 7)
@@ -432,10 +433,15 @@ fixtureTest('TC-179-050 O-157 / O-158: airport cards show "Weather" then "NOTAMS
       assert.ok(l.indexOf('Weather') < l.indexOf('NOTAMS'));
       if (l.includes('Remarks Weather')) { rw++; assert.equal(l[l.length - 1], 'Remarks Weather', 'Remarks Weather after them'); }
       both++;
-      // content unchanged: the text of both groups is the briefing's, as printed
+      // content unchanged: the text of both groups is the briefing's, as printed. S3 PR 1: the Weather group as its
+      // sub-blocks (ATIS, METAR, TAF, D-TBD-3-6), the NOTAMS group as one row per NOTAM (D-TBD-3-2); each, end to end,
+      // the printed block (test/lib/s3-items.js)
       const v = views.apt[a.icao], h = run(app, `renderAptRaw(${J(a.icao)})`);
-      const pres = [...h.matchAll(/<pre class="notam-raw-text">([\s\S]*?)<\/pre>/g)].map(m => unesc(m[1]));
-      assert.deepEqual(pres.slice(0, 2), [v.weather, v.notams], `${fx.id} ${a.icao}: Weather text, then NOTAMS text`);
+      const g = h.split('<div class="notam-group">').slice(1);
+      const wx = S3.drawn(g[0]), wp = S3.wxParts(v.weather);
+      assert.deepEqual(wx.filter(x => x.head).map(x => x.head), ['ATIS', 'METAR', 'TAF'], `${fx.id} ${a.icao}: Weather first`);
+      assert.deepEqual(wx.filter(x => x.text !== undefined).map(x => x.text).sort(), wp.map(p => p.body).sort(), `${fx.id} ${a.icao}: Weather text`);
+      assert.deepEqual(S3.walk(v.notams, S3.drawn(g[1])), { ok: true }, `${fx.id} ${a.icao}: then NOTAMS text`);
     }
     // the Enroute RAW groups keep their labels
     const e = lab(run(app, 'renderEnrouteRaw()'));

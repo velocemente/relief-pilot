@@ -55,6 +55,7 @@ const assert = require('node:assert/strict');
 const vm     = require('vm');
 const { loadApp } = require('../harness');
 const { peek } = require('../lib/app-path');
+const { unNb } = require('../lib/s3-main');
 const { MAIN_ISSUE_CATEGORY } = require('../lib/f158-oracle');   // F-158 PR 2 (X-Q3): main's NOTES / Descent word test
 
 const run = (app, code) => vm.runInContext(code, app.sandbox);
@@ -141,7 +142,9 @@ function rows(html) {
 }
 const opened = html => rows(html).filter(r => r.open).map(r => r.label);
 // The issues list of a built card (div.apt-issues-list, up to its closing tag in buildAirportCards' template).
-const issuesOf = cardHtml => { const i = cardHtml.indexOf('class="apt-issues-list"'); return cardHtml.slice(i, cardHtml.indexOf('\n      </div>', i)); };
+// S3 PR 1 (D-TBD-3-1, D-TBD-3-7): the no-break marks around a word of a printed text are look only; the texts are
+// compared without them (the marks themselves: test/unit/f158-app.test.js F158-APP-06, test/unit/s3-reader.test.js).
+const issuesOf = cardHtml => { const i = cardHtml.indexOf('class="apt-issues-list"'); return unNb(cardHtml.slice(i, cardHtml.indexOf('\n      </div>', i))); };
 // The words beside the code: the text of the header between the code and the role line.
 function labelOf(cardHtml, icao) {
   const m = cardHtml.match(new RegExp(`<div class="apt-card-icao[^"]*">${icao}</div>([\\s\\S]*?)<div class="apt-card-role">`));
@@ -395,7 +398,7 @@ test('TC-194-014 first tap on a pending card: marker and label cleared, only the
   assert.deepEqual(t.walks, [], 'the first tap does not open every group (_aptToggleAll not run)');
   assert.ok(t.list.innerHTML !== null, 'the issues list is drawn with only the cause open');
   assert.deepEqual(opened(t.list.innerHTML), ['RWY 09', 'RWY 09 CLSD', 'RWY 27', 'RWY 27 CLSD']);
-  assert.ok(drawn.includes(t.list.innerHTML.trim()), 'the same list as drawn while pending');
+  assert.ok(drawn.includes(unNb(t.list.innerHTML.trim())), 'the same list as drawn while pending');
   assert.equal(t.paste.style.display, 'flex', 'the paste boxes open, as today');
   assert.deepEqual(pending(app), ['XXXB'], 'that marker is cleared');
   assert.equal(t.cls.has('nt-red') || t.cls.has('nt-yel'), false);

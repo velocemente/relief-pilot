@@ -68,6 +68,8 @@ const { loadApp } = require('../harness');
 const { alertsHtml } = require('../lib/ofp-alerts');
 const { findFixtures, readManifest, importFixture, importItems, fakePdfjs, peek } = require('../lib/app-path');
 const { HTML_V14, mainSort } = require('../lib/f158-oracle');   // F-158 PR 2: the pins of main, on the oracle build
+const { s3Main, unNb } = require('../lib/s3-main');   // S3 PR 1: main's printed-text markup put back (marks only)
+const S3 = require('../lib/s3-items');   // S3 PR 1: the drawn rows and sub-blocks against the printed text
 const { NOT_BUILT_IN } = require('../lib/not-built-in');   // step 5f: the declared *-next keys (D90, D96)
 
 const ROOT  = path.resolve(__dirname, '..', '..');
@@ -105,7 +107,8 @@ const volcanic = r => ADV.evaluateAdvisories(JSON.parse(JSON.stringify(r))).volc
 // Rendered HTML helpers: group labels, and each group's body; the text of every .notam-raw-text block, decoded.
 const unesc = s => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const labels = h => [...h.matchAll(/<span class="notam-group-label">([^<]*)<\/span>/g)].map(m => unesc(m[1]));
-const raws = h => [...h.matchAll(/<pre class="notam-raw-text">([\s\S]*?)<\/pre>/g)].map(m => unesc(m[1]));
+// S3 PR 1: an item's text under its row is drawn hidden until tapped; the .raw-nb marks are not text (test/lib/s3-main.js)
+const raws = h => [...h.matchAll(/<pre class="notam-raw-text"(?: hidden)?>([\s\S]*?)<\/pre>/g)].map(m => unesc(unNb(m[1])));
 // DEF-014 (Exec rulings): the OFP Remarks group's records and Security messages are NOTES text (span.notes-sub-body, line
 // breaks as <br>, a Security body under its span.notes-sub-header); a body after a body is separated by <br>.
 const notesBodies = h => [...h.matchAll(/(?:<span class="notes-(?:sub-header|permit-head)">([^<]*)<\/span>)?<span class="notes-sub-body">([\s\S]*?)<\/span>/g)]
@@ -159,11 +162,16 @@ fixtureTest('TC-177-001 O-104/D64: airport RAW NOTAMs as printed, line by line; 
       if (n) {
         withN++;
         assert.ok(n.hidden, 'collapsed by default');
-        assert.deepEqual(raws(n.body), [ad.notamsRaw], `${fx.id} ${a.icao}: the block exactly as printed`);
+        // S3 PR 1 (D-TBD-3-2): the block as printed, one row per NOTAM, the type headings as labels: laid end to end the
+        // drawn texts and headings give the printed block back, character for character (test/lib/s3-items.js)
+        const d = S3.drawn(n.body);
+        assert.deepEqual(S3.walk(ad.notamsRaw, d), { ok: true }, `${fx.id} ${a.icao}: the block exactly as printed`);
         if (lineChecked < 2 && ad.notamsRaw.split('\n').length >= 20) {
-          // line by line: every printed line, its indentation and the headings kept, nothing reflowed (D54)
-          assert.deepEqual(raws(n.body)[0].split('\n'), ad.notamsRaw.split('\n'));
-          assert.ok(ad.notamsRaw.split('\n').some(l => /^\s{10,}\S/.test(l)), 'a centred type heading is kept');
+          // line by line: every printed line and its indentation kept, nothing reflowed (D54); the centred type
+          // headings are the labels
+          assert.deepEqual(d.filter(x => x.text !== undefined).map(x => x.text).join('').split('\n').filter(l => l.trim()),
+            ad.notamsRaw.split('\n').filter(l => l.trim() && !S3.NR._fkTypeHeading(l)));
+          assert.ok(ad.notamsRaw.split('\n').some(l => /^\s{10,}\S/.test(l)) && d.some(x => x.head), 'a centred type heading is kept, as a label');
           lineChecked++;
         }
       }
@@ -181,17 +189,20 @@ fixtureTest('TC-177-001 O-104/D64: airport RAW NOTAMs as printed, line by line; 
   }
 });
 
-fixtureTest('TC-177-002 D65: RAW weather TAF -> METAR -> ATIS as printed; the evaluated weather keeps its own order', async () => {
+fixtureTest('TC-177-002 D65 (amended for display, D-TBD-3-6): RAW weather printed TAF -> METAR -> ATIS, shown ATIS -> METAR -> TAF, each sub-block as printed; the evaluated weather keeps its own order', async () => {
   let ordered = 0;
   for (const fx of fkFixtures()) {
     const imp = await imported(fx), r = parsed(imp);
     for (const a of imp.app.getAllAirports()) {
       const w = groups(aptRaw(imp.app, a.icao)).find(x => x.label === 'Weather');   // O-157
       const raw = r.airportData[a.icao].weatherRaw;
-      assert.deepEqual(raws(w.body), [raw], `${fx.id} ${a.icao}`);
       const heads = raw.split('\n').map(l => l.trim()).filter(l => /^(TAF|METAR|ATIS)$/.test(l));
       const order = { TAF: 0, METAR: 1, ATIS: 2 };
-      assert.deepEqual(heads, [...heads].sort((x, y) => order[x] - order[y]), `${fx.id} ${a.icao}: TAF -> METAR -> ATIS`);
+      assert.deepEqual(heads, [...heads].sort((x, y) => order[x] - order[y]), `${fx.id} ${a.icao}: printed TAF -> METAR -> ATIS`);
+      // S3 PR 1 (D-TBD-3-6): shown in the order of operation, each printed sub-block whole under its label
+      const parts = S3.wxParts(raw), byOp = [...parts].sort((x, y) => order[y.head] - order[x.head]);
+      assert.deepEqual(S3.drawn(w.body), byOp.flatMap(p => [{ head: p.head }, { text: p.body, row: null }]), `${fx.id} ${a.icao}: ATIS -> METAR -> TAF`);
+      assert.equal(parts.map(p => p.line + p.body).join(''), raw, 'the printed sub-blocks are the whole block');
       if (heads.join(' ') === 'TAF METAR ATIS') {
         ordered++;
         // NEGATIVE: the weather the card evaluates (S / airportData) is the reader's order, untouched
@@ -214,9 +225,12 @@ fixtureTest('TC-177-003 O-104/O-112/D64: 221 per-FIR groups as printed (2 blocks
     const vf = volcanic(r), open = new Set(vf.notams.filter(v => v.origin !== 'COMPANY').map(v => v.block));
     g.forEach((x, k) => {
       assert.equal(x.hidden, !open.has(k), `${fx.id} ${r.firRaw[k].code}: collapsed, open when it holds a volcanic item (O-180)`);
-      assert.equal(raws(x.body)[0], r.firRaw[k].raw, `${fx.id} ${r.firRaw[k].code}`);
+      // S3 PR 1 (D-TBD-3-2, D-TBD-3-3): one row per NOTAM, cut from the printed FIR text; end to end the printed block
+      const d = S3.drawn(x.body);
+      assert.deepEqual(S3.walk(r.firRaw[k].raw, d), { ok: true }, `${fx.id} ${r.firRaw[k].code}`);
       if (lineChecked < 2 && r.firRaw[k].raw.split('\n').length >= 15) {
-        assert.deepEqual(raws(x.body)[0].split('\n'), r.firRaw[k].raw.split('\n'), 'line by line');
+        assert.deepEqual(d.filter(y => y.text !== undefined).map(y => y.text).join('').split('\n').filter(l => l.trim()),
+          r.firRaw[k].raw.split('\n').filter(l => l.trim() && !S3.NR._fkTypeHeading(l)), 'line by line');
         lineChecked++;
       }
     });
@@ -254,8 +268,8 @@ fixtureTest('TC-177-004 D71/O-131: 3 FIR-keyed Company items, each in its own "C
     r.firNotams.forEach((b, j) => {
       const co = b.items.filter(i => i.origin === 'COMPANY');
       const k = firAt[j], next = g[k + 1];
-      // never inside the FIR group: its body is the printed block only
-      assert.deepEqual(raws(g[k].body), [r.firRaw[j].raw], `${fx.id} ${b.code}: the FIR group holds its block only`);
+      // never inside the FIR group: its body is the printed block only (S3 PR 1: as its rows, end to end)
+      assert.deepEqual(S3.walk(r.firRaw[j].raw, S3.drawn(g[k].body)), { ok: true }, `${fx.id} ${b.code}: the FIR group holds its block only`);
       assert.ok(!g[k].body.includes('Company NOTAMs'));
       if (co.length) {
         assert.equal(next.label, 'Company NOTAMs', `${fx.id} ${b.code}: the Company group directly after its FIR group`);
@@ -786,7 +800,7 @@ const sha16 = s => crypto.createHash('sha256').update(String(s).replace(/<wbr>/g
 fixtureTest('TC-177-040 NavBlue screens (30) byte-identical to main; OFP Alerts unchanged (D92)', async () => {
   // F-158 PR 2: main's pins, on the oracle build (the frozen NOTAM v1.14.0 and main's NOTES sort; see TC-182-050)
   for (const fx of nbFixtures()) {
-    const imp = await importFixture(fx, FIX, { html: HTML_V14() }), app = mainSort(imp.app);
+    const imp = await importFixture(fx, FIX, { html: HTML_V14() }), app = s3Main(mainSort(imp.app));   // S3 PR 1: test/lib/s3-main.js
     const want = NB_SCREENS[fx.id];
     assert.ok(want, fx.id);
     const got = { pre: sha16(app.renderPreflightPhase()), enr: sha16(app.renderEnroutePhase()), des: sha16(run(app, 'renderDescentPhase()')), notes: sha16(run(app, 'renderNotesSection()')) };

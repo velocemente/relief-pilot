@@ -1659,15 +1659,36 @@ body {
 .notam-item-label {   /* S2-F39: a label too long for its line (a taxiway list without spaces) goes on to the next line */
   flex: 1; font-size: 15px; color: var(--label); line-height: 1.4; overflow-wrap: anywhere;
 }
-.notam-raw-text {
-  font-family: var(--font-mono); font-size: var(--type-caption); line-height: 1.5;
-  color: var(--label2); white-space: pre-wrap; word-break: break-all;
+.notam-raw-text {   /* S3 PR 1 (D-TBD-3-7 style 3): full-strength colour, bold; lines break at a space only (D-TBD-3-1) */
+  font-family: var(--font-mono); font-size: var(--type-caption); line-height: 1.5; font-weight: 700;
+  color: var(--label); white-space: pre-wrap; overflow-wrap: anywhere;
   background: var(--well); border-radius: var(--r-md);
   padding: var(--sp2) 6px; margin: 2px 0 var(--sp2);   /* D-TBD-2b-15: a line of 80 characters stands on one line at 820 px */
 }
 .notam-group-body .notam-raw-text { margin-left: -22px; }   /* the full width of the card */
-/* The printed texts that open the pop-out (openRawText); Safari sends their taps to the page only with this */
+/* The printed texts that open the reader (openRawText); Safari sends their taps to the page only with this */
 .notam-raw-text, [id^="enr-notam-"] > pre { cursor: pointer; }
+/* S3 PR 1 (D-TBD-3-1): a word, a date with its time or a UFN(EST …) of a printed text (_rawHtml) goes to the next line
+   whole; one longer than the whole line breaks at its edge, never cut off */
+.raw-nb { display: inline-block; max-width: 100%; white-space: pre-wrap; word-break: break-all; }
+/* S3 PR 1 (Sketches 1, 3): a printed type heading or weather sub-heading as a small label above its rows or box */
+.raw-sub-label {
+  display: block; font-size: 13px; font-weight: 600; color: var(--label2);
+  letter-spacing: 0.05em; padding: var(--sp2) 0 var(--sp1);
+}
+/* S3 PR 1 (Sketch 1 mark 4): "Read all" beside a NOTAM group's label */
+.raw-read-all {
+  background: none; border: none; color: var(--tint); font-size: 15px; font-family: inherit;
+  min-height: 44px; padding: 0 var(--sp2); cursor: pointer;
+}
+/* S3 PR 1 (D-TBD-3-1, D-TBD-3-7): the reader's text, 15 px at every width, a line between the items */
+#rawTextBody > .raw-reader-text {
+  margin: 0; padding: var(--sp2) 0;
+  font-family: var(--font-mono); font-size: 15px; line-height: 1.5; font-weight: 700;
+  color: var(--label); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+#rawTextBody > .raw-reader-text + .raw-reader-text { border-top: 1px solid var(--line); }
+#rawTextBody > .raw-sub-label:first-child { padding-top: 0; }
 .notam-chev {
   width: 9px; height: 14px; flex-shrink: 0; color: var(--label3);
   transition: transform 0.18s var(--spring);

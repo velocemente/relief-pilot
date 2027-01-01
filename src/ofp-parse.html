@@ -184,19 +184,78 @@ function _ofpRawViews(result) {
     const a = ad[icao] || {};
     const n = typeof a.notamsRaw === 'string' ? a.notamsRaw : '';
     const w = typeof a.weatherRaw === 'string' ? a.weatherRaw : '';
-    if (n.trim() || w.trim()) apt[icao] = { notams: n, weather: w };
+    if (n.trim() || w.trim()) apt[icao] = { notams: n, weather: w, notamItems: _rawItems(n), weatherParts: _rawWxParts(w) };
   });
   const fn = Array.isArray(result.firNotams) ? result.firNotams : [];
   const fir = (Array.isArray(result.firRaw) ? result.firRaw : []).map((b, k) => {
     // firNotams and firRaw both hold one record per printed block, in printed order (contract 2.4).
     const blk = fn[k] && fn[k].code === b.code ? fn[k] : null;
     const company = blk ? (blk.items || []).filter(i => i && i.origin === 'COMPANY' && i.text).map(i => String(i.text)) : [];
-    return { code: String(b.code || ''), name: String(b.name || ''), raw: String(b.raw || ''), company };
+    const raw = String(b.raw || '');
+    // S3 PR 1 (D-TBD-3-3, S3-F1): the FIR items are cut from the printed FIR text, never from the parser's list.
+    return { code: String(b.code || ''), name: String(b.name || ''), raw, company,
+             items: _rawItems(raw), companyItems: company.map(t => _rawItems(t)) };
   });
   // at: the block's index in hazards (the advisory rules' hazard index, O-180)
   const haz = (Array.isArray(result.hazards) ? result.hazards : []).map((z, at) => ({ z, at })).filter(({ z }) => z && !z.empty && z.text)
     .map(({ z, at }) => ({ code: String(z.code || ''), name: String(z.name || ''), text: String(z.text), at }));
   return { apt, fir, haz };
+}
+// S3 PR 1 (D-TBD-3-2, D43, S3-F5): the limits of the items of a printed NOTAM text, in printed order, by the NOTAM
+// ruleset's own cut (_splitNotams: at each item header and around each type heading). Kept in _rawViews only, never
+// saved (D107). Each limit: { at, end } (the text is text.slice(at, end); laid end to end they give the whole text back,
+// character for character) and kind: 'head' (a printed type heading: head, its words), 'item' (a NOTAM: id, and line,
+// its first printed text line) or 'text' (a piece with no ID, shown as printed). No item with an ID (the printed
+// "no active NOTAMs" box) or a cut that does not give the text back: null, the text is shown whole, as before.
+function _rawItems(text) {
+  const t = String(text || '');
+  if (!t.trim()) return null;
+  const pieces = _splitNotams(t);
+  const out = [];
+  let at = 0;
+  for (const p of pieces) {
+    const k = t.indexOf(p, at);
+    if (k < 0 || t.slice(at, k).trim()) return null;
+    const lines = p.split('\n').filter(l => l.trim());
+    const end = k + p.length;
+    if (lines.length && lines.every(l => NotamRules._fkTypeHeading(l))) {
+      out.push({ at, end, kind: 'head', head: lines.map(l => l.trim()).join(' ') });
+    } else {
+      const h = NotamRules._fkHeader(p);
+      out.push(h && h.id ? { at, end, kind: 'item', id: h.id, line: _rawFirstLine(p, h) } : { at, end, kind: 'text' });
+    }
+    at = end;
+  }
+  if (!out.length || !out.some(x => x.kind === 'item')) return null;
+  out[out.length - 1].end = t.length;   // blank lines after the last piece stay with it
+  return out;
+}
+// The first printed text line of an item: the first line after its header rows, its SCHEDULE: cell and a SUBJECT:
+// line (Company NOTAMs); none: ''.
+function _rawFirstLine(piece, h) {
+  const lines = piece.split('\n');
+  let k = Math.max(...h.headerRows, ...(h.scheduleRows || [])) + 1;
+  while (k < lines.length && (!lines[k].trim() || /^[ \t]*SUBJECT:/.test(lines[k]))) k++;
+  return k < lines.length ? lines[k].trim() : '';
+}
+// S3 PR 1 (D-TBD-3-6, D65 amended for display only): a printed weather block as its sub-blocks, each { head, at, body,
+// end } from its printed sub-heading (TAF, METAR, ATIS: a centred line, at) and the reports under it (body) to the next
+// sub-heading, in the order of operation (ATIS,
+// METAR, TAF; the printed order within a kind). Every line stays in its sub-block. Text before the first sub-heading,
+// or none: null, the block is shown whole, as printed.
+const _RAW_WX_ORDER = ['ATIS', 'METAR', 'TAF'];
+function _rawWxParts(text) {
+  const t = String(text || '');
+  const lines = t.split('\n'), starts = [];
+  let at = 0;
+  lines.forEach(l => {
+    const m = l.match(/^ {15,}(TAF|METAR|ATIS)\s*$/);
+    if (m) starts.push({ head: m[1], at, body: Math.min(at + l.length + 1, t.length) });
+    at += l.length + 1;
+  });
+  if (!starts.length || t.slice(0, starts[0].at).trim()) return null;
+  const parts = starts.map((s, k) => ({ head: s.head, at: s.at, body: s.body, end: k + 1 < starts.length ? starts[k + 1].at : t.length }));
+  return parts.map((p, k) => ({ p, k })).sort((x, y) => _RAW_WX_ORDER.indexOf(x.p.head) - _RAW_WX_ORDER.indexOf(y.p.head) || x.k - y.k).map(x => x.p);
 }
 // What the screens need to draw the RAW groups when the views are not (yet) there: which airport has
 // which block (N = NOTAMs, W = weather), the FIR and hazard blocks by code and name. No printed text.

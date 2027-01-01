@@ -44,6 +44,7 @@ const crypto = require('crypto');
 const { loadApp } = require('../harness');
 const { importFixture, readManifest, requireFixtures, peek } = require('../lib/app-path');
 const { HTML_V14 } = require('../lib/f158-oracle');   // F-158 PR 2: 631c257's pins on the oracle build
+const { s3Main } = require('../lib/s3-main');   // S3 PR 1: main's printed-text markup put back for the pins (marks only)
 
 const run = (app, code) => vm.runInContext(code, app.sandbox);
 const hm  = s => parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(2), 10);
@@ -245,6 +246,7 @@ const idxOf = (list, subset) => pres(list).map((p, i) => (subset.includes(p) ? i
 let PIN_HTML;
 function flight({ out = '0900', destOff = 300, taxi = 20, alts = [], data = {} } = {}) {
   const app = loadApp(PIN_HTML ? { html: PIN_HTML } : undefined);
+  if (PIN_HTML) s3Main(app);   // S3 PR 1: the NOTAM text under a row gains .raw-nb marks only (test/unit/s3-reader.test.js)
   run(app, 'resetStateForNewFlight()');
   Object.assign(app.S, {
     fltNum: 'XXX1', date: '09 MAR 26', outZ: out, origIcao: 'XXXO', destIcao: 'XXXX',
@@ -313,6 +315,7 @@ async function fixture(label, mins, { twin = false } = {}) {
   assert.ok(byLabel.has(label), `fixture ${label}`);
   const imp = await importFixture(byLabel.get(label), dir, PIN_HTML ? { html: PIN_HTML } : undefined);
   const app = imp.app; const pg = page(app);
+  if (PIN_HTML) s3Main(app);   // S3 PR 1: main's printed-text markup for the pins (test/lib/s3-main.js)
   app.switchFlightTab('airports');
   edit(app, 'outZ', addHM(imp.S.outZ, mins));
   if (twin) neverPending(app);

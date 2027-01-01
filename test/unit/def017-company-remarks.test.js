@@ -30,6 +30,7 @@ const vm     = require('vm');
 const { loadApp } = require('../harness');
 const { findFixtures, readManifest, importFixture } = require('../lib/app-path');
 const { HTML_V14, mainSort } = require('../lib/f158-oracle');   // F-158 PR 2: the pins of main, on the oracle build
+const { s3Main } = require('../lib/s3-main');   // S3 PR 1: main's printed-text markup put back (marks only)
 const { CARD, alertsHtml } = require('../lib/ofp-alerts');
 const crypto = require('crypto');
 
@@ -234,7 +235,7 @@ fixtureTest('TC-186-050 every screen except the Company Remarks subsection is as
   for (const fx of manifest().fixtures) {
     // F-158 PR 2: main's pins, on the oracle build (the frozen NOTAM v1.14.0 and main's NOTES sort; see TC-182-050)
     const { app } = await importFixture(fx, FIX, { html: HTML_V14() });
-    mainSort(app);
+    mainSort(app); s3Main(app);   // S3 PR 1: main's printed-text markup put back (test/lib/s3-main.js)
     if (CARD.test(app.renderPreflightPhase())) withNew++;
     if (app.renderPreflightPhase().includes('<span class="notes-sub-header">Permits</span>')) withPermits++;
     const pre = permitsAsMain(asBefore(app, () => app.renderPreflightPhase()));

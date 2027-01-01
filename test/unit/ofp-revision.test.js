@@ -1434,9 +1434,13 @@ test('S2b PR 4 point 8 (L22): positive a revised OFP loaded while a printed text
   const env = await opened(doc('L22'), 'old'), els = screen(env);
   env.app.loadFlight(clone(env.app.getFlights()[0]));
   const el = { childNodes: [{ cloneNode: () => 'SYNTHETIC TEXT' }] };
+  // S3 PR 1: the reader puts the copy in a pre of its own (_rawReaderText): a recording element for it
+  const d1 = env.app.sandbox.document;
+  env.app.sandbox.document = new Proxy(d1, { get: (t, p) => (p === 'createElement' ? (tag => ({ tag, append(...n) { this.kids = n; } })) : t[p]) });
   const popOut = () => { env.app.sandbox.__el = el; vm.runInContext("openRawText('XBBB', __el)", env.app.sandbox); };
   const open = () => els.rawTextOverlay.classList.contains('open');
-  popOut(); assert.equal(open(), true); assert.deepStrictEqual(els.rawTextBody.shown, ['SYNTHETIC TEXT']);
+  popOut(); assert.equal(open(), true);
+  assert.deepStrictEqual(els.rawTextBody.shown.map(x => [x.tag, x.className, x.kids]), [['pre', 'raw-reader-text', ['SYNTHETIC TEXT']]]);
   els.noteBody.innerHTML = ''; await settle();
   assert.ok(els.noteBody.innerHTML.length > 100, 're-read and redrawn'); assert.equal(open(), true);
   await pill(env, setFlightId(bump(doc('L22'), 7), 'TST9999/09'), 'refused');
