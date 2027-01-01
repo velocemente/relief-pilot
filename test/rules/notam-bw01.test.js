@@ -30,6 +30,10 @@
  *   TC-199-159  F-173 one approach alone whose name holds a category
  *   TC-199-160  F-173 negatives: CAT II/III itself not available; a missed approach list; changed, NA EXCEPT; a SID or STAR in the list
  *   TC-199-161  F-172 the name of a navaid: the name before the type first; an ordinary word after it is never a name
+ *   Correction to fix round 1:
+ *   TC-199-162  an unlettered pair is one chart: "ILS OR LOC RWY nn U/S", no "ILS RWY nn U/S"; a lettered pair is two
+ *   TC-199-163  a name with two categories counts like one: in both list forms and as a pair alone; alone it reports CAT II/III
+ *   TC-199-164  a navaid ident has at most 3 letters; a 4-letter word before or after the type is not one
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -622,4 +626,68 @@ test('TC-199-161 SYNTHETIC F-172 the name of a navaid: the name before the type 
     assert.deepEqual(lines(ev(M, raw, role)), [['yellow', 'GENERAL', 'ZQX TACAN U/S', false]]);
     assert.deepEqual(lines(ev(M, '- QZZQ Z9876/34 10MAY0200-15MAY0900 EST\nVOR U/S', role)), [['yellow', 'GENERAL', 'VOR U/S', false]]);
   }
+});
+
+// ══ TC-199-162 … 164 correction to fix round 1 ════════════════════════════════════════════════════
+
+test('TC-199-162 SYNTHETIC an unlettered pair is one chart: one line "ILS OR LOC RWY nn U/S"; a lettered pair is two', () => {
+  const FORMS = [['THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS OR LOC RWY 27, VOR Z RWY 09.', 'VOR Z RWY 09 U/S'],
+                 ['IAC-1 (ILS OR LOC RWY 27), IAC-2 (NDB Z RWY 09) PROCEDURES ARE SUSPENDED', 'NDB Z RWY 09 U/S']];
+  eachFormat(fk => {
+    for (const role of ROLES) {
+      for (const [s, other] of FORMS) {
+        assertListed(s, role, fk, ['ILS OR LOC RWY 27 U/S', other], ['27', '09']);
+        assert.deepEqual(labels(s, role, { fk }).sort(), ['ILS OR LOC RWY 27 U/S', other].sort(), 'no ILS U/S, no LOC U/S of its own: ' + s);
+      }
+      // an unlettered pair with categories is one chart too
+      const CAT = 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS CAT II AND III OR LOC RWY 27.';
+      assertListed(CAT, role, fk, ['ILS CAT II AND III OR LOC RWY 27 U/S'], ['27']);
+      assert.deepEqual(labels(CAT, role, { fk }), ['ILS CAT II AND III OR LOC RWY 27 U/S']);
+      // NEGATIVE: a lettered pair is two charts, two lines
+      const LET = 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z OR LOC Z RWY 27.';
+      assert.deepEqual(labels(LET, role, { fk }).sort(), ['ILS Z RWY 27 U/S', 'LOC Z RWY 27 U/S']);
+    }
+  });
+});
+
+test('TC-199-163 SYNTHETIC a name with two categories counts like one; alone, the ILS with two categories reports CAT II/III', () => {
+  const LISTS = [
+    ['THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z CAT II AND III OR LOC Z RWY 27, VOR Z RWY 09.',
+     ['ILS Z CAT II AND III RWY 27 U/S', 'LOC Z RWY 27 U/S', 'VOR Z RWY 09 U/S']],
+    ['THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z CAT II/III RWY 27, VOR Z RWY 09.', ['ILS Z CAT II/III RWY 27 U/S', 'VOR Z RWY 09 U/S']],
+    ['IAC-1 (ILS Z CAT II AND III OR LOC Z RWY 27), IAC-2 (ILS Z CAT II/III RWY 09) PROCEDURES ARE SUSPENDED',
+     ['ILS Z CAT II AND III RWY 27 U/S', 'LOC Z RWY 27 U/S', 'ILS Z CAT II/III RWY 09 U/S']],
+    // a pair on its own
+    ['ILS Z CAT II AND III OR LOC Z RWY 27 NOT AVBL', ['ILS Z CAT II AND III RWY 27 U/S', 'LOC Z RWY 27 U/S']],
+    ['ILS Z CAT II/III OR LOC Z RWY 27 NOT AVBL', ['ILS Z CAT II/III RWY 27 U/S', 'LOC Z RWY 27 U/S']],
+  ];
+  eachFormat(fk => {
+    for (const role of ROLES) {
+      for (const [s, want] of LISTS) {
+        assertListed(s, role, fk, want, ['27', '09']);
+        const got = labels(s, role, { fk });
+        assert.deepEqual(got.slice().sort(), want.slice().sort(), s);
+        assert.ok(!got.some(l => /CAT II\/III N\/A$|DOWNGRADED|PROC CHANGE$/.test(l)), 'never CAT II/III N/A, a downgrade or PROC CHANGE: ' + got.join());
+      }
+      // NEGATIVE (unchanged): alone, an ILS whose name holds two categories, or CAT II/III after the runway, reports CAT II/III itself
+      for (const s of ['ILS Z CAT II AND III RWY 27 NOT AVBL', 'ILS Z CAT II/III RWY 27 NOT AVBL', 'ILS RWY 27 CAT II/III NOT AVBL']) {
+        assertFollowsWeather(s, role, 'ILS RWY 27 CAT II/III N/A', '27', { fk });
+        assert.deepEqual(labels(s, role, { fk }), ['ILS RWY 27 CAT II/III N/A'], s);
+      }
+    }
+  });
+});
+
+test('TC-199-164 SYNTHETIC a navaid ident has at most 3 letters; a 4-letter word before or after the type is not one', () => {
+  const cases = [['QUUX VOR/DME ZQX U/S', 'ZQX VOR/DME U/S'], ['QUUX VOR/DME ZQX 114.1MHZ U/S', 'ZQX VOR/DME U/S'],
+                 ["QUUX VOR/DME 'ZQX' U/S", 'ZQX VOR/DME U/S'], ['QUUX DVORTAC ZQX OUT OF SERVICE', 'ZQX DVORTAC U/S'],
+                 // NEGATIVE: a 4-letter word is never the name, before or after the type
+                 ['ZQXA VOR U/S', 'VOR U/S'], ['VOR ZQXA U/S', 'VOR U/S'],
+                 // NEGATIVE: a 3-letter name before the type stays the name
+                 ['ABC VOR U/S', 'ABC VOR U/S'], ['ZQX NDB DO NOT USE', 'ZQX NDB DO NOT USE']];
+  eachFormat(fk => {
+    for (const role of ROLES) for (const wx of WEATHER) for (const [s, label] of cases) {
+      assert.deepEqual(L(s, role, { fk, wx }), [['yellow', 'GENERAL', label, false]], `${role} ${wx}: ${s}`);
+    }
+  });
 });

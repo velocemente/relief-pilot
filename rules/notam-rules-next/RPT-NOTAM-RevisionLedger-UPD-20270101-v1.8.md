@@ -29,6 +29,12 @@ each half of a pair counts; nothing more is claimed (no ILS U/S, no CAT II/III N
 word after it is never a name. Against the PR head before the fix, one NOTAM-airport result differs on the 56
 packages (P44 alternate: the two ILS CAT II approaches go from yellow PROC CHANGE to red lines with the mark).
 
+**Correction to fix round 1 (S5/Bug PM, 1 Jan 2027).** An unlettered pair ("ILS OR LOC RWY nn") is one chart with
+one line, and no "ILS RWY nn U/S" is claimed; a lettered pair is two. A name with two categories counts like a name
+with one, in both list forms and as a pair alone, never "CAT II/III N/A" or "ILS DOWNGRADED"; an ILS alone with two
+categories keeps "… CAT II/III N/A". A navaid ident has at most 3 letters. Against 9ac21d2 the 56 packages show
+no difference.
+
 On the 56 packages, each airport in its own role, 300 NOTAM-airport results differ
 from v1.15.0 with no weather given: R1 16, R2 23, R3 77, R4 184, none left over.
 No runway line is lower; 22 General rows go from red to yellow, all navaids (R3).
