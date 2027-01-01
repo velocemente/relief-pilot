@@ -22,6 +22,13 @@ Independent QA and Exec merge are pending.
 | R3, F-162 | Each navaid out, on test, unreliable or not to be used has a named General yellow line. GPS unreliable or jammed has its own General yellow line. |
 | R4, F-163 | SID, ODP and missed approach words; the navaid given as the reason has no line; a departure-only NOTAM has no line on an arrival card. |
 
+**Fix round 1 (QA CHANGES-REQUESTED, F-172, F-173).** F-173: every approach in a list of approaches out, in both list
+forms, and one approach alone whose name holds a category, has its own red line with the mark, `<approach> RWY nn U/S`;
+each half of a pair counts; nothing more is claimed (no ILS U/S, no CAT II/III N/A). This closes the known gap
+"ILS CAT II X OR LOC X shown as LOC X". F-172: the name directly before a navaid's type is used first; an ordinary
+word after it is never a name. Against the PR head before the fix, one NOTAM-airport result differs on the 56
+packages (P44 alternate: the two ILS CAT II approaches go from yellow PROC CHANGE to red lines with the mark).
+
 On the 56 packages, each airport in its own role, 300 NOTAM-airport results differ
 from v1.15.0 with no weather given: R1 16, R2 23, R3 77, R4 184, none left over.
 No runway line is lower; 22 General rows go from red to yellow, all navaids (R3).

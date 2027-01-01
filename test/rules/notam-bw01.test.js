@@ -24,6 +24,12 @@
  *   TC-199-154  applyWeather(): green only; never changes its input; levels, text colour, groups and worst recomputed
  *   TC-199-155  the 56 packages, each airport in its own role: v1.15.0 against v1.16.0 (criteria 2 to 4)
  *   TC-199-156  fixtures missing → the fixture test FAILS (never skips)
+ *   Fix round 1 (F-172, F-173):
+ *   TC-199-157  F-173 a list of approaches out, the verb before it: every approach and each half of a pair its own line
+ *   TC-199-158  F-173 a list in brackets, the verb after it
+ *   TC-199-159  F-173 one approach alone whose name holds a category
+ *   TC-199-160  F-173 negatives: CAT II/III itself not available; a missed approach list; changed, NA EXCEPT; a SID or STAR in the list
+ *   TC-199-161  F-172 the name of a navaid: the name before the type first; an ordinary word after it is never a name
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -522,4 +528,98 @@ test('TC-199-156 fixtures missing: the fixture test fails, it is never skipped',
   try {
     assert.throws(() => requireFixturesDir(), /fixtures not found/);
   } finally { if (saved === undefined) delete process.env.PB_FIXTURES; else process.env.PB_FIXTURES = saved; }
+});
+
+// ══ TC-199-157 … 161 fix round 1 ═════════════════════════════════════════════════════════════════
+
+// Every listed approach: red with the mark (yellow when the weather is green), and nothing more is claimed.
+function assertListed(body, role, fk, want, rwys) {
+  for (const label of want) assertFollowsWeather(body, role, label, label.match(/RWY (\S+) U\/S$/)[1], { fk });
+  const got = labels(body, role, { fk });
+  assert.ok(want.every(l => got.includes(l)), got.join());
+  for (const r of rwys) {
+    assert.ok(!got.some(l => l === `ILS RWY ${r} U/S` || /CAT II\/III N\/A$/.test(l)), 'nothing more is claimed: ' + got.join());
+    assert.ok(!got.some(l => /PROC CHANGE$/.test(l)), 'the PROC CHANGE line is replaced: ' + got.join());
+  }
+}
+
+test('TC-199-157 SYNTHETIC F-173 a list of approaches not available, the verb before it: each approach, each half, its own line', () => {
+  const LIST = 'DUE TO UNSERVICEABILITY OF DVOR/DME ZQX THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ' +
+    'ILS CAT II X OR LOC X RWY 27 (CAT A/B/C/D), ILS CAT II Y OR LOC Y RWY 27 (CAT A/B/C/D), VOR Z RWY 09 (CAT A/B/C/D).';
+  const PAIR = 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z OR LOC Z RWY 27, RNP Y RWY 09.';
+  const SID  = 'THE FOLLOWING PROCEDURES NOT AVAILABLE: SID QZAXO2A RWY 27, ILS Y RWY 27.';
+  eachFormat(fk => {
+    for (const role of ROLES) {
+      assertListed(LIST, role, fk, ['ILS CAT II X RWY 27 U/S', 'LOC X RWY 27 U/S', 'ILS CAT II Y RWY 27 U/S', 'LOC Y RWY 27 U/S', 'VOR Z RWY 09 U/S'], ['27', '09']);
+      assertListed(PAIR, role, fk, ['ILS Z RWY 27 U/S', 'LOC Z RWY 27 U/S', 'RNP Y RWY 09 U/S'], ['27', '09']);
+      assertListed(SID, role, fk, ['ILS Y RWY 27 U/S'], ['27']);
+      assert.ok(!labels(SID, role, { fk }).some(l => /QZAXO/.test(l)), 'the SID gets no approach line');
+    }
+  });
+});
+
+test('TC-199-158 SYNTHETIC F-173 a list in brackets with the verb after it', () => {
+  const S = 'IAC-1 (NDB Z RWY 27), IAC-2 (ILS X CAT II RWY 27), IAC-3 (ILS W CAT I RWY 09) PROCEDURES ARE SUSPENDED';
+  eachFormat(fk => {
+    for (const role of ROLES) assertListed(S, role, fk, ['NDB Z RWY 27 U/S', 'ILS X CAT II RWY 27 U/S', 'ILS W CAT I RWY 09 U/S'], ['27', '09']);
+    // NEGATIVE: the same list in service gives no U/S line
+    for (const role of ROLES) assert.ok(!labels(S.replace('ARE SUSPENDED', 'ARE AVBL'), role, { fk }).some(l => /U\/S$/.test(l)));
+  });
+});
+
+test('TC-199-159 SYNTHETIC F-173 one approach alone whose name holds a category: the same one line, with the mark', () => {
+  eachFormat(fk => {
+    for (const role of ROLES) {
+      for (const [s, label] of [['ILS CAT II X RWY 27 SUSPENDED', 'ILS CAT II X RWY 27 U/S'], ['ILS X CAT II RWY 27 NOT AVBL', 'ILS X CAT II RWY 27 U/S'],
+                                ['ILS W CAT I RWY 27 OUT OF SERVICE', 'ILS W CAT I RWY 27 U/S']]) {
+        assertFollowsWeather(s, role, label, '27', { fk });
+        assert.deepEqual(labels(s, role, { fk }), [label], 'one line: ' + s);
+      }
+      // NEGATIVE: that approach available is no U/S line
+      assert.ok(!labels('ILS CAT II X RWY 27 AVBL', role, { fk }).some(l => /U\/S$/.test(l)));
+    }
+  });
+});
+
+test('TC-199-160 SYNTHETIC F-173 negatives: CAT II/III itself; a missed approach list; a changed approach; NA EXCEPT; a STAR in the list', () => {
+  eachFormat(fk => {
+    for (const role of ROLES) {
+      // CAT II/III itself not available: today's line "… CAT II/III N/A", with the mark
+      for (const [s, label] of [['ILS RWY 27 CAT II/III NOT AVBL', 'ILS RWY 27 CAT II/III N/A'], ['ILS Z CAT II AND III RWY 27 NOT AVBL', 'ILS RWY 27 CAT II/III N/A'],
+                                ['ILS CAT II MINIMA NOT AVBL RWY 27', 'ILS CAT II RWY 27 CAT II/III N/A']]) {
+        assertFollowsWeather(s, role, label, '27', { fk });
+        assert.deepEqual(labels(s, role, { fk }), [label], 'no approach U/S line: ' + s);
+      }
+      // a list of approaches whose missed approach is not available: MISSED APCH CHANGE, yellow
+      const MA = 'THE FOLLOWING SEGMENTS OF INSTRUMENT APPROACH PROCEDURES NOT AVBL: ILS Z CAT II AND III OR LOC Z RWY 27: MISSED APPROACH, VOR RWY 27: MISSED APPROACH.';
+      for (const wx of WEATHER) assert.deepEqual(L(MA, role, { fk, wx }).map(x => [x[0], x[2]]),
+        [['yellow', 'ILS Z CAT II AND III OR LOC Z RWY 27 — MISSED APCH CHANGE'], ['yellow', 'VOR RWY 27 — MISSED APCH CHANGE']]);
+      // a changed approach in a list with amendment numbers, and NA EXCEPT FOR AIRCRAFT EQUIPPED: not out of service
+      for (const s of ['FLW APPROACH PROCEDURES CHANGED DUE TO OBST: IAC RNP ILS/DME Z RWY27(QZZQ-5L-11), INTERMEDIATE APPROACH MOCA CHANGED.',
+                       'IAP QUUX INTL. ILS OR LOC RWY 27, AMDT 3... RNAV (GPS) RWY 09, AMDT 2... PROCEDURE NA EXCEPT FOR AIRCRAFT EQUIPPED WITH SUITABLE RNAV SYSTEM WITH GPS']) {
+        assert.ok(L(s, role, { fk }).every(x => !/U\/S$/.test(x[2]) && !x[3]), s);
+      }
+      // a STAR in the list: no approach line
+      const STAR = "DUE TO QUUX VOR/DME 'ZQX' U/S, FLW PROCEDURES U/S: STAR RWY27/09(QZZQ-9B):QUUX-2V, ZOBAK-2V.";
+      assert.ok(!L(STAR, role, { fk }).some(x => /RWY (?:27|09) U\/S$/.test(x[2])), 'no approach line for a STAR');
+    }
+  });
+});
+
+test('TC-199-161 SYNTHETIC F-172 the name of a navaid: the name before the type first; an ordinary word after it is never a name', () => {
+  const cases = [['ABC DVOR/DME DO NOT USE', 'ABC DVOR/DME DO NOT USE'], ['ABC VOR DO NOT USE', 'ABC VOR DO NOT USE'],
+                 ['ABC VOR WILL BE OUT OF SERVICE', 'ABC VOR U/S'], ['ABC VORTAC HAS BEEN U/S', 'ABC VORTAC U/S'], ['ABC NDB TWR U/S', 'ABC NDB U/S'],
+                 // the forms R3 already read keep their names
+                 ['/ZQX/ NAV VOR U/S', 'ZQX VOR U/S'], ["VOR/DME 'ZQX' U/S", 'ZQX VOR/DME U/S'], ['DME ZQX CH70X U/S', 'ZQX DME U/S'],
+                 ['QUUX DVOR/DME ZQX 114.10MHZ/CH88X ON MAINT. DO NOT USE, FALSE INDICATION POSS.', 'ZQX DVOR/DME DO NOT USE'],
+                 ['TACAN ZQX/QUUX CH95X AZM U/S', 'ZQX TACAN U/S'], ["NDB 'ZQ' 224 U/S", 'ZQ NDB U/S']];
+  eachFormat(fk => {
+    for (const role of ROLES) for (const [s, label] of cases) assert.deepEqual(L(s, role, { fk }), [['yellow', 'GENERAL', label, false]], `${role}: ${s}`);
+  });
+  // NEGATIVE: the word ending the date line (EST, an estimated end) is never a name
+  for (const role of ROLES) {
+    const raw = '- QZZQ Z9876/34 10MAY0200-15MAY0900 EST\nTACAN ZQX/QUUX CH95X AZM U/S';
+    assert.deepEqual(lines(ev(M, raw, role)), [['yellow', 'GENERAL', 'ZQX TACAN U/S', false]]);
+    assert.deepEqual(lines(ev(M, '- QZZQ Z9876/34 10MAY0200-15MAY0900 EST\nVOR U/S', role)), [['yellow', 'GENERAL', 'VOR U/S', false]]);
+  }
 });
