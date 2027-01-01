@@ -1938,7 +1938,7 @@ const _bwEnd    = s => s.replace(/^(\d)([LCRB]?)$/, '0$1$2');
 const _BW_PART  = '(?:ILS-LOC|LOC(?:ALI[SZ]ER)?|LLZ|GP|GS|G\\/S|G\\/P|GLIDE ?(?:PATH|SLOPE)|DME|IM|MM|OM|LOM)';
 const _BW_VERBS = '(?:' + _BW_NOUSE + '|' + _BW_OUT + ')';
 // The gap after an ILS subject holds no word naming a part: "ILS RWY 27C IM U/S" is the marker out.
-const _BW_ILS_GAP = _BW_GAP.replace('MISSED)', 'MISSED|IM|MM|OM|LOM|MKR|MARKERS?|INNER|MIDDLE|OUTER|DME|LOC|LOCALI[SZ]ER|LLZ|GP|GS|G\\/S|G\\/P|GLIDE|ALS|PAPI|VASIS?|LIGHTS?|LGTS?|RVR)');
+const _BW_ILS_GAP = _BW_GAP.replace('MISSED)', 'MISSED|IM|MM|OM|LOM|MKR|MONITOR|MON|IDENT|CRITICAL|MARKERS?|INNER|MIDDLE|OUTER|DME|LOC|LOCALI[SZ]ER|LLZ|GP|GS|G\\/S|G\\/P|GLIDE|ALS|PAPI|VASIS?|LIGHTS?|LGTS?|RVR)');
 const _BW_ILS_FORMS = [
   // ILS-LOC,GP,DME FOR RWY 23 U/S · THE ILS/DME FOR RWY 32L AT … WILL BE UNSERVICEABLE · ILS FOR RWY 22 ON TEST
   new RegExp('\\b(?:THE )?(ILS(?:-LOC|\\/DME)?)((?:(?:,|\\/| AND | ?& ?)' + _BW_PART + ')*) (?:FOR |OF )(?:RWY|RUNWAY) ?(' + _BW_END + ')\\b' + _BW_ILS_GAP + '\\b(' + _BW_VERBS + ')\\b', 'g'),
@@ -1960,7 +1960,7 @@ function _bwIlsOutages(text) {
   };
   const s = text.replace(/\bON MAINT(?:ENANCE)?\. /g, 'ON MAINT ');
   // "UNUSABLE DA TO TDZ", "U/S BEYOND 10NM": a part of the coverage, not the ILS out.
-  const partial = m => /^ *(?:DA|DH|MDA|BLW|BELOW|ABOVE|BEYOND|INSIDE|OUTSIDE|BTN|\d+ ?(?:NM|FT|DEG)\b|\d{3}-\d{3})\b/.test(s.slice(m.index + m[0].length));
+  const partial = m => /^ *(?:WHEN|IF|WHILE|EXC|EXCEPT|DA|DH|MDA|BLW|BELOW|ABOVE|BEYOND|INSIDE|OUTSIDE|BTN|\d+ ?(?:NM|FT|DEG)\b|\d{3}-\d{3})\b/.test(s.slice(m.index + m[0].length));
   for (const m of s.matchAll(_BW_ILS_FORMS[0])) {
     if (partial(m)) continue;
     const list = m[2].split(/,|\/| AND | ?& ?/).filter(Boolean);
@@ -2079,6 +2079,7 @@ function _bwDepartureOnly(nu) {
   if (/\b(?:STARS?|STANDARD (?:TERMINAL )?ARRIVALS?|ARRIVALS?|IAP|IAC|INSTRUMENT APPROACH)\b/.test(t)) return false;
   if (/\b(?:APCH|APPROACH)\b(?! (?:END|AREA|SURFACE|SIDE|ZONE|LIGHTS?|LGTS?))/.test(t)) return false;
   if (NM.RWY_CLSD.test(t) || NM.AD_CLSD.test(t) || /\b(?:RWYS?|RUNWAYS?) [^.;]{0,20}\b(?:CLSD|CLOSED)\b/.test(t)) return false;
+  if (_bwIlsOutages(t).length) return false;   // an ILS out stays on the arrival card, even given as the SID's reason
   return true;
 }
 

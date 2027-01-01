@@ -123,6 +123,11 @@ test('TC-199-141 SYNTHETIC R1 the ILS out or not to be used: "ILS RWY nn U/S", f
       }
       // NEGATIVE: a part of the coverage is not the ILS out
       assert.ok(!labels('NAV ILS RWY 27 UNUSABLE DA TO TDZ', role, { fk }).includes('ILS RWY 27 U/S'));
+      // NEGATIVE: the ILS monitor, or the ILS out only under a condition, is not the ILS out (as v1.15.0)
+      for (const s of ['RWY 27 ILS MONITOR U/S', 'ILS RWY 27 UNUSABLE WHEN RWY 09 IN USE']) {
+        assert.deepEqual(L(s, role, { fk }), lines(ev(V15, notice(s, fk), role)), s);
+        assert.ok(!labels(s, role, { fk }).includes('ILS RWY 27 U/S'), s);
+      }
       // NEGATIVE: an ILS in service gives no ILS line
       assert.ok(!labels('ILS RWY 27 RETURNED TO SERVICE', role, { fk }).some(l => /ILS RWY 27 U\/S/.test(l)));
     }
@@ -309,6 +314,8 @@ test('TC-199-149 SYNTHETIC R4 a SID that needs GPS, lost comm, GPS not filed: SI
       assertHidden(s, role, { fk });
       assertHidden(s, role, { fk, gps: false });
     }
+    // NEGATIVE: an ILS out given as the SID's reason stays on the arrival card, red, following the weather
+    for (const role of ['DEST', 'ALT']) assertFollowsWeather('SID QZAXO2A NOT AVBL DUE ILS RWY 27 U/S', role, 'ILS RWY 27 U/S', '27', { fk });
     // NEGATIVE: at the departure the SID NOTAM keeps a line (no NOTAM loses its last line there)
     assert.ok(L(ICAO_SID, 'ORIG', { fk }).length >= 1 && L(ICAO_SID, 'ORIG', { fk }).every(x => x[0] !== 'HIDDEN'));
   });
