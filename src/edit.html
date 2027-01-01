@@ -420,7 +420,8 @@ const _lblBreaks = h => h.replace(/([,/])(?=[A-Za-z])/g, '$1<wbr>');
 // Each item collapses to show raw NOTAM text.
 // D-TBD-4-6 (O-TBD-4-24 N1): cause = the ID keys of a pending alert's cause NOTAMs (a Set) or none:
 // a cause row's raw text, its sub-group and its group are drawn open; everything else as before.
-function renderNotamGroups(rwyGroups, cause) {
+// S3 PR 2 (D-TBD-3-4): icao, the card's airport: a row's text has "Show in NOTAMS list" under it (_rawRowLink).
+function renderNotamGroups(rwyGroups, cause, icao) {
   if (!rwyGroups || !rwyGroups.size) return '';
   const CHEV = `<svg class="notam-chev" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6.5 6L1 13"/></svg>`;
   const CHEV_OPEN = CHEV.replace('class="notam-chev"', 'class="notam-chev open"');
@@ -471,7 +472,7 @@ function renderNotamGroups(rwyGroups, cause) {
     h += `<span class="notam-item-label">${lbl}</span>`;
     if (raw) h += open ? CHEV_OPEN : CHEV;
     h += `</div>`;
-    if (raw) h += `<pre class="notam-raw-text"${open ? '' : ' hidden'}>${_rawHtml(raw)}</pre>`;
+    if (raw) h += `<pre class="notam-raw-text"${open ? '' : ' hidden'}>${_rawHtml(raw)}</pre>${_rawRowLink(icao, raw)}`;
     h += `</div>`;
     return h;
   }
@@ -586,8 +587,8 @@ function renderNotamGroups(rwyGroups, cause) {
 //   5. Green fallback if none of the above has any operational issues
 // D-TBD-4-6: cause = a pending alert's cause (_aptAlertView: keys, rows) or none. Its NOTAMs are drawn
 // open (renderNotamGroups); a cause NOTAM with no row of its own is drawn as a row in General NOTAMs
-// while the alert is pending (O-TBD-4-27 U3).
-function renderAptIssues(status, cause) {
+// while the alert is pending (O-TBD-4-27 U3). S3 PR 2 (D-TBD-3-4): icao, the card's airport, for the row links.
+function renderAptIssues(status, cause, icao) {
   const keys = cause ? cause.keys : null;
   // Chevrons: group-level starts expanded (.open); item-level starts collapsed
   const CHEV_OPEN = `<svg class="notam-chev open" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6.5 6L1 13"/></svg>`;
@@ -605,7 +606,7 @@ function renderAptIssues(status, cause) {
     ih += `<span class="notam-item-label">${lbl}</span>`;
     if (raw) ih += open ? CHEV_OPEN : CHEV;
     ih += `</div>`;
-    if (raw) ih += `<pre class="notam-raw-text"${open ? '' : ' hidden'}>${_rawHtml(raw)}</pre>`;
+    if (raw) ih += `<pre class="notam-raw-text"${open ? '' : ' hidden'}>${_rawHtml(raw)}</pre>${_rawRowLink(icao, raw)}`;
     ih += `</div>`;
     return ih;
   }
@@ -638,7 +639,7 @@ function renderAptIssues(status, cause) {
   // 3a. Runway groups only — renders before SIDs
   if (status.rwyGroups && status.rwyGroups.size) {
     const rwMap  = new Map([...status.rwyGroups].filter(([, g]) => g.groupType === 'runway'));
-    const ng = renderNotamGroups(rwMap, keys);
+    const ng = renderNotamGroups(rwMap, keys, icao);
     if (ng) h += ng;
   }
 
@@ -655,7 +656,7 @@ function renderAptIssues(status, cause) {
       const g = restMap.get('GENERAL');
       restMap.set('GENERAL', { rwy: null, groupType: 'general', label: '', ...(g || {}), items: [...(g ? g.items : []), ...u3] });
     }
-    const ng = renderNotamGroups(restMap, keys);
+    const ng = renderNotamGroups(restMap, keys, icao);
     if (ng) h += ng;
   }
 
@@ -816,7 +817,8 @@ function renderAptOpsNotes(icao) {
 // Each RAW view is a collapsed group (the existing .notam-group); its body is the text exactly as
 // printed in one .notam-raw-text block (D54: line breaks and indentation kept, never reflowed).
 // The text is in _rawViews (never saved). A flight whose stored PDF is missing says so (O-107).
-// S3 PR 1: a printed NOTAM text is one row per NOTAM (_rawItemsBody), printed weather its sub-blocks (_rawWxBody).
+// S3 PR 1: a printed NOTAM text is one row per NOTAM (_rawItemsBody), printed weather its sub-blocks. S3 PR 2: the airport
+// card's Weather and NOTAMS open the reader (_aptRawHtml).
 const _RAW_MISSING = 'RAW not available \u2013 re-import the package';
 function _rawBody(text) {
   if (typeof text === 'string') return `<pre class="notam-raw-text">${_rawHtml(text)}</pre>`;
@@ -850,7 +852,9 @@ function _rawHtml(text) {
 // S3 PR 1 (D-TBD-3-2, Sketch 1): a printed NOTAM text as one row per NOTAM ID, in printed order: the ID and its first
 // printed text line, a chevron; a tap opens the item's printed text in place, as the evaluated rows do. A printed type
 // heading is a small label between the rows (D64); a piece with no ID is shown as printed. items: _rawItems(text);
-// none (the "no active NOTAMs" box): the text whole, as one block.
+// none (the "no active NOTAMs" box): the text whole, as one block. The Enroute FIR and Company groups (S3 PR 2: the
+// airport card's NOTAMS open the reader, renderAptRaw). S3 PR 2 (D-TBD-3-11): the row label breaks as the printed text
+// does (_rawHtml): never inside a word, a date with its time or a time range.
 const _RAW_ROW_CHEV = `<svg class="notam-chev" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6.5 6L1 13"/></svg>`;
 function _rawItemsBody(text, items) {
   if (typeof text !== 'string' || !Array.isArray(items)) return _rawBody(text);
@@ -859,18 +863,13 @@ function _rawItemsBody(text, items) {
     if (x.kind === 'head') return `<span class="raw-sub-label">${esc(x.head)}</span>`;
     if (x.kind !== 'item') return `<pre class="notam-raw-text">${_rawHtml(piece)}</pre>`;
     let r = `<div class="notam-item"><div class="notam-item-hdr" onclick="toggleNotamItem(this)">`;
-    r += `<span class="notam-item-label">${esc(x.line ? `${x.id} \u00b7 ${x.line}` : x.id)}</span>${_RAW_ROW_CHEV}</div>`;
+    r += `<span class="notam-item-label">${_rawHtml(x.line ? `${x.id} \u00b7 ${x.line}` : x.id)}</span>${_RAW_ROW_CHEV}</div>`;
     return r + `<pre class="notam-raw-text" hidden>${_rawHtml(piece)}</pre></div>`;
   }).join('');
 }
-// S3 PR 1 (D-TBD-3-6, Sketch 3): printed weather as ATIS, then METAR, then TAF: each printed sub-heading a small label,
-// its reports in their own box, as printed. parts: _rawWxParts(text); none: the text whole, as one block.
-function _rawWxBody(text, parts) {
-  if (typeof text !== 'string' || !Array.isArray(parts)) return _rawBody(text);
-  return parts.map(p => `<span class="raw-sub-label">${esc(p.head)}</span><pre class="notam-raw-text">${_rawHtml(text.slice(p.body, p.end))}</pre>`).join('');
-}
 // open (optional, O-164): the group starts expanded (the crew can collapse it); default collapsed.
-// readAll (optional, S3 PR 1 Sketch 1 mark 4): "Read all" beside the label opens the reader on all the group's items.
+// readAll (optional, S3 PR 1 Sketch 1 mark 4): "Read all" beside the label opens the reader on all the group's items
+// (the Enroute FIR and Company groups).
 function renderRawGroup(label, bodyHtml, open, readAll) {
   const CHEV = `<svg class="notam-chev${open ? ' open' : ''}" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6.5 6L1 13"/></svg>`;
   let h = `<div class="notam-group"><div class="notam-group-hdr" onclick="toggleNotamGroup(this)">`;
@@ -880,17 +879,22 @@ function renderRawGroup(label, bodyHtml, open, readAll) {
   h += `<div class="notam-group-body"${open ? '' : ' hidden'}>${bodyHtml}</div></div>`;
   return h;
 }
-// The airport card's RAW groups (FlightKeys): its Weather Briefing block (ATIS -> METAR -> TAF, D-TBD-3-6), its
-// NOTAM Briefing block, one row per NOTAM (D-TBD-3-2), and the weather its OFP Remarks print (D46; both weather
-// sources expandable; one block per record, as before).
+// S3 PR 2 (D-TBD-3-20, Sketch 7 B): the airport card's Weather or NOTAMS group: its header only, the label and a
+// chevron; one tap opens the reader on the whole group (openAptRaw, kind 'W' or 'N'). Nothing opens on the card.
+function renderRawPopGroup(label, kind) {
+  const h = `<div class="notam-group"><div class="notam-group-hdr" onclick="openAptRaw(this,'${kind === 'W' ? 'W' : 'N'}')" role="button">`;
+  return h + `<span class="notam-group-label">${esc(label)}</span>${_RAW_ROW_CHEV}</div></div>`;
+}
+// The airport card's RAW groups (FlightKeys): its Weather Briefing block (ATIS -> METAR -> TAF, D-TBD-3-6) and its
+// NOTAM Briefing block, each opening the reader (S3 PR 2, D-TBD-3-20), and the weather its OFP Remarks print (D46;
+// expandable on the card; one block per record, as before).
 function renderAptRaw(icao) {
   const ix = S.rawIndex && S.rawIndex.apt ? S.rawIndex.apt[icao] : null;
-  const v  = _rawViews && _rawViews.apt ? _rawViews.apt[icao] : null;
   const rw = (airportData[icao] || {}).remarksWeather;
   let h = '';
   // O-157 / O-158: "Weather" first, then "NOTAMS"; the printed text is unchanged.
-  if (ix && ix.includes('W')) h += renderRawGroup('Weather', v ? _rawWxBody(v.weather, v.weatherParts) : _rawBody(null));
-  if (ix && ix.includes('N')) h += renderRawGroup('NOTAMS', v ? _rawItemsBody(v.notams, v.notamItems) : _rawBody(null), false, !!v);
+  if (ix && ix.includes('W')) h += renderRawPopGroup('Weather', 'W');
+  if (ix && ix.includes('N')) h += renderRawPopGroup('NOTAMS', 'N');
   if (Array.isArray(rw) && rw.length) {
     h += renderRawGroup('Remarks Weather', rw.map(w => _rawBody([w.source, w.text].filter(Boolean).join('\n'))).join(''));
   }
@@ -939,6 +943,8 @@ function _rawReaderText(el) {
   return pre;
 }
 function _rawReaderOpen(title, nodes) {
+  document.getElementById('rawTextBack').setAttribute('hidden', '');
+  _rawBackRow = null;
   document.getElementById('rawTextTitle').textContent = title;
   document.getElementById('rawTextBody').replaceChildren(...nodes);
   document.getElementById('rawTextOverlay').classList.add('open');
@@ -969,7 +975,94 @@ function closeRawText(e) {
   if (e && e.target !== document.getElementById('rawTextOverlay')) return;
   document.getElementById('rawTextOverlay').classList.remove('open');
   document.getElementById('rawTextBody').replaceChildren();
+  document.getElementById('rawTextBack').setAttribute('hidden', '');
   _rawTextSeq = null;
+  const back = _rawBackRow;
+  _rawBackRow = null;
+  if (back) _rawBackToRow(back);
+}
+// ── S3 PR 2: the airport card's Weather and NOTAMS in the reader; the link from an evaluated row ─────────────────
+// D-TBD-3-20 (Sketch 7 B): the reader's content for an airport's printed group, built from _rawViews at the tap (the
+// text and its limits in memory only, never saved, D107). 'N': every printed NOTAM in printed order, one text per
+// item, a line between them, without the printed type headings; a piece with no ID as printed; a text the cut cannot
+// read (the "no active NOTAMs" box): whole. Each text carries its item's number (data-k) for the row link. 'W': ATIS,
+// METAR, TAF, each printed sub-heading a small label above its reports (Sketch 3). The PDF missing: the RAW not
+// available line. The views not read yet: nothing.
+function _aptRawHtml(icao, kind) {
+  const v = _rawViews && _rawViews.apt ? _rawViews.apt[icao] : null;
+  const pre = (t, k) => `<pre class="raw-reader-text"${k === undefined ? '' : ` data-k="${k}"`}>${_rawHtml(t)}</pre>`;
+  if (!v) return _rawViews && _rawViews.missing ? `<pre class="raw-reader-text">${esc(_RAW_MISSING)}</pre>` : '';
+  const t = String((kind === 'W' ? v.weather : v.notams) || '');
+  if (kind === 'W') {
+    if (!Array.isArray(v.weatherParts)) return pre(t);
+    return v.weatherParts.map(p => `<span class="raw-sub-label">${esc(p.head)}</span>${pre(t.slice(p.body, p.end))}`).join('');
+  }
+  if (!Array.isArray(v.notamItems)) return pre(t);
+  return v.notamItems.map((x, k) => (x.kind === 'head' ? '' : pre(t.slice(x.at, x.end), k))).join('');
+}
+// A tap on an airport card's Weather or NOTAMS header (el: inside the card) opens the reader on the whole group, titled
+// "<airport> · Weather" / "<airport> · NOTAMS". k (a row link, D-TBD-3-4): the NOTAMS item to show, outlined in grey,
+// at the top of the reader. Nothing on the card changes: no group opens, nothing is toggled or marked as seen.
+function openAptRaw(el, kind, k) {
+  const card = el.closest('.apt-card'), icao = card ? card.id.replace(/^apc-/, '') : '';
+  const box = document.createElement('div');
+  box.innerHTML = _aptRawHtml(icao, kind);
+  if (!box.childNodes.length) return;
+  _rawReaderOpen(`${icao} \u00b7 ${kind === 'W' ? 'Weather' : 'NOTAMS'}`, Array.from(box.childNodes));
+  if (k === undefined) return;
+  const item = Array.from(document.getElementById('rawTextBody').children).find(n => n.getAttribute('data-k') === String(k));
+  if (!item) return;
+  item.classList.add('raw-reader-mark');
+  try {
+    const sb = document.getElementById('rawTextBox');
+    sb.scrollTop += item.getBoundingClientRect().top - sb.getBoundingClientRect().top - 8;
+  } catch (e) { /* shown from the top */ }
+}
+// D-TBD-3-4 (scoping R1): the printed item of an evaluated row: the one NOTAM of the airport's printed NOTAM text whose
+// text is the row's text (both trimmed), never by its ID alone (an ID can be printed twice, D43). Its number in
+// notamItems; no printed list (NavBlue, the PDF missing), no such item or more than one: -1.
+function _rawRowItem(icao, raw) {
+  const ix = S.rawIndex && S.rawIndex.apt && icao ? S.rawIndex.apt[icao] : null;
+  const v = _rawViews && _rawViews.apt && icao ? _rawViews.apt[icao] : null;
+  const t = String(raw || '').trim();
+  if (S.ofpFormat !== 'flightkeys' || !ix || !ix.includes('N') || !v || !Array.isArray(v.notamItems) || !t) return -1;
+  let k = -1;
+  for (let i = 0; i < v.notamItems.length; i++) {
+    const x = v.notamItems[i];
+    if (x.kind !== 'item' || v.notams.slice(x.at, x.end).trim() !== t) continue;
+    if (k >= 0) return -1;
+    k = i;
+  }
+  return k;
+}
+// D-TBD-3-4 (Sketch 4 mark 2): "Show in NOTAMS list ›" under an evaluated row's printed text when the text is one
+// printed item (_rawRowItem); else nothing. It shows and hides with the text (.notam-raw-text[hidden] + .raw-row-link).
+function _rawRowLink(icao, raw) {
+  const k = _rawRowItem(icao, raw);
+  return k < 0 ? '' : `<button class="raw-row-link" onclick="openRawRowItem(this,${k})">Show in NOTAMS list \u203a</button>`;
+}
+// The row whose link opened the reader: { el, top } (its place in the window at the tap); null: none.
+let _rawBackRow = null;
+// The link's tap (btn, under the row's text): the airport's NOTAMS in the reader on item k, "‹ Back to row" before the
+// title (Sketch 4 marks 3, 4). The row is not toggled and no alert is marked as seen: the tap is the link's only.
+function openRawRowItem(btn, k) {
+  const row = btn.closest('.notam-item');
+  openAptRaw(btn, 'N', k);
+  if (_rawTextSeq === null || !row) return;
+  let top = null;
+  try { top = row.getBoundingClientRect().top; } catch (e) { top = null; }
+  _rawBackRow = { el: row, top };
+  document.getElementById('rawTextBack').removeAttribute('hidden');
+}
+// "‹ Back to row", Done or a tap outside after a link: the row where it was in the window at the tap (#airportGrid
+// scrolled by what it moved, if anything). A place that cannot be read, or the row gone (a redraw): no scroll.
+function _rawBackToRow(b) {
+  try {
+    const grid = document.getElementById('airportGrid');
+    if (!grid || b.top === null || b.el.isConnected === false) return;
+    const d = b.el.getBoundingClientRect().top - b.top;
+    if (d) grid.scrollTop += d;
+  } catch (e) { /* no scroll */ }
 }
 // Called by renderNote(), as _ofpAlertsSheetSync(): another flight opened or imported, or a revised OFP loaded,
 // closes the sheet; the same flight redrawn leaves it as it is. An import closes it at its first step already

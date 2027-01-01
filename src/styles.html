@@ -1689,6 +1689,16 @@ body {
 }
 #rawTextBody > .raw-reader-text + .raw-reader-text { border-top: 1px solid var(--line); }
 #rawTextBody > .raw-sub-label:first-child { padding-top: 0; }
+/* S3 PR 2 (D-TBD-3-4, Sketch 4): "Show in NOTAMS list ›" under an evaluated row's text, a 44 px target in the link colour,
+   shown with the text; the item it opens outlined in grey in the reader; "‹ Back to row" before the reader's title */
+.raw-row-link, .raw-back {
+  display: block; background: none; border: none; color: var(--tint); font-size: 15px; font-family: inherit;
+  min-height: 44px; padding: 0; cursor: pointer; text-align: left;
+}
+.notam-raw-text[hidden] + .raw-row-link { display: none; }
+.raw-back { flex-shrink: 0; align-self: flex-start; padding: 0 6px; }
+.raw-back[hidden] { display: none; }
+#rawTextBody > .raw-reader-text.raw-reader-mark { outline: 2px solid var(--edge); outline-offset: 2px; border-radius: 2px; }
 .notam-chev {
   width: 9px; height: 14px; flex-shrink: 0; color: var(--label3);
   transition: transform 0.18s var(--spring);

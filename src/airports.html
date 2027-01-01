@@ -70,7 +70,7 @@ function buildAirportCards() {
         <svg class="cell-chevron" viewBox="0 0 9 14" aria-hidden="true" style="transform:rotate(90deg)"><path d="M1 1l6.5 6L1 13"/></svg>
       </div>
       <div class="apt-issues-list" id="api-${apt.icao}">
-        ${renderAptIssues(status, cause)}
+        ${renderAptIssues(status, cause, apt.icao)}
       </div>
       ${hasCurfew ? `
       <div class="apt-curfew-row" onclick="showCurfewDetail('${apt.icao}')" role="button" aria-label="Curfew detail for ${apt.icao}">
@@ -155,7 +155,7 @@ function refreshAptCard(icao) {
   let badge = card.querySelector('.apt-badge'), next = badge.nextElementSibling; if (next && next.classList.contains('apt-badge')) badge = next;   // F-80: the status badge (an EWINS airport draws its EWINS badge first)
   badge.className = `apt-badge ${sc}`; badge.textContent = sl;
   const issuesList = document.getElementById(`api-${icao}`);
-  if (issuesList) issuesList.innerHTML = renderAptIssues(status, _aptAlertView(apt, data, status));   // F-82: a pending cause stays open
+  if (issuesList) issuesList.innerHTML = renderAptIssues(status, _aptAlertView(apt, data, status), icao);   // F-82: a pending cause stays open
 }
 
 // ═══════════════════════════════════════════════════════
@@ -1080,7 +1080,7 @@ function _aptAlertShowCause(icao) {
   if (!apt || !list) return;
   const data = airportData[icao] || { notams: '', weather: '' };
   const status = evalAirport(icao, apt.eta, data.notams, data.weather, apt.wxWindow, apt.role, S.acftType);
-  list.innerHTML = renderAptIssues(status, _aptAlertView(apt, data, status));
+  list.innerHTML = renderAptIssues(status, _aptAlertView(apt, data, status), icao);
 }
 
 // D-TBD-4-6 (O-TBD-4-20 A): once, after the Airports pill tap that cleared a red icon, the top-most pending
