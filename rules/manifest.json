@@ -33,5 +33,10 @@
     "version": "1.1.0",
     "file": "advisory-rules/advisory-rules-v1.1.0.js",
     "sha256": "bf6b11ed65c9600e2d4f0ded8614dd2c7944bb17ad60efc50e38268c415ecef2"
+  },
+  "notam-rules-next": {
+    "version": "1.16.0",
+    "file": "notam-rules-next/notam-rules-v1.16.0.js",
+    "sha256": "ebfbc5924cdb79e6a8e6293de7f4b8d2b199c10aa9eac6ea4ce64ead87c10264"
   }
 }

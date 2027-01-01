@@ -1,0 +1,30 @@
+# NOTAM revision ledger v1.8
+
+1 Jan 2027 · [P-01 through P-26](../notam-rules/RPT-NOTAM-RevisionLedger-UPD-20261118-v1.6.md)
+and [P-27](../notam-rules/RPT-NOTAM-RevisionLedger-UPD-20261228-v1.7.md) retained by reference.
+
+## P-27 · status
+
+v1.15.0 is **integrated**: built into the app by velocemente/relief-pilot#120 and
+listed under the manifest key `notam-rules`. Its file and SHA-256 are unchanged by P-28.
+
+## P-28 · BW01 · F-162, F-163, F-166, F-171 · v1.15.0 to v1.16.0
+
+**Candidate** in `rules/notam-rules-next/` (D90, D96). The app remains on v1.15.0 until BW01 PR 2.
+Minor revision: one export and two optional result fields, schema 2, the same
+`evalNotams` arguments. The manifest records the file digest.
+Independent QA and Exec merge are pending.
+
+| Rule | Change and reason |
+| --- | --- |
+| R1, F-171 | An approach out is a red row marked `followsWeather`; `applyWeather(result, weatherLevel)` makes it yellow when the weather is green. Words per approach kind; CAT II/III N/A and a downgrade are a line of their own. Only the DME of an ILS out: one yellow line at its runway. |
+| R2, F-166 | The localizer, glide path or whole ILS out is an ILS outage, not a DME outage. A hyphen before U/S or CLSD reads like a space. A marker, DME or partial coverage is not the whole ILS out. |
+| R3, F-162 | Each navaid out, on test, unreliable or not to be used has a named General yellow line. GPS unreliable or jammed has its own General yellow line. |
+| R4, F-163 | SID, ODP and missed approach words; the navaid given as the reason has no line; a departure-only NOTAM has no line on an arrival card. |
+
+On the 56 packages, each airport in its own role, 300 NOTAM-airport results differ
+from v1.15.0 with no weather given: R1 16, R2 23, R3 77, R4 184, none left over.
+No runway line is lower; 22 General rows go from red to yellow, all navaids (R3).
+
+See [the v1.16.0 specification](SPEC-NOTAM-Ruleset-UPD-20270101-v1.16.0.md) and
+`test/rules/notam-bw01.test.js`. The PR holds the aggregate evidence.

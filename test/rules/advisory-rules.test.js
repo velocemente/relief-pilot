@@ -5,7 +5,7 @@
  * from rules/advisory-rules-next to rules/advisory-rules (bytes unchanged) and built in; read on the contract of
  * ofp-flightkeys v1.1.0 (moved to ofp-flightkeys, built in). The display is TC-182.
  *
- *   TC-181-001  identity: v1.1.0, key advisory-rules (item 5 PR 3; v1.0.0 frozen in test/oracle), no *-next key
+ *   TC-181-001  identity: v1.1.0, key advisory-rules (item 5 PR 3; v1.0.0 frozen in test/oracle), only the declared *-next key
  *               declared; the other modules' bytes as pinned; a changed byte is caught (negative)
  *   TC-181-002  built in (step 5f display): index.html carries it once, byte for byte, before src/ofp-parse.html;
  *               build = index.html; no -next module built; labels 1.11.0-hf1; the module reads no window, DOM,
@@ -93,7 +93,7 @@ test('TC-181-001 identity: v1.1.0 under advisory-rules (item 5 PR 3; v1.0.0 froz
   assert.equal(sha(fs.readFileSync(path.join(ROOT, 'test', 'oracle', 'advisory-rules-v1.0.0.js'))), V100_SHA, 'v1.0.0 frozen, byte for byte');
   assert.deepEqual(fs.readdirSync(path.join(RULES, 'advisory-rules')).filter(f => f.endsWith('.js')), ['advisory-rules-v1.1.0.js']);
   assert.equal(fs.existsSync(path.join(RULES, 'advisory-rules-next')), NOT_BUILT_IN.includes('advisory-rules-next'), 'rules/advisory-rules-next only while its key is declared (item 5 PR 2: v1.1.0)');
-  assert.deepEqual(NOT_BUILT_IN, [], 'F-158 PR 2: NOTAM v1.15.0 is built in; no *-next key is declared (D90, D96)');
+  assert.deepEqual(NOT_BUILT_IN, ['notam-rules-next'], 'BW01 PR 1: only NOTAM v1.16.0 is staged (D90, D96)');
   assert.deepEqual(Object.keys(MANIFEST).filter(k => !/-next$/.test(k)).slice(-2), ['nat-rules', 'advisory-rules']);
   const pinned = {
     'ofp-flightkeys':   ['1.3.0',  '5562d44c145387379c588df27b3ac6b25ee98656f1f96e35b9efee7212f56676'],

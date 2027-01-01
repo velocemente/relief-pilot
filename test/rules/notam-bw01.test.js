@@ -1,0 +1,518 @@
+'use strict';
+/**
+ * test/rules/notam-bw01.test.js — BW01 PR 1: NOTAM rules v1.16.0 (navaid and ILS labels: F-162, F-163, F-166, F-171),
+ * staged under notam-rules-next (D90, D96), not built into index.html. v1.15.0 stays built in, byte for byte.
+ *
+ * SYNTHETIC: every NOTAM below is made up (airport QZZQ, navaids ZQX / QXW / ZQ, SIDs QZAXO / QZUVE); no fixture text.
+ * Each rule has a positive and a negative test at the departure (ORIG), the destination (DEST) and an alternate (ALT);
+ * the R1 rows with the weather green, yellow, red, unknown and not given.
+ *
+ *   TC-199-140  identity: v1.16.0 under notam-rules-next (file, SHA-256); v1.15.0 unchanged; exports; not built in
+ *   TC-199-141  R1 the ILS out or not to be used: "ILS RWY nn U/S", follows the weather; negative: a marker, a part of coverage
+ *   TC-199-142  R1 glide slope / localizer out; CAT II/III N/A and downgrade, a line of their own
+ *   TC-199-143  R1 another approach out; negative: PROC CHANGE, one minima line, circling, a marker stay yellow
+ *   TC-199-144  R1 only the DME of an ILS: one line "ILS DME U/S RWY nn", yellow in any weather, none under General
+ *   TC-199-145  R1 red in any weather: closed runway or airport, GPS out at the destination, "NA, GPS NOT FILED"
+ *   TC-199-146  R2 the localizer, glide path or ILS out is an ILS outage; a hyphen before U/S or CLSD reads like a space
+ *   TC-199-147  R3 the navaid itself: General, yellow, named, every role and weather; negative: PAPI / TWY / RWY DO NOT USE
+ *   TC-199-148  R3 GPS unreliable, jammed, spoofed: "GPS/GNSS UNRELIABLE"; negative: GPS out or lost as today
+ *   TC-199-149  R4 SID with GPS, lost comm, GPS not filed; departure only
+ *   TC-199-150  R4 obstacle departure procedure: per runway, General without one; departure only
+ *   TC-199-151  R4 missed approach, with a climb figure replacing TKOF MIN; negative: a real takeoff climb stays TKOF MIN
+ *   TC-199-152  traps: equipment FOR DEPARTURE PROC, obstacle NOTAMs, SID+STAR, closed runway, RNAV 1, "not affected"
+ *   TC-199-153  traps: an unreadable date keeps its flag and the mark (D27, D61); different IDs are never merged (D43)
+ *   TC-199-154  applyWeather(): green only; never changes its input; levels, text colour, groups and worst recomputed
+ *   TC-199-155  the 56 packages, each airport in its own role: v1.15.0 against v1.16.0 (criteria 2 to 4)
+ *   TC-199-156  fixtures missing → the fixture test FAILS (never skips)
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const ROOT = path.join(__dirname, '..', '..');
+const RULES = path.join(ROOT, 'rules');
+const FILE = path.join(RULES, 'notam-rules-next', 'notam-rules-v1.16.0.js');
+const V15_FILE = path.join(RULES, 'notam-rules', 'notam-rules-v1.15.0.js');
+const M = require(FILE);
+const V15 = require(V15_FILE);
+const MANIFEST = JSON.parse(fs.readFileSync(path.join(RULES, 'manifest.json'), 'utf8'));
+const { NOT_BUILT_IN } = require('../lib/not-built-in');
+const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+
+const ROLES = ['ORIG', 'DEST', 'ALT'];
+const WEATHER = ['green', 'yellow', 'red', 'unknown', undefined];
+const notice = (body, fk, id = 'Z9876/34') => fk
+  ? 'QZZQ ' + id + ' 2034-May-10 02:00 - 2034-May-15 09:00\nCREATED:2034-May-09 01:00 FL: SFC - UNL\n' + body
+  : '- QZZQ ' + id + ' 10MAY0200-15MAY0900\n' + body;
+const ev = (mod, raw, role, gps) => mod.evalNotams([].concat(raw), role, 690, null, '2034-05-11', 420, undefined, gps);
+// Every line of a result: [level, where, label, mark]; a NOTAM kept without a line is ['HIDDEN', level].
+function lines(out) {
+  const res = [];
+  for (const i of out.issues) {
+    if (!i.notamRaw) continue;
+    if (!i.rows.length) { res.push(['HIDDEN', i.level]); continue; }
+    for (const r of i.rows) res.push([r.level, r.rwy || r.category || 'GENERAL', r.label, !!r.followsWeather]);
+  }
+  return res;
+}
+const run = (body, role, { fk = false, gps, wx } = {}) => {
+  const out = ev(M, notice(body, fk), role, gps);
+  return wx === undefined ? out : M.applyWeather(out, wx);
+};
+const L = (body, role, o) => lines(run(body, role, o));
+const labels = (body, role, o) => L(body, role, o).map(x => x[2]);
+// Both header formats: NavBlue ("- QZZQ …") and FlightKeys (D118: the same rules, no format branch).
+const eachFormat = f => { for (const fk of [false, true]) f(fk); };
+
+// ══ TC-199-140 identity ═══════════════════════════════════════════════════════════════════════════
+
+test('TC-199-140 identity: v1.16.0 under notam-rules-next (file, SHA-256); v1.15.0 unchanged; exports; not built in', () => {
+  assert.deepEqual([M.RULESET_TYPE, M.RULESET_VERSION, M.SCHEMA_VERSION], [V15.RULESET_TYPE, '1.16.0', V15.SCHEMA_VERSION]);
+  assert.equal(M.validateSchema().valid, true);
+  const e = MANIFEST['notam-rules-next'];
+  assert.deepEqual([e.version, e.file], ['1.16.0', 'notam-rules-next/notam-rules-v1.16.0.js']);
+  assert.equal(sha(fs.readFileSync(FILE)), e.sha256, 'the file = the manifest SHA-256');
+  assert.deepEqual(NOT_BUILT_IN, ['notam-rules-next'], 'BW01 PR 1: only NOTAM v1.16.0 is staged (D90, D96)');
+  // v1.15.0: its bytes and its key
+  assert.deepEqual(MANIFEST['notam-rules'], { version: '1.15.0', file: 'notam-rules/notam-rules-v1.15.0.js',
+    sha256: '314a59f55b2e55e067b7b0ee8451988018cd158a685eca52cc2f92843978aa8e' });
+  assert.equal(sha(fs.readFileSync(V15_FILE)), MANIFEST['notam-rules'].sha256, 'v1.15.0 byte for byte');
+  // exports: every v1.15.0 export, in order, and applyWeather after evalNotams
+  const k15 = Object.keys(V15), k16 = Object.keys(M);
+  assert.deepEqual(k16.filter(k => k !== 'applyWeather'), k15);
+  assert.equal(k16[k16.indexOf('evalNotams') + 1], 'applyWeather');
+  assert.equal(M.evalNotams.length, V15.evalNotams.length, 'evalNotams keeps its arguments');
+  assert.equal(M.applyWeather.length, 2);
+  // not built in: index.html carries v1.15.0 and no byte of v1.16.0
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes("RULESET_VERSION = '1.15.0'") && !html.includes("RULESET_VERSION = '1.16.0'"));
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'build', 'build.js'), 'utf8').includes('notam-rules-next'));
+  // NEGATIVE: a changed byte is caught
+  const buf = Buffer.from(fs.readFileSync(FILE)); buf[buf.length - 2] ^= 1;
+  assert.notEqual(sha(buf), e.sha256);
+  // the result shape is v1.15.0's
+  const out = ev(M, notice('ILS RWY 27 U/S'), 'DEST');
+  assert.deepEqual(Object.keys(out), Object.keys(ev(V15, notice('ILS RWY 27 U/S'), 'DEST')));
+});
+
+// ══ TC-199-141 … 145 R1 ═══════════════════════════════════════════════════════════════════════════
+
+// An R1 row: red and marked with the weather not given, yellow, red or unknown; yellow with the weather green.
+function assertFollowsWeather(body, role, label, rwy, o = {}) {
+  for (const wx of WEATHER) {
+    const got = L(body, role, { ...o, wx }).filter(x => x[2] === label);
+    assert.equal(got.length, 1, `${role} ${wx}: one line ${label} — ${body}`);
+    assert.deepEqual(got[0], [wx === 'green' ? 'yellow' : 'red', rwy, label, true], `${role} weather ${wx}: ${body}`);
+  }
+}
+
+test('TC-199-141 SYNTHETIC R1 the ILS out or not to be used: "ILS RWY nn U/S", following the weather; negatives', () => {
+  eachFormat(fk => {
+    for (const role of ROLES) {
+      for (const s of ['ILS RWY 27 U/S', 'ILS RWY 27 OUT OF SERVICE', 'ILS RWY 27 ON TEST', 'ILS RWY 27 NOT TO BE USED',
+                       'ILS RWY 27 ON FLIGHT CALIBRATION', 'RWY 27 ILS U/S', 'ILS 27 OUT OF SVC']) {
+        assertFollowsWeather(s, role, 'ILS RWY 27 U/S', '27', { fk });
+        assert.deepEqual(labels(s, role, { fk }), ['ILS RWY 27 U/S'], s);
+      }
+      // NEGATIVE: a marker beacon is not the ILS out (yellow, no mark, any weather)
+      for (const wx of WEATHER) {
+        assert.deepEqual(L('NAV ILS RWY 27 IM U/S', role, { fk, wx }), [['yellow', '27', 'MARKER U/S RWY 27', false]]);
+        assert.deepEqual(L('NAV ILS RWY 27 OM U/S', role, { fk, wx }), [['yellow', '27', 'OM/LOM U/S RWY 27', false]]);
+      }
+      // NEGATIVE: a part of the coverage is not the ILS out
+      assert.ok(!labels('NAV ILS RWY 27 UNUSABLE DA TO TDZ', role, { fk }).includes('ILS RWY 27 U/S'));
+      // NEGATIVE: an ILS in service gives no ILS line
+      assert.ok(!labels('ILS RWY 27 RETURNED TO SERVICE', role, { fk }).some(l => /ILS RWY 27 U\/S/.test(l)));
+    }
+  });
+});
+
+test('TC-199-142 SYNTHETIC R1 glide slope and localizer out; CAT II/III N/A and downgrade, always a line of their own', () => {
+  eachFormat(fk => {
+    for (const role of ROLES) {
+      assertFollowsWeather('ILS RWY 27 GP U/S', role, 'ILS GS U/S RWY 27 (LOC ONLY)', '27', { fk });
+      assertFollowsWeather('GLIDE PATH RWY 27 U/S', role, 'ILS GS U/S RWY 27 (LOC ONLY)', '27', { fk });
+      assertFollowsWeather('ILS RWY 27 LOC U/S', role, 'LOC U/S RWY 27', '27', { fk });
+      assertFollowsWeather('LOCALIZER RWY 27 ON TEST', role, 'LOC U/S RWY 27', '27', { fk });
+      assertFollowsWeather('ILS RWY 27 CAT II/III NOT AVBL', role, 'ILS RWY 27 CAT II/III N/A', '27', { fk });
+      assertFollowsWeather('ILS CAT-3 FOR RWY 27 DOWNGRADED TO CAT-2', role, 'ILS DOWNGRADED RWY 27', '27', { fk });
+      assert.deepEqual(labels('ILS CAT-3 FOR RWY 27 DOWNGRADED TO CAT-2', role, { fk }), ['ILS DOWNGRADED RWY 27'], 'its own line only');
+      // CAT II/III N/A is its own line also when the same NOTAM reports the ILS out
+      const both = labels('ILS RWY 27 U/S. CAT II/III NOT AVBL', role, { fk });
+      assert.ok(both.includes('ILS RWY 27 U/S') && both.includes('ILS RWY 27 CAT II/III N/A'), both.join());
+      // NEGATIVE: the glide path of one runway is not the localizer; one runway is not the other
+      assert.deepEqual(labels('ILS RWY 27 GP U/S', role, { fk }), ['ILS GS U/S RWY 27 (LOC ONLY)']);
+      assert.ok(!labels('ILS RWY 27 GP U/S', role, { fk }).some(l => /RWY 09/.test(l)));
+    }
+  });
+});
+
+test('TC-199-143 SYNTHETIC R1 another approach not available, suspended or out: "<approach> RWY nn U/S"; negatives stay yellow', () => {
+  eachFormat(fk => {
+    for (const role of ROLES) {
+      for (const [s, label] of [['INST APCH PROC RNP RWY 27 NOT AVBL', 'RNP RWY 27 U/S'], ['INST APCH PROC RNP Z RWY 27 NOT AVBL', 'RNP Z RWY 27 U/S'],
+                                ['INST APCH PROC VOR RWY 27 NOT AVBL', 'VOR RWY 27 U/S'], ['INST APCH PROC NDB RWY 27 SUSPENDED', 'NDB RWY 27 U/S'],
+                                ['GLS RWY 27 NOT AVBL', 'GLS RWY 27 U/S']]) {
+        assertFollowsWeather(s, role, label, '27', { fk });
+      }
+      // the list form: "FLW APPROACH PROCEDURES U/S … <approach> RWYnn"
+      assertFollowsWeather("FLW APPROACH PROCEDURES U/S,DUE TO QUUX VOR/DME 'ZQX' 116.8MHZ U/S: 1.IAC ILS/DME Y RWY27(QZZQ-10A).",
+        role, 'ILS/DME Y RWY 27 U/S', '27', { fk });
+      // NEGATIVE: PROC CHANGE, one minima line not available, circling: not an approach out (yellow, no mark)
+      for (const s of ['IAP QUUX INTL. RNAV (GPS) RWY 27, AMDT 2... LPV MINIMA NA', 'IAP QUUX INTL. ILS OR LOC RWY 27, AMDT 2... CIRCLING NA',
+                       'IAP QUUX INTL. ILS OR LOC RWY 27, AMDT 2... PROC CHANGE']) {
+        for (const wx of WEATHER) for (const x of L(s, role, { fk, wx })) assert.deepEqual([x[0], x[3]], ['yellow', false], s);
+      }
+    }
+  });
+});
+
+test('TC-199-144 SYNTHETIC R1 only the DME of an ILS out: one line "ILS DME U/S RWY nn", yellow in any weather, none under General', () => {
+  eachFormat(fk => {
+    for (const role of ROLES) for (const wx of WEATHER) {
+      assert.deepEqual(L('NAV ILS RWY 27 DME U/S', role, { fk, wx }), [['yellow', '27', 'ILS DME U/S RWY 27', false]]);
+      // with another navaid in the same NOTAM: that one keeps its General line
+      assert.deepEqual(L('ILS RWY 27 DME U/S. ZQX VOR U/S', role, { fk, wx }),
+        [['yellow', '27', 'ILS DME U/S RWY 27', false], ['yellow', 'GENERAL', 'ZQX VOR U/S', false]]);
+    }
+    // NEGATIVE: DME named in minima words is no DME outage
+    for (const role of ROLES) {
+      assert.ok(!labels('INST APCH PROC AMENDMENT ILS OR LOC RWY 27 S-LOC 27 MINIMA WITHOUT DME: CAT A 1655-3/4', role, { fk })
+        .some(l => /DME U\/S/.test(l)));
+    }
+  });
+});
+
+test('TC-199-145 SYNTHETIC R1 red in any weather: closed runway or airport, fire services, GPS out at the destination, "NA, GPS NOT FILED"', () => {
+  eachFormat(fk => {
+    for (const role of ROLES) for (const wx of WEATHER) {
+      assert.deepEqual(L('RWY 27 CLSD', role, { fk, wx }), [['red', '27', 'RWY 27 CLSD', false]]);
+      assert.deepEqual(L('AD CLSD', role, { fk, wx }).map(x => [x[0], x[2], x[3]]), [['red', 'AD CLSD', false]]);
+      const gps = L('IAP QUUX INTL. RNAV (GPS) RWY 27, AMDT 2... PROC NA EXC FOR ACFT EQUIPPED WITH SUITABLE RNAV SYSTEM WITH GPS, ZQX VOR U/S.',
+        role, { fk, wx, gps: false });
+      assert.deepEqual(gps, [['red', '27', 'RNAV (GPS) RWY 27 — NA, GPS NOT FILED', false]], 'red, and the reason navaid has no line');
+    }
+    for (const role of ['DEST', 'ALT']) for (const wx of WEATHER) {
+      assert.deepEqual(L('GPS U/S', role, { fk, wx }).map(x => [x[0], x[2]]), [['red', 'GPS/GNSS U/S — RNAV N/A']]);
+      assert.deepEqual(L('GNSS NOT AVBL', role, { fk, wx }).map(x => [x[0], x[2]]), [['red', 'GPS/GNSS U/S — RNAV N/A']]);
+    }
+    // NEGATIVE: with GPS filed, the same NOTAM is a yellow line
+    for (const role of ROLES) {
+      assert.equal(L('IAP QUUX INTL. RNAV (GPS) RWY 27, AMDT 2... PROC NA EXC FOR ACFT EQUIPPED WITH SUITABLE RNAV SYSTEM WITH GPS.',
+        role, { fk, gps: true })[0][0], 'yellow');
+    }
+  });
+});
+
+// ══ TC-199-146 R2 ═════════════════════════════════════════════════════════════════════════════════
+
+test('TC-199-146 SYNTHETIC R2 the localizer, glide path or whole ILS out is an ILS outage, not a DME outage; a hyphen reads like a space', () => {
+  eachFormat(fk => {
+    for (const role of ROLES) {
+      for (const s of ['ILS-LOC,GP,DME FOR RWY 23-U/S DUE TO CONST', 'ILS-LOC,GP,DME,IM FOR RWY 23-U/S', 'THE ILS/DME FOR RWY 23 AT QUUX WILL BE UNSERVICEABLE',
+                       'NAV ILS RWY 23 LOC/GP/DME U/S', 'ILS-LOC,GP FOR RWY 23 U/S']) {
+        assert.deepEqual(labels(s, role, { fk }), ['ILS RWY 23 U/S'], s);
+        assertFollowsWeather(s, role, 'ILS RWY 23 U/S', '23', { fk });
+      }
+      // a hyphen before U/S or CLSD, for every type
+      assert.deepEqual(L('RWY 23-CLSD', role, { fk }), [['red', '23', 'RWY 23 CLSD', false]]);
+      assert.deepEqual(labels('TWY A-CLSD', role, { fk }), ['TWY A CLSD']);
+      assert.deepEqual(labels('PAPI RWY 23-U/S', role, { fk }), ['PAPI/VASI U/S RWY 23']);
+      // NEGATIVE: a hyphen inside a word or a number range is no verb
+      assert.ok(!labels('RWY 05-23 MARKINGS FADED', role, { fk }).some(l => /CLSD|U\/S/.test(l)));
+    }
+  });
+});
+
+// ══ TC-199-147 … 148 R3 ═══════════════════════════════════════════════════════════════════════════
+
+test('TC-199-147 SYNTHETIC R3 the navaid itself: General, yellow, with its name, every role and weather; negatives', () => {
+  const cases = [
+    ['/ZQX/ NAV VOR U/S', 'ZQX VOR U/S'], ['ZQX NAV VOR U/S', 'ZQX VOR U/S'], ['ZQX VOR U/S', 'ZQX VOR U/S'],
+    ["VOR/DME 'ZQX' U/S", 'ZQX VOR/DME U/S'], ['DME ZQX CH70X U/S', 'ZQX DME U/S'], ['ZQX DVOR U/S', 'ZQX DVOR U/S'],
+    ['QUUX DVOR/DME ZQX 114.10MHZ/CH88X ON MAINT. DO NOT USE, FALSE INDICATION POSS.', 'ZQX DVOR/DME DO NOT USE'],
+    ['TACAN ZQX/QUUX CH95X AZM U/S', 'ZQX TACAN U/S'], ['/ZQX/ NAV TACAN AZM U/S', 'ZQX TACAN U/S'],
+    ["NDB 'ZQ' 224 U/S", 'ZQ NDB U/S'], ['VORTAC ZQX UNRELIABLE', 'ZQX VORTAC DO NOT USE'],
+    ['DVORTAC ZQX ON TEST', 'ZQX DVORTAC DO NOT USE'], ['ZQX VOR NOT TO BE USED', 'ZQX VOR DO NOT USE'], ['ZQX TACAN OUT OF SVC', 'ZQX TACAN U/S'],
+  ];
+  eachFormat(fk => {
+    for (const role of ROLES) for (const wx of WEATHER) for (const [s, label] of cases) {
+      assert.deepEqual(L(s, role, { fk, wx }), [['yellow', 'GENERAL', label, false]], `${role} ${wx}: ${s}`);
+    }
+    for (const role of ROLES) {
+      // NEGATIVE: "AZM" is not a name; a navaid in service has no line; DO NOT USE on a PAPI, taxiway or runway stays red
+      assert.ok(!labels('TACAN ZQX/QUUX CH95X AZM U/S', role, { fk }).some(l => /\bAZM\b/.test(l)));
+      assert.ok(!labels('ZQX VOR IN SERVICE', role, { fk }).some(l => /VOR U\/S/.test(l)));
+      for (const s of ['PAPI RWY 27 DO NOT USE', 'TWY B DO NOT USE', 'RWY 27 DO NOT USE']) {
+        for (const wx of WEATHER) {
+          assert.deepEqual(L(s, role, { fk, wx }), lines(ev(V15, notice(s, fk), role)), 'as today: ' + s);
+          if (role !== 'ORIG') assert.ok(L(s, role, { fk, wx }).every(x => x[0] === 'red'), s);
+        }
+      }
+      // NEGATIVE: a sector, a radial or a ground checkpoint is not the navaid out
+      for (const s of ['/ZQX/ NAV VOR 210-220 BEYOND 11NM UNUSABLE', 'QUUX DVOR/DME ZQX RADIAL 250 UNUSABLE FM 0NM - 31NM',
+                       'RWY 24 - VOR GND CHECKPOINT 062 LOCATED ON TWY D UNAVBL.']) {
+        assert.ok(!labels(s, role, { fk }).some(l => /^ZQX .*U\/S$|^GND VOR/.test(l)), s);
+      }
+    }
+  });
+});
+
+test('TC-199-148 SYNTHETIC R3 GPS unreliable, degraded, jammed, interfered with or spoofed: "GPS/GNSS UNRELIABLE", General, yellow, every role', () => {
+  eachFormat(fk => {
+    for (const role of ROLES) for (const wx of WEATHER) {
+      for (const s of ['GPS SIGNALS UNRELIABLE WI 50NM', 'GNSS JAMMING IN AREA', 'GPS INTERFERENCE WI 30NM RADIUS', 'GNSS SPOOFING REPORTED', 'GPS DEGRADED']) {
+        assert.deepEqual(L(s, role, { fk, wx }), [['yellow', 'GENERAL', 'GPS/GNSS UNRELIABLE', false]], s);
+      }
+    }
+    // NEGATIVE: GPS out, not available or lost: as today (red at the destination and an alternate)
+    for (const role of ['DEST', 'ALT']) for (const s of ['GPS U/S', 'GPS LOST WI 40NM']) {
+      assert.deepEqual(L(s, role, { fk }), lines(ev(V15, notice(s, fk), role)), s);
+      assert.equal(L(s, role, { fk })[0][0], 'red');
+    }
+    assert.deepEqual(L('GPS U/S', 'ORIG', { fk }), lines(ev(V15, notice('GPS U/S', fk), 'ORIG')), 'departure as today');
+  });
+});
+
+// ══ TC-199-149 … 151 R4 ═══════════════════════════════════════════════════════════════════════════
+
+const SID1 = 'SID QUUX INTL, QUUXVILLE. QZAXO TWO DEPARTURE... QUUX TRANSITION NA EXC FOR ACFT EQUIPPED WITH SUITABLE RNAV SYSTEM WITH GPS, ZQX VOR U/S.';
+const SID2 = 'SID QUUX INTL, QUUXVILLE. QZAXO TWO DEPARTURE... QZUVE THREE DEPARTURE... DEPARTURE PROC NA EXC FOR ACFT EQUIPPED WITH SUITABLE RNAV SYSTEM WITH GPS, ZQX VOR U/S.';
+const SIDL = 'SID QUUX INTL, QUUXVILLE. QZAXO TWO DEPARTURE... LOST COMMUNICATIONS: NA EXC FOR ACFT EQUIPPED WITH SUITABLE RNAV SYSTEM WITH GPS, ZQX VOR U/S.';
+const ODP2 = 'ODP QUUX INTL, QUUXVILLE. TAKEOFF MINIMUMS AND (OBST) DEPARTURE PROCEDURES AMDT 3... DEPARTURE PROC: RWYS 09, 27 NA EXC FOR ACFT EQUIPPED WITH SUITABLE RNAV SYSTEM WITH GPS, ZQX VOR U/S.';
+const ODP0 = 'ODP QUUX INTL, QUUXVILLE. TAKEOFF MINIMUMS AND (OBST) DEPARTURE PROCEDURES AMDT 3... DEPARTURE PROC NA EXC FOR ACFT EQUIPPED WITH SUITABLE RNAV SYSTEM WITH GPS, ZQX VOR U/S.';
+const TKOF = 'ODP QUUX INTL, QUUXVILLE. TAKEOFF MINIMUMS AND (OBST) DEPARTURE PROCEDURES AMDT 3... TAKEOFF MINIMUMS: RWY 27, STANDARD WITH MINIMUM CLIMB OF 350 FT PER NM TO 1800.';
+const ICAO_SID = 'SID QZAXO2A QZUVE3A NOT AVBL REF AIP AD 2.24';
+
+// A departure-only NOTAM on an arrival card: in the result, no line, no group, no colour.
+function assertHidden(body, role, o = {}) {
+  const out = run(body, role, o);
+  const mine = out.issues.filter(i => i.notamRaw);
+  assert.equal(mine.length, 1, 'the NOTAM stays in the result');
+  assert.deepEqual([mine[0].rows, mine[0].level, mine[0].departureOnly], [[], 'green', true]);
+  assert.equal(out.worst, 'green', 'it gives the card no colour');
+  for (const g of out.rwyGroups.values()) assert.ok(!g.items.includes(mine[0]));
+  for (const k of ['sidIssues', 'starIssues', 'infoIssues']) assert.ok(!out[k].includes(mine[0]), k);
+}
+
+test('TC-199-149 SYNTHETIC R4 a SID that needs GPS, lost comm, GPS not filed: SID lines at the departure only', () => {
+  eachFormat(fk => {
+    assert.deepEqual(L(SID1, 'ORIG', { fk }), [['yellow', 'SID', 'QZAXO TWO DEPARTURE — RNAV WITH GPS REQUIRED', false]], 'no navaid line, no APCH line');
+    assert.deepEqual(L(SID1, 'ORIG', { fk, gps: false }), [['red', 'SID', 'QZAXO TWO DEPARTURE — NA, GPS NOT FILED', false]]);
+    assert.deepEqual(L(SID2, 'ORIG', { fk }).map(x => x[2]),
+      ['QZAXO TWO DEPARTURE — RNAV WITH GPS REQUIRED', 'QZUVE THREE DEPARTURE — RNAV WITH GPS REQUIRED'], 'one line per SID named');
+    assert.deepEqual(L(SIDL, 'ORIG', { fk }), [['yellow', 'SID', 'QZAXO TWO DEPARTURE — LOST COMM: RNAV WITH GPS REQUIRED', false]]);
+    assert.deepEqual(L(SIDL, 'ORIG', { fk, gps: false }), [['red', 'SID', 'QZAXO TWO DEPARTURE — NA, GPS NOT FILED', false]]);
+    for (const role of ['DEST', 'ALT']) for (const s of [SID1, SID2, SIDL, ICAO_SID]) {
+      assertHidden(s, role, { fk });
+      assertHidden(s, role, { fk, gps: false });
+    }
+    // NEGATIVE: at the departure the SID NOTAM keeps a line (no NOTAM loses its last line there)
+    assert.ok(L(ICAO_SID, 'ORIG', { fk }).length >= 1 && L(ICAO_SID, 'ORIG', { fk }).every(x => x[0] !== 'HIDDEN'));
+  });
+});
+
+test('TC-199-150 SYNTHETIC R4 an obstacle departure procedure: at each runway, General with none; departure only', () => {
+  eachFormat(fk => {
+    assert.deepEqual(L(ODP2, 'ORIG', { fk }), [['yellow', '09', 'DEPARTURE PROC RWY 09 — RNAV WITH GPS REQUIRED', false],
+                                              ['yellow', '27', 'DEPARTURE PROC RWY 27 — RNAV WITH GPS REQUIRED', false]]);
+    assert.deepEqual(L(ODP2, 'ORIG', { fk, gps: false }).map(x => [x[0], x[2]]), [['red', 'DEPARTURE PROC RWY 09 — NA, GPS NOT FILED'],
+                                                                                ['red', 'DEPARTURE PROC RWY 27 — NA, GPS NOT FILED']]);
+    assert.deepEqual(L(ODP0, 'ORIG', { fk }), [['yellow', 'GENERAL', 'DEPARTURE PROC — RNAV WITH GPS REQUIRED', false]]);
+    assert.deepEqual(L(ODP0, 'ORIG', { fk, gps: false }), [['red', 'GENERAL', 'DEPARTURE PROC — NA, GPS NOT FILED', false]]);
+    for (const role of ['DEST', 'ALT']) for (const s of [ODP2, ODP0, TKOF]) assertHidden(s, role, { fk });
+    // NEGATIVE: no "APCH … RNAV WITH GPS REQUIRED" line from a departure NOTAM at the departure
+    assert.ok(!L(ODP2, 'ORIG', { fk }).some(x => /^APCH\b/.test(x[2])));
+  });
+});
+
+test('TC-199-151 SYNTHETIC R4 a missed approach: "<approach> — MISSED APCH CHANGE"; a climb figure replaces TKOF MIN; negatives', () => {
+  const MA = 'IAP QUUX INTL, QUUXVILLE. ILS OR LOC RWY 27, AMDT 3... MISSED APCH: CLIMB TO 2000 THEN RIGHT TURN TO 4000 DIRECT QXW VORTAC AND HOLD, ZQX VOR U/S.';
+  const MC = 'IAP QUUX INTL, QUUXVILLE. ILS OR LOC RWY 27, AMDT 3... MISSED APCH: CLIMB TO 2000 THEN DIRECT QXW VORTAC AND HOLD. +MISSED APCH REQUIRES MINIMUM CLIMB OF 350 FT PER NM TO 2000, ZQX VOR U/S.';
+  const MC2 = 'IAP QUUX INTL, QUUXVILLE. ILS OR LOC RWY 27, AMDT 3... ILS OR LOC RWY 09, AMDT 1... MISSED APCH: CLIMB TO 2000 AND HOLD. MISSED APCH RWY 27 REQUIRES MINIMUM CLIMB OF 350 FT PER NM TO 2000. MISSED APCH RWY 09 REQUIRES MINIMUM CLIMB OF 410 FT PER NM TO 2000.';
+  const SEG = 'DUE TO UNSERVICEABILITY OF DVOR AND DME ZQX THE FOLLOWING SEGMENTS OF INSTRUMENT APPROACH PROCEDURES NOT AVBL: ILS Z CAT II AND III OR LOC Z RWY 27: MISSED APPROACH, VOR RWY 27: MISSED APPROACH.';
+  eachFormat(fk => {
+    for (const role of ROLES) for (const wx of WEATHER) {
+      assert.deepEqual(L(MA, role, { fk, wx }), [['yellow', '27', 'ILS OR LOC RWY 27 — MISSED APCH CHANGE', false]], 'the reason navaid has no line');
+      assert.deepEqual(L(MC, role, { fk, wx }), [['yellow', '27', 'ILS OR LOC RWY 27 — MISSED APCH CHANGE, CLIMB 350FT/NM', false]], 'no TKOF MIN line');
+      assert.deepEqual(L(MC2, role, { fk, wx }).map(x => x[2]).sort(),
+        ['ILS OR LOC RWY 09 — MISSED APCH CHANGE, CLIMB 410FT/NM', 'ILS OR LOC RWY 27 — MISSED APCH CHANGE, CLIMB 350FT/NM'], 'each runway its own figure');
+      // the trap: a missed approach of "ILS Z CAT II AND III OR LOC Z" is not CAT II/III out
+      assert.deepEqual(L(SEG, role, { fk, wx }).map(x => [x[0], x[2], x[3]]),
+        [['yellow', 'ILS Z CAT II AND III OR LOC Z RWY 27 — MISSED APCH CHANGE', false], ['yellow', 'VOR RWY 27 — MISSED APCH CHANGE', false]]);
+    }
+    // NEGATIVE: a real takeoff climb figure stays TKOF MIN at the departure
+    assert.deepEqual(L(TKOF, 'ORIG', { fk }), [['yellow', '27', 'TKOF MIN RWY 27 350FT/NM', false]]);
+  });
+});
+
+// ══ TC-199-152 … 153 traps ════════════════════════════════════════════════════════════════════════
+
+test('TC-199-152 SYNTHETIC traps: the subject decides; obstacle NOTAMs; SID+STAR; closed runway; RNAV 1; "not affected"', () => {
+  eachFormat(fk => {
+    for (const role of ROLES) {
+      // equipment "FOR DEPARTURE PROC" keeps its line on every card
+      assert.deepEqual(L('ZQX VOR U/S FOR DEPARTURE PROC', role, { fk }), [['yellow', 'GENERAL', 'ZQX VOR U/S', false]]);
+      // an obstacle NOTAM that mentions a SID or takeoff minimums: unchanged on every card
+      for (const s of ['OBST CRANE 350FT AMSL 1NM S OF THR RWY 27. SID QZAXO2A AFFECTED. TAKEOFF MINIMUMS RWY 27 350 FT PER NM',
+                       'TEMPO CRANE 400FT AMSL BTN PSN 0112N 00112E AND 0111N 00111E. SID QZAXO2A TAKEOFF MINIMA RAISED',
+                       'SIDS RWY 27 QZAXO2A, QZUVE3A CLOSE-IN OBST BTN PSN 0112N 00112E AND 0111N 00111E, 155FT AMSL, MARKED AND LGTD.',
+                       'RWY 09 AND 27: DEVIATION FM SID STRICTLY PROHIBITED UP TO 400FT AMSL DUE TO CRANES BTN PSN 0112N 00112E AND 0111N 00111E.']) {
+        assert.deepEqual(L(s, role, { fk }), lines(ev(V15, notice(s, fk), role)), s);
+        assert.ok(L(s, role, { fk }).every(x => x[0] !== 'HIDDEN'), s);
+      }
+      // the words "SID" in another word ("EITHER SIDE") make no SID NOTAM
+      assert.ok(L('UA OPS WILL TAKE PLACE OPR WI 25M EITHER SIDE OF A LINE BTN PSN 0112N 00112E AND 0111N 00111E', role, { fk }).every(x => x[0] !== 'HIDDEN'));
+    }
+    for (const role of ['DEST', 'ALT']) {
+      // a SID+STAR NOTAM, or one that also closes a runway, keeps its line on the arrival card
+      assert.deepEqual(labels('SID QZAXO2A AND STAR QZUVE1B NOT AVBL', role, { fk }), ['STAR QZUVE1B CHANGE']);
+      assert.deepEqual(L('SID QZAXO2A NOT AVBL DUE RWY 27 CLSD', role, { fk }), [['red', '27', 'RWY 27 CLSD', false]]);
+      // "RNAV 1" in an arrival NOTAM is not runway 01
+      for (const s of ['STAR QZUVE1B RNAV 1 REQUIRED', 'ARRIVAL ROUTE QZUVE RNAV 1 FROM ZQX']) {
+        assert.ok(!L(s, role, { fk }).some(x => x[1] === '01' || /RWY 01/.test(x[2] || '')), s);
+      }
+      // the runways of an approach said to be not affected do not get that approach's name
+      assert.deepEqual(L('IAP QUUX INTL. RNAV (GPS) RWY 09 AND ILS RWY 09 NOT AFFECTED. VOR RWY 27 NOT AVBL', role, { fk }).map(x => [x[1], x[2]]),
+        [['27', 'VOR RWY 27 U/S']]);
+    }
+  });
+});
+
+test('TC-199-153 SYNTHETIC traps: an unreadable date keeps its flag and the R1 mark (D27, D61); different IDs are never merged (D43)', () => {
+  for (const role of ROLES) {
+    const raw = '- QZZQ Z9876/34 INVALID\nILS RWY 27 U/S';
+    const out = ev(M, raw, role);
+    const it = out.issues.find(i => i.notamRaw);
+    assert.ok(it && it.dateUnreadable, 'shown, flagged');
+    assert.ok(it.rows[0].rowLabel.startsWith(M.DATE_UNREADABLE_FLAG) && it.rows[0].text.startsWith(M.DATE_UNREADABLE_FLAG));
+    assert.equal(it.rows[0].followsWeather, true, 'the R1 mark as well');
+    const g = M.applyWeather(out, 'green').issues.find(i => i.notamRaw);
+    assert.equal(g.rows[0].level, 'yellow');
+    assert.ok(g.rows[0].rowLabel.startsWith(M.DATE_UNREADABLE_FLAG), 'the flag stays with the weather green');
+    // a departure-only NOTAM with an unreadable date keeps its flag on the arrival card
+    if (role !== 'ORIG') {
+      const h = ev(M, '- QZZQ Z9877/34 INVALID\n' + ICAO_SID, role).issues.find(i => i.notamRaw);
+      assert.ok(h.dateUnreadable && h.text.startsWith(M.DATE_UNREADABLE_FLAG) && h.rows.length === 0);
+    }
+    // D43: two IDs with the same text are two NOTAMs
+    const two = ev(M, [notice('ILS RWY 27 U/S', false, 'Z0001/34'), notice('ILS RWY 27 U/S', false, 'Z0002/34')], role);
+    assert.equal(two.issues.filter(i => i.notamRaw).length, 2);
+    // NEGATIVE: the same NOTAM twice is one
+    assert.equal(ev(M, [notice('ILS RWY 27 U/S'), notice('ILS RWY 27 U/S')], role).issues.filter(i => i.notamRaw).length, 1);
+  }
+});
+
+// ══ TC-199-154 applyWeather ═══════════════════════════════════════════════════════════════════════
+
+const snap = o => JSON.stringify(o, (k, v) => v instanceof Map ? ['Map', [...v]] : v);
+
+test('TC-199-154 SYNTHETIC applyWeather(result, weatherLevel): green only; never changes its input; levels, colour, groups, worst', () => {
+  const notams = [notice('ILS RWY 27 U/S', false, 'Z0001/34'), notice('NAV ILS RWY 09 DME U/S', false, 'Z0002/34'),
+                  notice('ZQX VOR U/S', false, 'Z0003/34'), notice('INST APCH PROC RNP RWY 09 NOT AVBL', false, 'Z0004/34')];
+  for (const role of ROLES) {
+    const out = ev(M, notams, role);
+    const before = snap(out);
+    for (const wx of ['yellow', 'red', 'unknown', undefined, null, 'GREEN', '']) assert.equal(M.applyWeather(out, wx), out, String(wx));
+    assert.equal(out.worst, 'red');
+    const g = M.applyWeather(out, 'green');
+    assert.equal(snap(out), before, 'the input is unchanged');
+    assert.notEqual(g, out);
+    assert.equal(g.worst, 'yellow', 'worst worked out again');
+    const rows = g.issues.flatMap(i => i.rows);
+    for (const r of rows.filter(x => x.followsWeather)) {
+      assert.equal(r.level, 'yellow');
+      assert.ok(!r.text.includes('nt-red') && r.text.includes('<span class="nt-yel">'), 'text colour');
+    }
+    assert.ok(rows.filter(x => !x.followsWeather).every(x => x.level === 'yellow'));
+    for (const i of g.issues.filter(x => x.notamRaw)) assert.equal(i.level, i.rows.find(r => r.level === 'red') ? 'red' : i.rows[0].level, 'issue level');
+    const grp = g.rwyGroups.get('RWY-27');
+    assert.equal(grp.worst || grp.level, 'yellow');
+    assert.ok(grp.items.every(it => rows.includes(it)), 'the groups hold the new rows');
+    // NEGATIVE: a red row without the mark stays red with the weather green
+    const closed = M.applyWeather(ev(M, [notice('RWY 27 CLSD'), notice('ILS RWY 09 U/S', false, 'Z0005/34')], role), 'green');
+    assert.equal(closed.worst, 'red');
+    assert.deepEqual(lines(closed).map(x => x[0]).sort(), ['red', 'yellow']);
+    // nothing to change: the same result
+    const empty = ev(M, [], role);
+    assert.equal(M.applyWeather(empty, 'green').worst, empty.worst);
+  }
+});
+
+// ══ TC-199-155 … 156 the 56 packages ══════════════════════════════════════════════════════════════
+
+const { readManifest, importFixture } = require('../lib/app-path');
+const { evalArgsFor } = require('../lib/v0-snapshots');
+const AP = require('../../rules/aircraft-profile/aircraft-profile-v1.0.0.js');
+function requireFixturesDir() {
+  const d = process.env.PB_FIXTURES ? path.resolve(process.env.PB_FIXTURES) : path.join(ROOT, '..', 'pilotbrief-fixtures');
+  if (!fs.existsSync(path.join(d, 'manifest.json'))) throw new Error('fixtures not found (set PB_FIXTURES or clone pilotbrief-fixtures beside the repo)');
+  return d;
+}
+const rowsOf = (mod, a, wx) => {
+  let r = mod.evalNotams(a.notamArr, a.evalRole, a.etaMin, AP.buildAcftProfile(a.acftType || ''), a.flightISO, a.depMin, AP.getWingspan, a.gpsFiled);
+  return wx === undefined ? r : mod.applyWeather(r, wx);
+};
+const NAVAID = /(?:^|\s)(?:D?VOR(?:\/DME)?|DME|TACAN|D?VORTAC|NDB)(?: U\/S| DO NOT USE)$/;
+
+test('TC-199-155 the 56 packages, each airport in its own role: v1.15.0 against v1.16.0', { timeout: 900000 }, async () => {
+  const dir = requireFixturesDir();
+  const man = readManifest(dir);
+  assert.equal(man.fixtures.length, 56);
+  let evaluations = 0, hidden = 0, redToYellow = 0, lastLineLost = 0, lowered = 0, notNavaid = 0, changedByWx = 0, markedOnly = 0;
+  for (const fx of man.fixtures) {
+    const imp = await importFixture(fx, dir);
+    for (const apt of imp.app.getAllAirports()) {
+      const a = evalArgsFor(imp, apt);
+      if (!a) continue;
+      evaluations++;
+      const A = rowsOf(V15, a), B = rowsOf(M, a);
+      const byKey = r => new Map(r.issues.filter(i => i.notamRaw).map(i => [i.notamKey, i]));
+      const ma = byKey(A), mb = byKey(B);
+      // the same NOTAMs (no fixture key is printed if this fails): nothing hidden by accident
+      assert.ok(mb.size === ma.size && [...mb.keys()].every(k => ma.has(k)), 'the same NOTAMs in both results');
+      for (const [k, ib] of mb) {
+        const ia = ma.get(k);
+        if (!ib.rows.length) {
+          hidden++;
+          assert.ok(a.evalRole !== 'ORIG' && ib.departureOnly && ib.level === 'green', 'only a departure-only NOTAM on an arrival card');
+          continue;
+        }
+        if (a.evalRole === 'ORIG' && !ib.rows.length) lastLineLost++;
+        // with the weather not given, no runway line is lower than in v1.15.0
+        for (const ra of ia.rows.filter(r => r.level === 'red' && r.rwy)) if (!ib.rows.some(r => r.level === 'red' && r.rwy === ra.rwy)) lowered++;
+        // every row red in v1.15.0 and yellow in v1.16.0 is a navaid (R3)
+        for (const ra of ia.rows.filter(r => r.level === 'red' && !r.rwy)) {
+          const rb = ib.rows.find(r => !r.rwy && r.level === 'yellow' && NAVAID.test(r.label || ''));
+          if (rb && !ib.rows.some(r => r.level === 'red' && !r.rwy)) { redToYellow++; if (!NAVAID.test(rb.label)) notNavaid++; }
+        }
+      }
+      // the weather: yellow and red change nothing; green lowers only the marked rows
+      for (const wx of ['yellow', 'red']) assert.equal(M.applyWeather(B, wx), B);
+      const G = rowsOf(M, a, 'green');
+      const gk = byKey(G);
+      for (const [k, ib] of mb) ib.rows.forEach((r, i) => {
+        const rg = gk.get(k).rows[i];
+        if (r.level !== rg.level) { changedByWx++; if (r.followsWeather && r.level === 'red' && rg.level === 'yellow') markedOnly++; }
+      });
+    }
+  }
+  assert.equal(evaluations, 258);
+  assert.equal(hidden, 94, 'departure-only NOTAMs on arrival cards');
+  assert.equal(lastLineLost, 0, 'at the departure, no NOTAM loses its last line');
+  assert.equal(lowered, 0, 'no runway line lower with the weather not given');
+  assert.equal(notNavaid, 0);
+  assert.equal(redToYellow, 22, 'red to yellow without weather: navaids only');
+  assert.equal(changedByWx, markedOnly, 'green changes only the marked rows, red to yellow');
+  assert.ok(markedOnly > 0);
+});
+
+test('TC-199-156 fixtures missing: the fixture test fails, it is never skipped', () => {
+  const saved = process.env.PB_FIXTURES;
+  process.env.PB_FIXTURES = path.join(ROOT, 'does-not-exist');
+  try {
+    assert.throws(() => requireFixturesDir(), /fixtures not found/);
+  } finally { if (saved === undefined) delete process.env.PB_FIXTURES; else process.env.PB_FIXTURES = saved; }
+});

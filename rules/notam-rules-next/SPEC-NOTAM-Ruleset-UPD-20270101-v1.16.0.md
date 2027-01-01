@@ -1,0 +1,73 @@
+# NOTAM ruleset v1.16.0
+
+**Tier 2 · 1 Jan 2027 · P-28 · BW01 PR 1 · Candidate for independent QA**
+
+This revision incorporates [v1.15.0](../notam-rules/SPEC-NOTAM-Ruleset-UPD-20261228-v1.15.0.md)
+and changes only the navaid and ILS lines (findings F-162, F-163, F-166, F-171).
+The app keeps v1.15.0 until BW01 PR 2. The candidate is the standalone file
+`notam-rules-v1.16.0.js` under the manifest key `notam-rules-next` (D90, D96).
+
+## Contract
+
+`evalNotams(notams, role, etaMin, acftProfile, flightDateISO, depMin, getWingspan, gpsFiled)`
+keeps its arguments, schema 2 and its result shape. The weather stays outside the input.
+Two optional fields are added, each present only when true:
+
+| Field | Where | Meaning |
+| --- | --- | --- |
+| `followsWeather` | a row, and an issue whose summary is that row | The row is an R1 row: red here, yellow once `applyWeather` is given a green weather level. |
+| `departureOnly` | an issue on an arrival card | The NOTAM is only about a departure (R4). It stays in `issues` with `rows: []`, level green, in no group and no list, so it gives the card no line and no colour. |
+
+One export is added, after `evalNotams`:
+
+`applyWeather(result, weatherLevel)` — `weatherLevel` is the airport's weather level.
+With `'green'` it returns a new result in which every marked red row is yellow (its
+text colour too), and each issue's level and summary, each group's `worst` and the
+airport's `worst` are worked out again as `evalNotams` works them out. With any other
+value (`'yellow'`, `'red'`, `'unknown'`, none) it returns the result itself. It never
+changes its input. An app that does not call it shows the R1 rows red.
+
+## Rules
+
+| Rule | Behaviour |
+| --- | --- |
+| R1 (F-171) | An approach out follows the weather, at every role. ILS out, on test, on flight calibration or not to be used: `ILS RWY nn U/S`. Glide slope out: `ILS GS U/S RWY nn (LOC ONLY)`. Localizer out: `LOC U/S RWY nn`. CAT II/III not available and an ILS downgrade keep today's words, always as a line of their own. Any other approach not available, suspended or out: `<approach> RWY nn U/S`. These rows are red with `followsWeather`. Only the DME of an ILS out: one line `ILS DME U/S RWY nn`, yellow in any weather, none under General. PROC CHANGE, one minima line (LPV, SA CAT I, circling) and a marker stay yellow. A closed runway or airport, fire services, GPS out or lost at the destination and `NA, GPS NOT FILED` stay red in any weather, with no mark. |
+| R2 (F-166) | The localizer, glide path or whole ILS out is an ILS outage, not a DME outage. A hyphen before U/S or CLSD reads like a space, for every NOTAM type: `RWY nn-CLSD` is a red closed runway; `TWY A-CLSD` and `PAPI RWY nn-U/S` keep their lines. A marker, DME or other part of an ILS, or a part of its coverage (below a height, beyond a distance, a sector), is not the whole ILS out. |
+| R3 (F-162) | A VOR, DVOR, VOR/DME, DVOR/DME, VORTAC, DVORTAC, DME, TACAN or NDB out: `[name] <type> U/S`; on test, unreliable or not to be used: `[name] <type> DO NOT USE`. General, yellow, every role, any weather. The name is read in every form the packages have; `AZM` is not a name. A sector, a radial, a distance or a ground checkpoint is not the navaid out. GPS unreliable, degraded, jammed, interfered with or spoofed: `GPS/GNSS UNRELIABLE`, General, yellow. GPS out or lost: as v1.15.0. `DO NOT USE` on a PAPI, taxiway or runway: as v1.15.0. |
+| R4 (F-163) | A SID needing GPS: under SIDs at the departure, `[SID name] DEPARTURE — RNAV WITH GPS REQUIRED`, one line per SID; without GPS filed, red `… — NA, GPS NOT FILED`; lost comm: `… — LOST COMM: RNAV WITH GPS REQUIRED`. ODP: `DEPARTURE PROC RWY nn — RNAV WITH GPS REQUIRED` per runway, or `DEPARTURE PROC — …` under General. Missed approach: `<approach> RWY nn — MISSED APCH CHANGE`; with a climb figure `…, CLIMB nnnFT/NM`, which replaces TKOF MIN, each runway its own figure. The navaid given as the reason gets no line. A departure-only NOTAM (SID, takeoff minimums, ODP) has no line on a destination or alternate card (`departureOnly`). At the departure, no NOTAM loses its last line. `RNAV 1` is not runway 01. |
+
+## Traps
+
+The subject decides: equipment out `FOR DEPARTURE PROC` keeps its line on every card.
+An obstacle or crane NOTAM that mentions a SID or takeoff minimums is unchanged.
+A NOTAM about a SID and a STAR, or one that also closes a runway, keeps its line
+on the arrival card. A missed approach of `ILS Z CAT II AND III OR LOC Z` is a
+missed approach. A real takeoff climb stays `TKOF MIN` at the departure. Runways of
+an approach said to be not affected do not get its name. An unreadable date keeps
+its flag and is shown (D27, D61), with the R1 mark. Different IDs are never merged (D43).
+
+## Structure
+
+`_classifyRows` runs the v1.15.0 classifier (`_classifyRowsV15`) on the text as R2
+reads it (`_bwNormalize`), then `_bw01Rows` (§ 7b) applies R1 to R4 to its rows. The
+departure-only branch is in `evalNotams`. `applyWeather` is § 10b. NavBlue and
+FlightKeys take the same path (D88, D118); no parser changes.
+
+## Known gaps
+
+- A sector limitation that v1.15.0 already showed as a navaid out keeps its line, now named.
+- A STAR not available has no words of its own; the navaid line stays its only line.
+- An approach named `ILS CAT II X OR LOC X` is shown as `LOC X`.
+- `I-XXX DME` in an approach NOTAM is read as a reason and gets no line.
+
+## Verification
+
+`test/rules/notam-bw01.test.js`, TC-199-140 … TC-199-156: a positive and a negative test
+per rule at ORIG, DEST and an alternate, NavBlue and FlightKeys; R1 with the weather
+green, yellow, red, unknown and none; the traps; `applyWeather`; and the 56 packages
+in their own roles against v1.15.0 (TC-199-155, fails when the fixtures are missing).
+
+## Integration boundary
+
+BW01 PR 2 builds this module into the app and calls `applyWeather` with each airport's
+weather level. Nothing in `src/`, `index.html` or the golden snapshots changes here.
