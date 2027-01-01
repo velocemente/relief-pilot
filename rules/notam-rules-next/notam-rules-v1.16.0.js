@@ -1228,7 +1228,7 @@ const NM = {
   // P-02: Added OUT OF SVC/SERVICE (ICAO/European abbreviation).
   // P-08: Added ON MAINT(ENANCE) — FAA 7930.2U §5-3-4: maintenance shutdown = treat as U/S.
   // P-09: Added LTD TO USE — ICAO/Chinese format for partial navaid restriction
-  //       (e.g. "VOR/DME XLN LTD TO USE: U/S BTN RADIAL 090-185 DEG"). Shows only in
+  //       (e.g. "VOR/DME ZQX LTD TO USE: U/S BTN RADIAL 090-185 DEG"). Shows only in
   //       specific sectors; operationally, the navaid cannot be relied upon fully.
   // P-09: Added NOT MNT / UNMONITORED — FAA 7930.2U §5-3-5c mandates "NOT MNT" phrase.
   //       Unmonitored ≠ U/S, but signals may be unreliable with no auto-shutdown protection.
@@ -2903,7 +2903,7 @@ const OBSTACLE_RULE = Object.freeze({
   e1Keyword: /\bTAKEOFF\s+MINIMUMS?\b|\bOBST(?:ACLE)?\s+DEP(?:ARTURE)?\s+PROC|\bODP\b|\bMINIMUM\s+CLIMB\b|\bMIN\s+CLIMB\b|\bCLIMB\s+GRADIENT\b|\b(?:ILS|LOC|GLS|RNAV|RNP|NDB|VOR|LDA|GBAS|GS|G\/S|G\/P|GP|IFR\s+APCH|IAP|APCH|PROC|RWY|SID|STAR|CAT\s+I{1,3})\b/i,
   // D67b F-3: where a NavBlue NOTAM's own text ends inside its piece of the whole OFP text — the
   // weather (METAR / TAF), "NO … REPORTS FOUND", "- NO OPERATIONAL NOTAMS", an FAA domestic NOTAM
-  // ("- AKN 03/022 …", "- LOU 09/150 …", not cut by the split), and a section heading just before them.
+  // ("- QZQ 03/022 …", "- ZQZ 09/150 …", not cut by the split), and a section heading just before them.
   notamEnd: /^\s*(?:(?:METAR|TAF|SPECI)\b|NO (?:METAR|TAF) REPORTS FOUND|-\s+NO OPERATIONAL NOTAMS|-\s+[A-Z0-9]{3}\s+\d{1,2}\/\d{3}\b)/,
   sectionHeading: /^\s*[A-Z][A-Z \/-]{1,40}$/,
   // D67a O-26: a stated non-effect that names the approach side only (OCA/OCH, minima, approach,
