@@ -34,6 +34,10 @@
  *   TC-199-162  an unlettered pair is one chart: "ILS OR LOC RWY nn U/S", no "ILS RWY nn U/S"; a lettered pair is two
  *   TC-199-163  a name with two categories counts like one: in both list forms and as a pair alone; alone it reports CAT II/III
  *   TC-199-164  a navaid ident has at most 3 letters; a 4-letter word before or after the type is not one
+ *   Fix round 2 (F-174 … F-177):
+ *   TC-199-165  one table: every wording of both QA reports, the fix round 1 prompt, its correction and fix round 2,
+ *               with its expected lines at the departure, destination and an alternate, both formats, every weather
+ *   TC-199-166  the same table against v1.15.0: no line lost and no lower colour, unless R3 or R4 says so
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -690,4 +694,193 @@ test('TC-199-164 SYNTHETIC a navaid ident has at most 3 letters; a 4-letter word
       assert.deepEqual(L(s, role, { fk, wx }), [['yellow', 'GENERAL', label, false]], `${role} ${wx}: ${s}`);
     }
   });
+});
+
+// ══ TC-199-165 … 166 fix round 2 ═════════════════════════════════════════════════════════════════
+
+// [source, wording, gps filed, ORIG lines, DEST lines (an alternate too), lower than v1.15.0 because of].
+// A line is "level|where|label"; a * after the level is the R1 mark (it follows the weather). All made up.
+// QA1 N8 and T5 (an unreadable date; two IDs, the same text) are TC-199-153.
+const TABLE = [
+  ['QA1 E1', 'ILS RWY 27 U/S', undefined, ['red*|27|ILS RWY 27 U/S'], ['red*|27|ILS RWY 27 U/S'], ''],
+  ['QA1 E2', 'ILS RWY 27 ON TEST, DO NOT USE', undefined, ['red*|27|ILS RWY 27 U/S'], ['red*|27|ILS RWY 27 U/S'], ''],
+  ['QA1 E3', 'ILS RWY 27 UNUSABLE DUE FLIGHT CALIBRATION', undefined, ['red*|27|ILS RWY 27 U/S'], ['red*|27|ILS RWY 27 U/S'], ''],
+  ['QA1 E3', 'ILS RWY 27 NOT AVBL DUE FLIGHT CALIBRATION', undefined, ['red*|27|ILS RWY 27 U/S'], ['red*|27|ILS RWY 27 U/S'], ''],
+  ['QA1 E4', 'ILS-LOC,GP,DME FOR RWY 27-U/S', undefined, ['red*|27|ILS RWY 27 U/S'], ['red*|27|ILS RWY 27 U/S'], ''],
+  ['QA1 E5', 'ILS RWY 27 LOC/GP/DME U/S', undefined, ['red*|27|ILS RWY 27 U/S'], ['red*|27|ILS RWY 27 U/S'], ''],
+  ['QA1 E5', 'THE ILS/DME FOR RWY 27 WILL BE UNSERVICEABLE', undefined, ['red*|27|ILS RWY 27 U/S'], ['red*|27|ILS RWY 27 U/S'], ''],
+  ['QA1 E6', 'ILS RWY 27 GP U/S', undefined, ['red*|27|ILS GS U/S RWY 27 (LOC ONLY)'], ['red*|27|ILS GS U/S RWY 27 (LOC ONLY)'], ''],
+  ['QA1 E6', 'GLIDE PATH RWY 27 U/S', undefined, ['red*|27|ILS GS U/S RWY 27 (LOC ONLY)'], ['red*|27|ILS GS U/S RWY 27 (LOC ONLY)'], ''],
+  ['QA1 E7', 'LOCALIZER RWY 27 U/S', undefined, ['red*|27|LOC U/S RWY 27'], ['red*|27|LOC U/S RWY 27'], ''],
+  ['QA1 E8', 'ILS RWY 27 CAT II/III NOT AVBL', undefined, ['red*|27|ILS RWY 27 CAT II/III N/A'], ['red*|27|ILS RWY 27 CAT II/III N/A'], ''],
+  ['QA1 E9', 'ILS RWY 27 U/S. CAT II/III NOT AVBL', undefined, ['red*|27|ILS RWY 27 U/S','red*|27|ILS RWY 27 CAT II/III N/A'], ['red*|27|ILS RWY 27 U/S','red*|27|ILS RWY 27 CAT II/III N/A'], ''],
+  ['QA1 E10', 'ILS RWY 27 DOWNGRADED TO CAT I', undefined, ['red*|27|ILS DOWNGRADED RWY 27'], ['red*|27|ILS DOWNGRADED RWY 27'], ''],
+  ['QA1 E11', 'APCH PROC RNP RWY 09 NOT AVBL', undefined, ['red*|09|RNP RWY 09 U/S'], ['red*|09|RNP RWY 09 U/S'], ''],
+  ['QA1 E12', 'IAP VOR RWY 09 NOT AVBL', undefined, ['red*|09|VOR RWY 09 U/S'], ['red*|09|VOR RWY 09 U/S'], ''],
+  ['QA1 E13', 'GLS RWY 09 SUSPENDED', undefined, ['red*|09|GLS RWY 09 U/S'], ['red*|09|GLS RWY 09 U/S'], ''],
+  ['QA1 E13', 'RNAV (GPS) RWY 09 NOT AVBL', undefined, ['red*|09|RNAV (GPS) RWY 09 U/S'], ['red*|09|RNAV (GPS) RWY 09 U/S'], ''],
+  ['QA1 E13', 'IAP NDB RWY 09 U/S', undefined, ['red*|09|NDB RWY 09 U/S'], ['red*|09|NDB RWY 09 U/S'], ''],
+  ['QA1 E13', 'SRA RWY 09 NOT AVBL', undefined, ['red*|09|SRA RWY 09 U/S'], ['red*|09|SRA RWY 09 U/S'], ''],
+  ['QA1 E14', 'ILS RWY 27 DME U/S', undefined, ['yellow|27|ILS DME U/S RWY 27'], ['yellow|27|ILS DME U/S RWY 27'], ''],
+  ['QA1 N1', 'ILS RWY 27 RESTORED', undefined, ['yellow|27|ILS RWY 27 PROC CHANGE'], ['yellow|27|ILS RWY 27 PROC CHANGE'], ''],
+  ['QA1 N1', 'ILS RWY 27 IN SERVICE', undefined, ['yellow|GENERAL|null'], ['yellow|GENERAL|null'], ''],
+  ['QA1 N2', 'IAP ILS OR LOC RWY 27, AMDT 3. DA RAISED TO 300FT', undefined, ['yellow|27|ILS OR LOC RWY 27 PROC CHANGE'], ['yellow|27|ILS OR LOC RWY 27 PROC CHANGE'], ''],
+  ['QA1 N3', 'LPV MINIMA RWY 09 NOT AVBL', undefined, ['yellow|09|LPV RWY 09 PROC CHANGE'], ['yellow|09|LPV RWY 09 PROC CHANGE'], ''],
+  ['QA1 N3', 'CIRCLING NA', undefined, ['yellow|GENERAL|null'], ['yellow|GENERAL|null'], ''],
+  ['QA1 N3', 'OM RWY 27 U/S', undefined, ['yellow|GENERAL|null'], ['yellow|27|OM/LOM U/S RWY 27'], ''],
+  ['QA1 N4', 'RWY 27 CLSD', undefined, ['red|27|RWY 27 CLSD'], ['red|27|RWY 27 CLSD'], ''],
+  ['QA1 N5', 'ILS RWY 27 U/S. RWY 09 CLSD', undefined, ['red|09|RWY 09 CLSD','red*|27|ILS RWY 27 U/S'], ['red|09|RWY 09 CLSD','red*|27|ILS RWY 27 U/S'], ''],
+  ['QA1 N6', 'GPS U/S', undefined, ['yellow|GENERAL|null'], ['red|GENERAL|GPS/GNSS U/S — RNAV N/A'], ''],
+  ['QA1 N6', 'GPS NOT AVBL', undefined, ['yellow|GENERAL|null'], ['red|GENERAL|GPS/GNSS U/S — RNAV N/A'], ''],
+  ['QA1 N7', 'RNAV SID QZAXO2A RWY 27 NOT AVBL', false, ['yellow|SID|QZAXO2A DEP'], ['HIDDEN'], 'R4'],
+  ['QA1 R3a', 'ZQX VOR U/S', undefined, ['yellow|GENERAL|ZQX VOR U/S'], ['yellow|GENERAL|ZQX VOR U/S'], 'R3'],
+  ['QA1 R3b', 'ZQX DVOR/DME DO NOT USE', undefined, ['yellow|GENERAL|ZQX DVOR/DME DO NOT USE'], ['yellow|GENERAL|ZQX DVOR/DME DO NOT USE'], 'R3'],
+  ['QA1 R3c', '/ZQX/ NAV VOR U/S', undefined, ['yellow|GENERAL|ZQX VOR U/S'], ['yellow|GENERAL|ZQX VOR U/S'], 'R3'],
+  ['QA1 R3c', 'VOR/DME \'ZQX\' U/S', undefined, ['yellow|GENERAL|ZQX VOR/DME U/S'], ['yellow|GENERAL|ZQX VOR/DME U/S'], ''],
+  ['QA1 R3c', 'DME ZQX U/S', undefined, ['yellow|GENERAL|ZQX DME U/S'], ['yellow|GENERAL|ZQX DME U/S'], ''],
+  ['QA1 R3c', 'ZQX DVORTAC OUT OF SERVICE', undefined, ['yellow|GENERAL|ZQX DVORTAC U/S'], ['yellow|GENERAL|ZQX DVORTAC U/S'], ''],
+  ['QA1 R3c', 'ZQX TACAN UNRELIABLE', undefined, ['yellow|GENERAL|ZQX TACAN DO NOT USE'], ['yellow|GENERAL|ZQX TACAN DO NOT USE'], ''],
+  ['QA1 R3c', 'ZQX NDB ON TEST', undefined, ['yellow|GENERAL|ZQX NDB DO NOT USE'], ['yellow|GENERAL|ZQX NDB DO NOT USE'], ''],
+  ['QA1 R3d', 'AZM DME U/S', undefined, ['yellow|GENERAL|DME U/S'], ['yellow|GENERAL|DME U/S'], ''],
+  ['QA1 R3e', 'GPS UNRELIABLE', undefined, ['yellow|GENERAL|GPS/GNSS UNRELIABLE'], ['yellow|GENERAL|GPS/GNSS UNRELIABLE'], ''],
+  ['QA1 R3e', 'GNSS JAMMING', undefined, ['yellow|GENERAL|GPS/GNSS UNRELIABLE'], ['yellow|GENERAL|GPS/GNSS UNRELIABLE'], 'R3'],
+  ['QA1 R3e', 'GNSS SPOOFING', undefined, ['yellow|GENERAL|GPS/GNSS UNRELIABLE'], ['yellow|GENERAL|GPS/GNSS UNRELIABLE'], ''],
+  ['QA1 R3e', 'GNSS INTERFERENCE', undefined, ['yellow|GENERAL|GPS/GNSS UNRELIABLE'], ['yellow|GENERAL|GPS/GNSS UNRELIABLE'], ''],
+  ['QA1 R3e', 'GNSS DEGRADED', undefined, ['yellow|GENERAL|GPS/GNSS UNRELIABLE'], ['yellow|GENERAL|GPS/GNSS UNRELIABLE'], ''],
+  ['QA1 R3n', 'ZQX VOR IN SERVICE', undefined, ['yellow|GENERAL|null'], ['yellow|GENERAL|null'], ''],
+  ['QA1 R3p', 'PAPI RWY 27 DO NOT USE', undefined, ['yellow|GENERAL|null'], ['red|GENERAL|NAV DO NOT USE'], ''],
+  ['QA1 R3p', 'TWY A DO NOT USE', undefined, ['yellow|GENERAL|null'], ['red|GENERAL|NAV DO NOT USE'], ''],
+  ['QA1 R3p', 'RWY 27 DO NOT USE', undefined, ['yellow|GENERAL|null'], ['red|GENERAL|NAV DO NOT USE'], ''],
+  ['QA1 F-172', 'ABC VORTAC TWR U/S', undefined, ['yellow|GENERAL|ABC VORTAC U/S'], ['yellow|GENERAL|ABC VORTAC U/S'], ''],
+  ['QA1 R4d', 'IAP ILS OR LOC RWY 09 MISSED APPROACH CHANGED DUE ZQX VOR U/S', undefined, ['yellow|09|ILS OR LOC RWY 09 — MISSED APCH CHANGE'], ['yellow|09|ILS OR LOC RWY 09 — MISSED APCH CHANGE'], ''],
+  ['QA1 R4e', 'IAP ILS OR LOC RWY 09, AMDT 2. MISSED APPROACH: MINIMUM CLIMB OF 350 FT PER NM TO 3000.', undefined, ['yellow|09|ILS OR LOC RWY 09 — MISSED APCH CHANGE, CLIMB 350FT/NM'], ['yellow|09|ILS OR LOC RWY 09 — MISSED APCH CHANGE, CLIMB 350FT/NM'], ''],
+  ['QA1 R4f', 'TAKEOFF MINIMUMS RWY 09: STANDARD WITH MINIMUM CLIMB OF 400 FT PER NM TO 2000', undefined, ['yellow|09|TKOF MIN RWY 09 400FT/NM'], ['HIDDEN'], 'R4'],
+  ['QA1 R4g', 'STAR QUUX1A RNAV 1 REQUIRED', undefined, ['yellow|GENERAL|null'], ['yellow|GENERAL|null'], ''],
+  ['QA1 T1', 'ZQX VOR U/S FOR DEPARTURE PROC', undefined, ['yellow|GENERAL|ZQX VOR U/S'], ['yellow|GENERAL|ZQX VOR U/S'], 'R3'],
+  ['QA1 T2', 'CRANE 250FT AGL 1NM SW OF RWY 27 THR AFFECTS SID QZAXO2A', undefined, [], [], ''],
+  ['QA1 T2', 'SID QZAXO2A AND STAR QUUX1A NOT AVBL', undefined, ['yellow|SID|QZAXO2A DEP'], ['yellow|STAR|STAR QUUX1A CHANGE'], ''],
+  ['QA1 T2', 'SID QZAXO2A NOT AVBL DUE RWY 09 CLSD', undefined, ['yellow|SID|QZAXO2A DEP','red|09|RWY 09 CLSD'], ['red|09|RWY 09 CLSD'], ''],
+  ['QA1 T3', 'ILS Z CAT II AND III OR LOC Z RWY 09: MISSED APPROACH NOT AVBL', undefined, ['yellow|09|LOC Z RWY 09 — MISSED APCH CHANGE'], ['yellow|09|LOC Z RWY 09 — MISSED APCH CHANGE'], ''],
+  ['QA1 T4', 'ILS RWY 09 NOT AFFECTED. RNAV (GPS) RWY 27 NOT AVBL', undefined, ['red*|27|RNAV (GPS) RWY 27 U/S'], ['red*|27|RNAV (GPS) RWY 27 U/S'], ''],
+  ['QA1 T6', 'TWY A-CLSD', undefined, ['yellow|GENERAL|TWY A CLSD'], ['yellow|GENERAL|TWY A CLSD'], ''],
+  ['QA1 T6', 'PAPI RWY 09-U/S', undefined, ['yellow|09|PAPI/VASI U/S RWY 09'], ['yellow|09|PAPI/VASI U/S RWY 09'], ''],
+  ['QA1 T6', 'RWY 09-CLSD', undefined, ['red|09|RWY 09 CLSD'], ['red|09|RWY 09 CLSD'], ''],
+  ['FIX1 F-173', 'DUE TO UNSERVICEABILITY OF DVOR/DME ZQX THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS CAT II X OR LOC X RWY 27 (CAT A/B/C/D), ILS CAT II Y OR LOC Y RWY 27 (CAT A/B/C/D), VOR Z RWY 09 (CAT A/B/C/D).', undefined, ['red*|27|LOC X RWY 27 U/S','red*|27|LOC Y RWY 27 U/S','red*|09|VOR Z RWY 09 U/S','red*|27|ILS CAT II X RWY 27 U/S','red*|27|ILS CAT II Y RWY 27 U/S'], ['red*|27|LOC X RWY 27 U/S','red*|27|LOC Y RWY 27 U/S','red*|09|VOR Z RWY 09 U/S','red*|27|ILS CAT II X RWY 27 U/S','red*|27|ILS CAT II Y RWY 27 U/S'], ''],
+  ['FIX1 F-173', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z OR LOC Z RWY 27, RNP Y RWY 09.', undefined, ['red*|27|LOC Z RWY 27 U/S','red*|09|RNP Y RWY 09 U/S','red*|27|ILS Z RWY 27 U/S'], ['red*|27|LOC Z RWY 27 U/S','red*|09|RNP Y RWY 09 U/S','red*|27|ILS Z RWY 27 U/S'], ''],
+  ['FIX1 F-173', 'THE FOLLOWING PROCEDURES NOT AVAILABLE: SID QZAXO2A RWY 27, ILS Y RWY 27.', undefined, ['red*|27|ILS Y RWY 27 U/S'], ['red*|27|ILS Y RWY 27 U/S'], ''],
+  ['FIX1 F-173', 'IAC-1 (NDB Z RWY 27), IAC-2 (ILS X CAT II RWY 27), IAC-3 (ILS W CAT I RWY 09) PROCEDURES ARE SUSPENDED', undefined, ['red*|27|NDB Z RWY 27 U/S','red*|27|ILS X CAT II RWY 27 U/S','red*|09|ILS W CAT I RWY 09 U/S'], ['red*|27|NDB Z RWY 27 U/S','red*|27|ILS X CAT II RWY 27 U/S','red*|09|ILS W CAT I RWY 09 U/S'], ''],
+  ['FIX1 F-173', 'IAC-1 (NDB Z RWY 27), IAC-2 (ILS X CAT II RWY 27), IAC-3 (ILS W CAT I RWY 09) PROCEDURES ARE AVBL', undefined, ['yellow|27|NDB Z RWY 27 PROC CHANGE'], ['yellow|27|NDB Z RWY 27 PROC CHANGE'], ''],
+  ['FIX1 F-173', 'ILS CAT II X RWY 27 SUSPENDED', undefined, ['red*|27|ILS CAT II X RWY 27 U/S'], ['red*|27|ILS CAT II X RWY 27 U/S'], ''],
+  ['FIX1 F-173', 'ILS X CAT II RWY 27 NOT AVBL', undefined, ['red*|27|ILS X CAT II RWY 27 U/S'], ['red*|27|ILS X CAT II RWY 27 U/S'], ''],
+  ['FIX1 F-173', 'ILS W CAT I RWY 27 OUT OF SERVICE', undefined, ['red*|27|ILS W CAT I RWY 27 U/S'], ['red*|27|ILS W CAT I RWY 27 U/S'], ''],
+  ['FIX1 F-173', 'ILS CAT II X RWY 27 AVBL', undefined, ['yellow|27|ILS CAT II X RWY 27 PROC CHANGE'], ['yellow|27|ILS CAT II X RWY 27 PROC CHANGE'], ''],
+  ['FIX1 F-173', 'ILS Z CAT II AND III RWY 27 NOT AVBL', undefined, ['red*|27|ILS RWY 27 CAT II/III N/A'], ['red*|27|ILS RWY 27 CAT II/III N/A'], ''],
+  ['FIX1 F-173', 'ILS CAT II MINIMA NOT AVBL RWY 27', undefined, ['red*|27|ILS CAT II RWY 27 CAT II/III N/A'], ['red*|27|ILS CAT II RWY 27 CAT II/III N/A'], ''],
+  ['FIX1 F-173', 'THE FOLLOWING SEGMENTS OF INSTRUMENT APPROACH PROCEDURES NOT AVBL: ILS Z CAT II AND III OR LOC Z RWY 27: MISSED APPROACH, VOR RWY 27: MISSED APPROACH.', undefined, ['yellow|27|ILS Z CAT II AND III OR LOC Z RWY 27 — MISSED APCH CHANGE','yellow|27|VOR RWY 27 — MISSED APCH CHANGE'], ['yellow|27|ILS Z CAT II AND III OR LOC Z RWY 27 — MISSED APCH CHANGE','yellow|27|VOR RWY 27 — MISSED APCH CHANGE'], ''],
+  ['FIX1 F-173', 'FLW APPROACH PROCEDURES CHANGED DUE TO OBST: IAC RNP ILS/DME Z RWY27(QZZQ-5L-11), INTERMEDIATE APPROACH MOCA CHANGED.', undefined, ['yellow|27|ILS/DME Z RWY 27 PROC CHANGE'], ['yellow|27|ILS/DME Z RWY 27 PROC CHANGE'], ''],
+  ['FIX1 F-173', 'IAP QUUX INTL. ILS OR LOC RWY 27, AMDT 3... RNAV (GPS) RWY 09, AMDT 2... PROCEDURE NA EXCEPT FOR AIRCRAFT EQUIPPED WITH SUITABLE RNAV SYSTEM WITH GPS', undefined, ['yellow|27|ILS OR LOC RWY 27 — RNAV WITH GPS REQUIRED','yellow|09|RNAV (GPS) RWY 09 — RNAV WITH GPS REQUIRED'], ['yellow|27|ILS OR LOC RWY 27 — RNAV WITH GPS REQUIRED','yellow|09|RNAV (GPS) RWY 09 — RNAV WITH GPS REQUIRED'], ''],
+  ['FIX1 F-173', 'DUE TO QUUX VOR/DME \'ZQX\' U/S, FLW PROCEDURES U/S: STAR RWY27/09(QZZQ-9B):QUUX-2V, ZOBAK-2V.', undefined, ['yellow|GENERAL|ZQX VOR/DME U/S'], ['yellow|GENERAL|ZQX VOR/DME U/S'], ''],
+  ['FIX1 F-172', 'ABC DVOR/DME DO NOT USE', undefined, ['yellow|GENERAL|ABC DVOR/DME DO NOT USE'], ['yellow|GENERAL|ABC DVOR/DME DO NOT USE'], 'R3'],
+  ['FIX1 F-172', 'ABC VOR DO NOT USE', undefined, ['yellow|GENERAL|ABC VOR DO NOT USE'], ['yellow|GENERAL|ABC VOR DO NOT USE'], 'R3'],
+  ['FIX1 F-172', 'ABC VOR WILL BE OUT OF SERVICE', undefined, ['yellow|GENERAL|ABC VOR U/S'], ['yellow|GENERAL|ABC VOR U/S'], ''],
+  ['FIX1 F-172', 'ABC VORTAC HAS BEEN U/S', undefined, ['yellow|GENERAL|ABC VORTAC U/S'], ['yellow|GENERAL|ABC VORTAC U/S'], ''],
+  ['FIX1 F-172', 'ABC NDB TWR U/S', undefined, ['yellow|GENERAL|ABC NDB U/S'], ['yellow|GENERAL|ABC NDB U/S'], ''],
+  ['FIX1 F-172', 'DME ZQX CH70X U/S', undefined, ['yellow|GENERAL|ZQX DME U/S'], ['yellow|GENERAL|ZQX DME U/S'], ''],
+  ['FIX1 F-172', 'QUUX DVOR/DME ZQX 114.10MHZ/CH88X ON MAINT. DO NOT USE, FALSE INDICATION POSS.', undefined, ['yellow|GENERAL|ZQX DVOR/DME DO NOT USE'], ['yellow|GENERAL|ZQX DVOR/DME DO NOT USE'], 'R3'],
+  ['FIX1 F-172', 'TACAN ZQX/QUUX CH95X AZM U/S', undefined, ['yellow|GENERAL|ZQX TACAN U/S'], ['yellow|GENERAL|ZQX TACAN U/S'], ''],
+  ['FIX1 F-172', 'NDB \'ZQ\' 224 U/S', undefined, ['yellow|GENERAL|ZQ NDB U/S'], ['yellow|GENERAL|ZQ NDB U/S'], ''],
+  ['CORR 1', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS OR LOC RWY 27, VOR Z RWY 09.', undefined, ['red*|27|ILS OR LOC RWY 27 U/S','red*|09|VOR Z RWY 09 U/S'], ['red*|27|ILS OR LOC RWY 27 U/S','red*|09|VOR Z RWY 09 U/S'], ''],
+  ['CORR 1', 'IAC-1 (ILS OR LOC RWY 27), IAC-2 (NDB Z RWY 09) PROCEDURES ARE SUSPENDED', undefined, ['red*|27|ILS OR LOC RWY 27 U/S','red*|09|NDB Z RWY 09 U/S'], ['red*|27|ILS OR LOC RWY 27 U/S','red*|09|NDB Z RWY 09 U/S'], ''],
+  ['CORR 1', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS CAT II AND III OR LOC RWY 27.', undefined, ['red*|27|ILS CAT II AND III OR LOC RWY 27 U/S'], ['red*|27|ILS CAT II AND III OR LOC RWY 27 U/S'], ''],
+  ['CORR 2', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z CAT II AND III OR LOC Z RWY 27, VOR Z RWY 09.', undefined, ['red*|27|LOC Z RWY 27 U/S','red*|09|VOR Z RWY 09 U/S','red*|27|ILS Z CAT II AND III RWY 27 U/S'], ['red*|27|LOC Z RWY 27 U/S','red*|09|VOR Z RWY 09 U/S','red*|27|ILS Z CAT II AND III RWY 27 U/S'], ''],
+  ['CORR 2', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z CAT II/III RWY 27, VOR Z RWY 09.', undefined, ['red*|09|VOR Z RWY 09 U/S','red*|27|ILS Z CAT II/III RWY 27 U/S'], ['red*|09|VOR Z RWY 09 U/S','red*|27|ILS Z CAT II/III RWY 27 U/S'], ''],
+  ['CORR 2', 'IAC-1 (ILS Z CAT II AND III OR LOC Z RWY 27), IAC-2 (ILS Z CAT II/III RWY 09) PROCEDURES ARE SUSPENDED', undefined, ['red*|27|ILS Z CAT II AND III RWY 27 U/S','red*|27|LOC Z RWY 27 U/S','red*|09|ILS Z CAT II/III RWY 09 U/S'], ['red*|27|ILS Z CAT II AND III RWY 27 U/S','red*|27|LOC Z RWY 27 U/S','red*|09|ILS Z CAT II/III RWY 09 U/S'], ''],
+  ['CORR 2', 'ILS Z CAT II AND III OR LOC Z RWY 27 NOT AVBL', undefined, ['red*|27|LOC Z RWY 27 U/S','red*|27|ILS Z CAT II AND III RWY 27 U/S'], ['red*|27|LOC Z RWY 27 U/S','red*|27|ILS Z CAT II AND III RWY 27 U/S'], ''],
+  ['CORR 2', 'ILS Z CAT II/III OR LOC Z RWY 27 NOT AVBL', undefined, ['red*|27|LOC Z RWY 27 U/S','red*|27|ILS Z CAT II/III RWY 27 U/S'], ['red*|27|LOC Z RWY 27 U/S','red*|27|ILS Z CAT II/III RWY 27 U/S'], ''],
+  ['CORR 2', 'ILS Z CAT II/III RWY 27 NOT AVBL', undefined, ['red*|27|ILS RWY 27 CAT II/III N/A'], ['red*|27|ILS RWY 27 CAT II/III N/A'], ''],
+  ['CORR 3', 'QUUX VOR/DME ZQX U/S', undefined, ['yellow|GENERAL|ZQX VOR/DME U/S'], ['yellow|GENERAL|ZQX VOR/DME U/S'], ''],
+  ['CORR 3', 'QUUX VOR/DME ZQX 114.1MHZ U/S', undefined, ['yellow|GENERAL|ZQX VOR/DME U/S'], ['yellow|GENERAL|ZQX VOR/DME U/S'], ''],
+  ['CORR 3', 'QUUX VOR/DME \'ZQX\' U/S', undefined, ['yellow|GENERAL|ZQX VOR/DME U/S'], ['yellow|GENERAL|ZQX VOR/DME U/S'], ''],
+  ['CORR 3', 'QUUX DVORTAC ZQX OUT OF SERVICE', undefined, ['yellow|GENERAL|ZQX DVORTAC U/S'], ['yellow|GENERAL|ZQX DVORTAC U/S'], ''],
+  ['CORR 3', 'ZQXA VOR U/S', undefined, ['yellow|GENERAL|VOR U/S'], ['yellow|GENERAL|VOR U/S'], 'R3'],
+  ['CORR 3', 'VOR ZQXA U/S', undefined, ['yellow|GENERAL|VOR U/S'], ['yellow|GENERAL|VOR U/S'], ''],
+  ['CORR 3', 'ZQX NDB DO NOT USE', undefined, ['yellow|GENERAL|ZQX NDB DO NOT USE'], ['yellow|GENERAL|ZQX NDB DO NOT USE'], 'R3'],
+  ['QA2 F-174', 'ILS CAT II X RWY 27 SUSPENDED. ILS RWY 09 CAT III UNSERVICEABLE.', undefined, ['red*|27|ILS CAT II X RWY 27 U/S','red*|09|ILS RWY 09 CAT II/III N/A'], ['red*|27|ILS CAT II X RWY 27 U/S','red*|09|ILS RWY 09 CAT II/III N/A'], ''],
+  ['FIX2 F-174', 'ILS RWY 09 CAT III UNSERVICEABLE', undefined, ['red*|09|ILS RWY 09 CAT II/III N/A'], ['red*|09|ILS RWY 09 CAT II/III N/A'], ''],
+  ['FIX2 F-174', 'ILS RWY 09 CAT III OUT OF SERVICE', undefined, ['red*|09|ILS RWY 09 CAT II/III N/A'], ['red*|09|ILS RWY 09 CAT II/III N/A'], ''],
+  ['FIX2 F-174', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS CAT II X RWY 27. ILS RWY 09 CAT III UNSERVICEABLE.', undefined, ['red*|09|ILS RWY 09 CAT II/III N/A','red*|27|ILS CAT II X RWY 27 U/S'], ['red*|09|ILS RWY 09 CAT II/III N/A','red*|27|ILS CAT II X RWY 27 U/S'], ''],
+  ['QA2 F-175', 'THE FOLLOWING MISSED APPROACH PROCEDURES NOT AVAILABLE: ILS X RWY 27, VOR RWY 09.', undefined, ['yellow|27|ILS X RWY 27 — MISSED APCH CHANGE','yellow|09|VOR RWY 09 — MISSED APCH CHANGE'], ['yellow|27|ILS X RWY 27 — MISSED APCH CHANGE','yellow|09|VOR RWY 09 — MISSED APCH CHANGE'], ''],
+  ['QA2 F-175', 'IAC-1 (ILS X CAT II RWY 27), IAC-2 (VOR Z RWY 09) MISSED APPROACH PROCEDURES ARE SUSPENDED', undefined, ['yellow|27|ILS X CAT II RWY 27 — MISSED APCH CHANGE','yellow|09|VOR Z RWY 09 — MISSED APCH CHANGE'], ['yellow|27|ILS X CAT II RWY 27 — MISSED APCH CHANGE','yellow|09|VOR Z RWY 09 — MISSED APCH CHANGE'], 'R4'],
+  ['QA2 F-175', 'THE FOLLOWING CIRCLING PROCEDURES NOT AVAILABLE: ILS X RWY 27, VOR RWY 09.', undefined, ['yellow|27|ILS X RWY 27 PROC CHANGE','yellow|09|VOR RWY 09 PROC CHANGE'], ['yellow|27|ILS X RWY 27 PROC CHANGE','yellow|09|VOR RWY 09 PROC CHANGE'], ''],
+  ['QA2 F-175', 'THE FOLLOWING CAT II PROCEDURES NOT AVAILABLE: ILS RWY 27, ILS RWY 09.', undefined, ['red*|27|ILS RWY 27 CAT II/III N/A','red*|09|ILS RWY 09 CAT II/III N/A'], ['red*|27|ILS RWY 27 CAT II/III N/A','red*|09|ILS RWY 09 CAT II/III N/A'], ''],
+  ['FIX2 F-175', 'THE FOLLOWING CAT III PROCEDURES NOT AVAILABLE: ILS Z RWY 27.', undefined, ['red*|27|ILS RWY 27 CAT II/III N/A'], ['red*|27|ILS RWY 27 CAT II/III N/A'], ''],
+  ['FIX2 F-175', 'THE FOLLOWING CAT II AND III PROCEDURES NOT AVAILABLE: ILS Z RWY 27.', undefined, ['red*|27|ILS RWY 27 CAT II/III N/A'], ['red*|27|ILS RWY 27 CAT II/III N/A'], ''],
+  ['FIX2 F-175', 'IAC-1 (ILS Z RWY 27), IAC-2 (ILS Y RWY 09) CAT II PROCEDURES ARE SUSPENDED', undefined, ['red*|27|ILS RWY 27 CAT II/III N/A','red*|09|ILS RWY 09 CAT II/III N/A'], ['red*|27|ILS RWY 27 CAT II/III N/A','red*|09|ILS RWY 09 CAT II/III N/A'], ''],
+  ['FIX2 F-175', 'IAC-1 (ILS Z RWY 27), IAC-2 (VOR Y RWY 09) CIRCLING PROCEDURES ARE SUSPENDED', undefined, ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR Y RWY 09 U/S'], ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR Y RWY 09 U/S'], ''],
+  ['QA2 F-176', 'ENR NAV VOR ZQX U/S', undefined, ['yellow|GENERAL|ZQX VOR U/S'], ['yellow|GENERAL|ZQX VOR U/S'], ''],
+  ['QA2 F-176', 'TWR VOR ZQX U/S', undefined, ['yellow|GENERAL|ZQX VOR U/S'], ['yellow|GENERAL|ZQX VOR U/S'], ''],
+  ['QA2 F-176', 'APT VOR ZQX U/S', undefined, ['yellow|GENERAL|ZQX VOR U/S'], ['yellow|GENERAL|ZQX VOR U/S'], ''],
+  ['QA2 F-176', 'RNG VOR ZQX U/S', undefined, ['yellow|GENERAL|ZQX VOR U/S'], ['yellow|GENERAL|ZQX VOR U/S'], ''],
+  ['FIX2 F-176', 'ANT VOR ZQX U/S', undefined, ['yellow|GENERAL|ZQX VOR U/S'], ['yellow|GENERAL|ZQX VOR U/S'], ''],
+  ['FIX2 F-176', 'ABC VOR ZQX U/S', undefined, ['yellow|GENERAL|ZQX VOR U/S'], ['yellow|GENERAL|ZQX VOR U/S'], ''],
+  ['QA2 F-172', 'QOLA VOR DO NOT USE', undefined, ['yellow|GENERAL|VOR DO NOT USE'], ['yellow|GENERAL|VOR DO NOT USE'], 'R3'],
+  ['QA2 F-172', 'QOLA NDB MAY BE UNRELIABLE', undefined, ['yellow|GENERAL|NDB DO NOT USE'], ['yellow|GENERAL|NDB DO NOT USE'], ''],
+  ['QA2 F-172', 'NDB HAS FAILED. DO NOT USE', undefined, ['yellow|GENERAL|null'], ['yellow|GENERAL|NDB DO NOT USE'], 'R3'],
+  ['FIX2 F-172', 'VOR DO NOT USE', undefined, ['yellow|GENERAL|VOR DO NOT USE'], ['yellow|GENERAL|VOR DO NOT USE'], 'R3'],
+  ['FIX2 F-172', 'ABC NDB HAD FAILED', undefined, ['yellow|GENERAL|null'], ['yellow|GENERAL|null'], ''],
+  ['FIX2 F-172', 'ABC VOR CAN NOT BE USED', undefined, ['yellow|GENERAL|null'], ['yellow|GENERAL|null'], ''],
+  ['FIX2 F-172', 'ABC VOR WAS U/S', undefined, ['yellow|GENERAL|ABC VOR U/S'], ['yellow|GENERAL|ABC VOR U/S'], ''],
+  ['FIX2 F-172', 'ABC VOR NOW U/S', undefined, ['yellow|GENERAL|ABC VOR U/S'], ['yellow|GENERAL|ABC VOR U/S'], ''],
+  ['QA2 F-172', 'DUE WIP VOR U/S', undefined, ['yellow|GENERAL|VOR U/S'], ['yellow|GENERAL|VOR U/S'], 'R3'],
+  ['QA2 F-172', 'VOR TWR U/S', undefined, ['yellow|GENERAL|VOR U/S'], ['yellow|GENERAL|VOR U/S'], ''],
+  ['QA2', 'RWY 27 AND RWY 09 RNAV INST APCH PROCEDURES ARE NOT AVBL', undefined, ['yellow|27|APCH RWY 27 PROC CHANGE','yellow|09|APCH RWY 09 PROC CHANGE'], ['yellow|27|APCH RWY 27 PROC CHANGE','yellow|09|APCH RWY 09 PROC CHANGE'], ''],
+  ['QA2 F-177', 'ILS CAT II AND III OR LOC RWY 27 NOT AVBL', undefined, ['red*|27|ILS CAT II AND III OR LOC RWY 27 U/S'], ['red*|27|ILS CAT II AND III OR LOC RWY 27 U/S'], ''],
+  ['QA2 F-177', 'ILS CAT II OR LOC RWY 27 NOT AVBL', undefined, ['red*|27|ILS CAT II OR LOC RWY 27 U/S'], ['red*|27|ILS CAT II OR LOC RWY 27 U/S'], ''],
+  ['FIX2 F-177', 'ILS OR LOC RWY 27 NOT AVBL', undefined, ['red*|27|ILS OR LOC RWY 27 U/S'], ['red*|27|ILS OR LOC RWY 27 U/S'], ''],
+
+];
+const tableLines = (body, role, o) => lines(run(body, role, o)).map(x => x[0] === 'HIDDEN' ? 'HIDDEN' : `${x[0]}${x[3] ? '*' : ''}|${x[1]}|${x[2]}`);
+
+test('TC-199-165 SYNTHETIC fix round 2: every wording of both QA reports and the prompts, its expected lines, every role, format and weather', () => {
+  assert.ok(TABLE.length >= 130);
+  for (const [src, body, gps, orig, dest] of TABLE) eachFormat(fk => {
+    for (const role of ROLES) {
+      const want = role === 'ORIG' ? orig : dest;
+      assert.deepEqual(tableLines(body, role, { fk, gps }).sort(), want.slice().sort(), `${src} ${role} ${fk ? 'FK' : 'NB'}: ${body}`);
+      // R1 lines (marked) are yellow only when the weather is green; every other line keeps its colour
+      for (const wx of WEATHER) {
+        const got = tableLines(body, role, { fk, gps, wx }).sort();
+        const exp = want.map(l => wx === 'green' && /^red\*/.test(l) ? l.replace(/^red\*/, 'yellow*') : l).sort();
+        assert.deepEqual(got, exp, `${src} ${role} ${wx}: ${body}`);
+      }
+    }
+  });
+  // the points of fix round 2, by name
+  const at = w => TABLE.find(r => r[1] === w);
+  assert.deepEqual(at('ILS CAT II X RWY 27 SUSPENDED. ILS RWY 09 CAT III UNSERVICEABLE.')[4].sort(),
+    ['red*|09|ILS RWY 09 CAT II/III N/A', 'red*|27|ILS CAT II X RWY 27 U/S'], 'F-174: the other runway keeps its CAT II/III line');
+  assert.deepEqual(at('ILS RWY 09 CAT III UNSERVICEABLE')[4], ['red*|09|ILS RWY 09 CAT II/III N/A'], 'F-174: UNSERVICEABLE counts like U/S');
+  assert.deepEqual(at('THE FOLLOWING MISSED APPROACH PROCEDURES NOT AVAILABLE: ILS X RWY 27, VOR RWY 09.')[4].sort(),
+    ['yellow|09|VOR RWY 09 — MISSED APCH CHANGE', 'yellow|27|ILS X RWY 27 — MISSED APCH CHANGE'], 'F-175: MISSED');
+  assert.deepEqual(at('THE FOLLOWING CIRCLING PROCEDURES NOT AVAILABLE: ILS X RWY 27, VOR RWY 09.')[4].sort(),
+    ['yellow|09|VOR RWY 09 PROC CHANGE', 'yellow|27|ILS X RWY 27 PROC CHANGE'], 'F-175: CIRCLING as in v1.15.0');
+  assert.deepEqual(at('THE FOLLOWING CAT II PROCEDURES NOT AVAILABLE: ILS RWY 27, ILS RWY 09.')[4].sort(),
+    ['red*|09|ILS RWY 09 CAT II/III N/A', 'red*|27|ILS RWY 27 CAT II/III N/A'], 'F-175: CAT II, no ILS U/S');
+  for (const w of ['ENR NAV VOR ZQX U/S', 'TWR VOR ZQX U/S', 'APT VOR ZQX U/S', 'RNG VOR ZQX U/S', 'ABC VOR ZQX U/S'])
+    assert.deepEqual(at(w)[4], ['yellow|GENERAL|ZQX VOR U/S'], 'F-176: the ident after the type: ' + w);
+  for (const w of ['QOLA VOR DO NOT USE', 'VOR DO NOT USE']) assert.deepEqual(at(w)[4], ['yellow|GENERAL|VOR DO NOT USE'], 'F-172: no name: ' + w);
+  assert.deepEqual(at('ILS CAT II AND III OR LOC RWY 27 NOT AVBL')[4], ['red*|27|ILS CAT II AND III OR LOC RWY 27 U/S'], 'F-177');
+  assert.deepEqual(at('ILS CAT II OR LOC RWY 27 NOT AVBL')[4], ['red*|27|ILS CAT II OR LOC RWY 27 U/S'], 'F-177');
+});
+
+test('TC-199-166 SYNTHETIC fix round 2: the table against v1.15.0, no line lost and no lower colour unless R3 or R4 says so', () => {
+  const rank = out => Math.max(0, ...out.issues.filter(i => i.notamRaw).map(i => ({ red: 2, yellow: 1 })[i.level] || 0));
+  const hasLine = out => out.issues.some(i => i.notamRaw && i.rows.length);
+  let lower = 0;
+  for (const [src, body, gps, , , why] of TABLE) for (const role of ROLES) eachFormat(fk => {
+    const a = ev(V15, notice(body, fk), role, gps), b = ev(M, notice(body, fk), role, gps);
+    if (rank(b) < rank(a)) { lower++; assert.ok(why === 'R3' || why === 'R4', `lower than v1.15.0 without R3 or R4: ${src} ${role}: ${body}`); }
+    if (hasLine(a) && !hasLine(b)) assert.equal(why, 'R4', `a line lost (only a departure-only NOTAM on an arrival card, R4): ${src} ${role}: ${body}`);
+  });
+  assert.ok(lower > 0, 'the check can fail');
 });

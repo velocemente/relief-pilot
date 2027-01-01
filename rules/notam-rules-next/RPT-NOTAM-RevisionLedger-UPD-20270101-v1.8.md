@@ -35,6 +35,14 @@ with one, in both list forms and as a pair alone, never "CAT II/III N/A" or "ILS
 categories keeps "… CAT II/III N/A". A navaid ident has at most 3 letters. Against 9ac21d2 the 56 packages show
 no difference.
 
+**Fix round 2 (delta QA CHANGES-REQUESTED, F-174 to F-177).** Only the category words inside a listed approach's own
+name are ignored; a CAT II/III line for another runway stays, and UNSERVICEABLE and OUT OF SERVICE count like U/S
+(F-174). The words before PROCEDURES say what is out: MISSED APPROACH, CIRCLING and CAT II / CAT III lists read as
+a missed approach change, PROC CHANGE and CAT II/III N/A; only a list of approaches as such gives U/S (F-175). A
+navaid's name: an ident in quotes, slashes or with its frequency or channel, then the ident after the type, then
+before it, then none; one list of ordinary words is never an ident (F-176, F-172). An unlettered pair with a category
+is one chart also on its own (F-177). Against a924a44 the 56 packages show no difference.
+
 On the 56 packages, each airport in its own role, 300 NOTAM-airport results differ
 from v1.15.0 with no weather given: R1 16, R2 23, R3 77, R4 184, none left over.
 No runway line is lower; 22 General rows go from red to yellow, all navaids (R3).

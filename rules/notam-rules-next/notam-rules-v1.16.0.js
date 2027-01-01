@@ -1993,7 +1993,7 @@ function _bwClauseRunway(clause) {
 
 // ── R1: another approach reported not available, suspended or out ──────────────────────
 const _BW_APCH_VERB = /^(?:,? *(?:\([^)]*\)|APCH|APPROACH|PROC(?:EDURE)?S?|IAP|IS|ARE|HAS BEEN|TEMPORARILY|TEMPO)\b *)*(?:NOT AVBL|NOT AVAILABLE|UNAVBL|UNAVAILABLE|SUSPENDED|WITHDRAWN|U\/S|UNSERVICEABLE|OTS|OUT OF (?:SVC|SERVICE)|NOT AUTH(?:ORI[ZS]ED)?|N\/?A)\b(?! *EXC)/;
-const _BW_LIST_OUT  = /\b(?:FLW|FOLLOWING) (?:[A-Z]+ ){0,3}PROCEDURES? (?:ARE |IS )?(?:NOT AVBL|NOT AVAILABLE|UNAVBL|SUSPENDED|WITHDRAWN|U\/S|UNSERVICEABLE|OTS|OUT OF (?:SVC|SERVICE))\b/;
+const _BW_LIST_OUT  = /\b(?:FLW|FOLLOWING) ((?:[A-Z\/]+ ){0,4})PROCEDURES? (?:ARE |IS )?(?:NOT AVBL|NOT AVAILABLE|UNAVBL|SUSPENDED|WITHDRAWN|U\/S|UNSERVICEABLE|OTS|OUT OF (?:SVC|SERVICE))\b/;
 
 // F-173 (fix round 1, Exec 1 Jan 2027 "Name the approach"): the approaches of a list of approaches not
 // available, suspended or out (the verb before the list, or after a list in brackets), and one approach
@@ -2005,61 +2005,84 @@ const _BW_APCH_NAME = _BW_APCH_TYPE + '(?: ' + _BW_CAT + ')?(?: [A-Z](?![A-Z0-9\
 const _BW_ITEM      = new RegExp('\\b(' + _BW_APCH_NAME + '(?: OR ' + _BW_APCH_NAME + ')*)(?: (?:APCH|APPROACH))? ?(?:RWY|RUNWAY|RW) ?(' +
   _BW_END + '(?: ?(?:\\/|AND|,) ?' + _BW_END + '(?![\\d]))*)\\b', 'g');
 const _BW_OUT_AFTER = /\bPROC(?:EDURE)?S? (?:ARE |IS )?(?:TEMPO(?:RARILY)? )?(?:NOT AVBL|NOT AVAILABLE|UNAVBL|UNAVAILABLE|SUSPENDED|WITHDRAWN|U\/S|UNSERVICEABLE|OTS|OUT OF (?:SVC|SERVICE))\b(?! *EXC)/;
+// F-175 (fix round 2): the words before PROCEDURES say what is out. Only a list of approaches as such
+// gives "<approach> RWY nn U/S"; MISSED APPROACH, CIRCLING and CAT II / CAT III lists read otherwise.
+const _BW_LIST_APCH_WORDS = /^(?:(?:INSTRUMENT|INST|APPROACH|APPROACHES|APCH|IAP|IAC|RNAV|RNP|GNSS|GPS|ILS|LOC|VOR|NDB|DME|THE|OF) ?)*$/;
+function _bwListKind(words) {
+  const w = (words || '').trim();
+  if (/\bMISSED\b/.test(w)) return 'MISSED';
+  if (/\bCIRCLING\b/.test(w)) return 'CIRCLING';
+  if (/\bCAT[- ]?I/.test(w)) return 'CAT';
+  return _BW_LIST_APCH_WORDS.test(w) ? 'APCH' : 'OTHER';
+}
+// F-174 (fix round 2): CAT II/III not available, with UNSERVICEABLE and OUT OF SERVICE counted like U/S.
+const _BW_CAT_NA = /CAT\s*I{2,3}[^.]{0,30}(?:NOT\s+AVBL|NOT\s+AVAILABLE|\bNA\b|SUSPENDED|OTS|U\/S|UNSERVICEABLE|OUT\s+OF\s+(?:SERVICE|SVC)|NOT\s+AUTH)/;
+// A list ends with its sentence; a period before the next item's number ("1. … 2. …") does not end it.
+const _BW_LIST_STOP = /\.(?!\d)(?! *\d{1,2}\.)(?: |$)/;
 function _bwListedApproaches(text) {
   const items = [];
   // Correction (1 Jan 2027): a lettered pair ("ILS Z OR LOC Z") is two charts; an unlettered pair ("ILS OR LOC") is one.
   const lettered = h => / [A-Z](?= |$)/.test(h.replace(new RegExp(' ' + _BW_CAT, 'g'), ''));
-  const take = (m, offset) => {
+  const take = (m, offset, kind) => {
     const parts = m[1].split(' OR ');
     const halves = parts.length > 1 && parts.every(lettered) ? parts : [m[1]];
     const ends = m[2].match(new RegExp(_BW_END, 'g')).map(_bwEnd);
-    items.push({ halves, parts, ends, cat: halves.some(h => new RegExp(_BW_CAT).test(h)), start: offset + m.index, end: offset + m.index + m[0].length });
+    items.push({ kind, name: m[1], halves, parts, ends, cat: new RegExp(_BW_CAT).test(m[1]), start: offset + m.index,
+      nameEnd: offset + m.index + m[1].length, end: offset + m.index + m[0].length });
   };
   const before = _BW_LIST_OUT.exec(text);
   if (before) {
-    const from = before.index + before[0].length, seg = text.slice(from);
-    for (const m of seg.matchAll(_BW_ITEM)) if (!/^ *(?:\([^)]*\))? *: *MISSED\b/.test(seg.slice(m.index + m[0].length))) take(m, from);
+    const from = before.index + before[0].length, rest = text.slice(from), stop = rest.search(_BW_LIST_STOP);
+    const seg = stop < 0 ? rest : rest.slice(0, stop);   // fix round 2: the list ends with its sentence
+    const kind = _bwListKind(before[1]);
+    for (const m of seg.matchAll(_BW_ITEM)) if (!/^ *(?:\([^)]*\))? *: *MISSED\b/.test(seg.slice(m.index + m[0].length))) take(m, from, kind);
   }
   const after = _BW_OUT_AFTER.exec(text);
   if (after) {
     const upto = text.slice(0, after.index), from = Math.max(upto.lastIndexOf('. '), upto.lastIndexOf(';')) + 1;
+    const kind = _bwListKind(upto.slice(Math.max(upto.lastIndexOf(')') + 1, from)));
     for (const p of upto.slice(from).matchAll(/\(([^()]*)\)/g)) {
       const at = from + p.index + 1;
-      for (const m of p[1].matchAll(_BW_ITEM)) take(m, at);
+      for (const m of p[1].matchAll(_BW_ITEM)) take(m, at, kind);
     }
   }
-  // One approach alone: its chart name holds one category and a letter, or a lettered pair (any categories);
+  // One approach alone: its chart name holds one category and a letter, a lettered pair (any categories),
+  // or an unlettered pair with a category (one chart);
   // the verb follows the runway. One name with two categories alone reports CAT II/III itself (unchanged).
   for (const m of text.matchAll(_BW_ITEM)) {
     if (items.some(i => i.start <= m.index && m.index < i.end)) continue;
     const one = m[1].split(' OR ');
     const single = one.length === 1 && !/(?: AND |\/)(?:CAT )?I{1,3}\b/.test(m[1]) &&
       new RegExp('^' + _BW_APCH_TYPE + '(?: ' + _BW_CAT + ' [A-Z]| [A-Z] ' + _BW_CAT + ')$').test(m[1]);
-    if (!single && !(one.length > 1 && one.every(lettered))) continue;
-    if (_BW_APCH_VERB.test(text.slice(m.index + m[0].length).split(/[;:]|\.(?!\d)/)[0].trim())) take(m, 0);
+    const unletteredCat = one.length > 1 && !one.every(lettered) && new RegExp(_BW_CAT).test(m[1]);   // F-177 (fix round 2)
+    if (!single && !unletteredCat && !(one.length > 1 && one.every(lettered))) continue;
+    if (_BW_APCH_VERB.test(text.slice(m.index + m[0].length).split(/[;:]|\.(?!\d)/)[0].trim())) take(m, 0, 'APCH');
   }
   return items;
 }
 
 // ── R3: the navaid itself ─────────────────────────────────────────────────────────────────
 const _BW_NAV_TYPE = '(?:DVOR\\/DME|VOR\\/DME|DVORTAC|VORTAC|DVOR|VOR|TACAN|NDB|DME)';
-const _BW_NAV_STOP = /^(?:AND|OR|THE|OF|TO|NAV|FLW|DUE|FOR|AT|ON|IN|ILS|LOC|RWY|SID|STAR|IAP|ODP|AD|MIL|NEW|ALL|MAINT|FREQ|CH|IS|ARE|AZM|NOT|OUT|OTS|INOP|BTN|BY|VIA|WITH|FM|FROM|NM|DEG|APCH|PROC|REF|AIP|SFC|UNL|LTD|LIMITED|LIMITATION|DDM|IDENT|ID)$/;
-// F-172 (fix round 1): a name written in quotes, or given with its frequency or channel, is the name;
-// otherwise the name directly before the type comes first, and a word after the type only when none stands before.
+const _BW_NAV_STOP = new RegExp('^(?:AND|OR|THE|OF|TO|NAV|FLW|DUE|FOR|AT|ON|IN|ILS|LOC|RWY|SID|STAR|IAP|ODP|AD|MIL|NEW|ALL|MAINT|FREQ|CH|IS|ARE|AZM|NOT|OUT|OTS|INOP|BTN|BY|VIA|WITH|FM|FROM|NM|DEG|APCH|PROC|REF|AIP|SFC|UNL|LTD|LIMITED|LIMITATION|DDM|IDENT|ID|' +
+  // F-176 (fix round 2): helping verbs; places and equipment; work and date words are never an ident.
+  'DO|DID|HAS|HAD|MAY|CAN|WAS|NOW|BE|WILL|ARE|GET|USE|ENR|APT|TWR|RNG|ANT|ARP|FIR|ACC|APP|TMA|CTR|GND|SYS|SVC|PWR|' +
+  'WIP|EST|PERM|UFN|WEF|TIL|DLY|H24|HJ|HN|MON|TUE|WED|THU|FRI|SAT|SUN|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC)$');
+// F-176 (fix round 2, replaces the fix round 1 order): a. an ident in quotes or slashes, or with its frequency or
+// channel; b. the ident after the type; c. the ident before the type; d. none. At most 3 letters (or I-XXX).
 function _bwNavName(s, m) {
-  const after = s.slice(m.index + m[0].length);
-  // Correction (1 Jan 2027): an ident has at most 3 letters; a 4-letter word before or after the type is not one.
-  const q = after.match(/^ *['’‘`"]([A-Z0-9]{2,3})['’‘`"]/);
+  const after = s.slice(m.index + m[0].length), prior = s.slice(0, m.index);
+  const ident = w => w && !_BW_NAV_STOP.test(w) && !new RegExp('^' + _BW_NAV_TYPE + '$').test(w) && !/^\d+$/.test(w) ? w : null;
+  // a. in quotes or slashes, or with its frequency or channel
+  const q = after.match(/^ *['’‘`"]([A-Z0-9]{2,3})['’‘`"]/) || prior.match(/\/([A-Z0-9]{2,3})\/ (?:NAV )?$/);
   if (q) return q[1];
   const a = after.match(/^ +(?:IDENT? +)?\(?(I-[A-Z]{3}|[A-Z]{2,3})\)?(?=[ \/,.]|$)/);
-  const aName = a && !_BW_NAV_STOP.test(a[1]) && !new RegExp('^' + _BW_NAV_TYPE + '$').test(a[1]) ? a[1] : null;
+  const aName = a && ident(a[1]);
   if (aName && /^ *(?:\d{3}(?:\.\d+)? ?(?:MHZ|KHZ)|CH ?\d{1,3}[XY]?\b|\d{3}(?:\.\d+)?\/CH)/.test(after.slice(a[0].length))) return aName;
-  const prior = s.slice(0, m.index);
-  const b = prior.match(/\/([A-Z0-9]{2,3})\/ (?:NAV )?$/) || prior.match(/\b([A-Z0-9]{2,3}) NAV $/) ||
-            prior.match(/(?:^|[\s,(])(I-[A-Z]{3}|[A-Z]{2,3})\)? $/);
-  // The word before the type can end the date line: EST is an estimated end (never a time zone), like PERM or UFN.
-  if (b && !_BW_NAV_STOP.test(b[1]) && !/^(?:\d+|EST|PERM|UFN|WEF|TIL|DLY|DAILY|H24|HJ|HN)$/.test(b[1])) return b[1];
-  return aName;
+  // b. after the type
+  if (aName) return aName;
+  // c. before the type
+  const b = prior.match(/\b([A-Z0-9]{2,3}) NAV $/) || prior.match(/(?:^|[\s,(])(I-[A-Z]{3}|[A-Z]{2,3})\)? $/);
+  return (b && ident(b[1])) || null;   // d. none
 }
 const _bwNavCompatible = (row, named) => row === named || named.split('/').includes(row) || row.replace(/^D/, '') === named.replace(/^D/, '') ||
   named.replace(/^D/, '').split('/').includes(row.replace(/^D/, ''));
@@ -2207,15 +2230,24 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
   const clauseOf = re => clauses.find(c => re.test(c)) || '';
   const fallbackRwy = () => ils[0]?.rwy || hits[0]?.ends[0] || null;
   // F-173: a category inside a listed approach's name does not report CAT II/III not available.
-  const listed = _bwListedApproaches(text);
+  let listed = _bwListedApproaches(text);
+  // F-174 (fix round 2): only the category words inside a listed approach's own name are ignored.
   let catText = text;
-  for (const it of listed.filter(i => i.cat)) catText = catText.slice(0, it.start) + ' '.repeat(it.end - it.start) + catText.slice(it.end);
-  const catNa = NM.CAT_II_NA.test(catText);
-  if (!catNa && catText !== text) out = out.filter(r => !/CAT II\/III N\/A$/.test(r.label || ''));
+  for (const it of listed.filter(i => i.cat && i.kind !== 'CAT')) {
+    const name = catText.slice(it.start, it.nameEnd).replace(new RegExp(_BW_CAT, 'g'), w => ' '.repeat(w.length));
+    catText = catText.slice(0, it.start) + name + catText.slice(it.nameEnd);
+  }
+  const catNa = _BW_CAT_NA.test(catText);
+  if (catText !== text) {
+    const catClauses = catText.split(/;|\.(?!\d)/).filter(c => _BW_CAT_NA.test(c)).map(c => _bwClauseRunway(c));
+    const named = new Set(listed.filter(i => i.cat && i.kind !== 'CAT').flatMap(i => i.ends));
+    if (!catClauses.includes(null)) out = out.filter(r => !(/CAT II\/III N\/A$/.test(r.label || '') && named.has(r.rwy) && !catClauses.includes(r.rwy)));
+  }
   if (catText !== text && !NM.CAT_DG.test(catText) && !/\bDOWNGRADED\b/.test(catText)) out = out.filter(r => !/\bDOWNGRADED\b/.test(r.label || '') || /^ARFF|RFFS/.test(r.label));
   if (catNa && !out.some(r => /CAT II\/III N\/A$/.test(r.label || ''))) {
-    const rwy = _bwClauseRunway(clauseOf(NM.CAT_II_NA)) || fallbackRwy();
+    const rwy = _bwClauseRunway(clauseOf(_BW_CAT_NA)) || fallbackRwy();
     const name = /\bILS\b/.test(text) ? 'ILS' : 'APCH';
+    if (rwy && !NM.CAT_II_NA.test(catText)) out = out.filter(r => !(r.rwy === rwy && r.label === `${name} RWY ${rwy} PROC CHANGE`));   // F-174
     out.push(r1(rwy, rwy ? `${name} RWY ${rwy} CAT II/III N/A` : 'APCH CAT II/III N/A'));
   }
   if ((_BW_DOWNGRADE.test(catText) || NM.CAT_DG.test(catText) && /\bILS\b/.test(text)) && /\bDOWNGRADED\b/.test(catText) &&
@@ -2226,12 +2258,21 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
   }
   for (const r of out) if (/CAT II\/III N\/A$|\bDOWNGRADED\b/.test(r.label || '') && !/^ARFF|RFFS/.test(r.label)) mark(r);
 
+  // F-175: a list of CAT II or CAT III procedures: "ILS RWY nn CAT II/III N/A" for each runway.
+  for (const it of listed.filter(i => i.kind === 'CAT')) for (const end of it.ends) {
+    out = out.filter(r => !(r.rwy === end && (/PROC CHANGE$/.test(r.label || '') || r.label === `ILS RWY ${end} U/S`)));
+    out = out.filter(r => !(r.rwy === end && /CAT II\/III N\/A$/.test(r.label || '')));
+    out.push(r1(end, `ILS RWY ${end} CAT II/III N/A`));
+  }
+
   // R1 — another approach reported not available, suspended or out: "<approach> RWY nn U/S".
   const listOut = _BW_LIST_OUT.exec(text);
+  const listApch = listOut && _bwListKind(listOut[1]) === 'APCH';
+  const listEnd = listOut ? (i => i < 0 ? text.length : listOut.index + listOut[0].length + i)(text.slice(listOut.index + listOut[0].length).search(_BW_LIST_STOP)) : 0;
   for (const h of hits) {
     if (!h.name || /\bCAT I{1,3}/.test(h.name) || h.name === 'LPV') continue;
     const tail = h.after.split(/[;:]|\.(?!\d)/)[0];
-    if (!(_BW_APCH_VERB.test(tail) || (listOut && h.start > listOut.index))) continue;
+    if (!(_BW_APCH_VERB.test(tail) || (listApch && h.start > listOut.index && h.start < listEnd))) continue;
     for (const end of h.ends) {
       const label = `${h.name} RWY ${end} U/S`;
       out = out.filter(r => !(r.rwy === end && (r.label === `${h.name} RWY ${end} PROC CHANGE` || r.label === `APCH RWY ${end} PROC CHANGE` ||
@@ -2240,6 +2281,15 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
     }
   }
   // F-173: every listed approach, each half of a pair, its own line.
+  // F-175: a list of missed approach procedures: "<approach> RWY nn — MISSED APCH CHANGE", yellow.
+  for (const it of listed.filter(i => i.kind === 'MISSED')) for (const end of it.ends) {
+    const names = [it.name, ...it.parts, ...it.halves];
+    out = out.filter(r => !(r.rwy === end && (/PROC CHANGE$/.test(r.label || '') || names.some(n => r.label === `${n} RWY ${end} U/S`))));
+    const label = `${it.name} RWY ${end} — MISSED APCH CHANGE`;
+    if (!has(end, label)) out.push({ slot: changeSlot, level: 'yellow', rwy: end, label, keyRe: NM.RESTR_WORDS });
+    out = out.filter(r => r.rwy || r.label);   // the NOTAM-text line gives way to the missed approach lines
+  }
+  listed = listed.filter(i => i.kind === 'APCH');
   for (const it of listed) if (it.halves.length === 1 && it.parts.length > 1) {
     out = out.filter(r => !(it.ends.includes(r.rwy) && it.parts.some(p => r.label === `${p} RWY ${r.rwy} U/S`)));
   }
