@@ -108,7 +108,8 @@ const volcanic = r => ADV.evaluateAdvisories(JSON.parse(JSON.stringify(r))).volc
 const unesc = s => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const labels = h => [...h.matchAll(/<span class="notam-group-label">([^<]*)<\/span>/g)].map(m => unesc(m[1]));
 // S3 PR 1: an item's text under its row is drawn hidden until tapped; the .raw-nb marks are not text (test/lib/s3-main.js)
-const raws = h => [...h.matchAll(/<pre class="notam-raw-text"(?: hidden)?>([\s\S]*?)<\/pre>/g)].map(m => unesc(unNb(m[1])));
+// S3 PR 2: and the reader's texts (pre.raw-reader-text, an airport's Weather and NOTAMS: aptGroups)
+const raws = h => [...h.matchAll(/<pre class="(?:notam-raw-text"(?: hidden)?|raw-reader-text"(?: data-k="\d+")?)>([\s\S]*?)<\/pre>/g)].map(m => unesc(unNb(m[1])));
 // DEF-014 (Exec rulings): the OFP Remarks group's records and Security messages are NOTES text (span.notes-sub-body, line
 // breaks as <br>, a Security body under its span.notes-sub-header); a body after a body is separated by <br>.
 const notesBodies = h => [...h.matchAll(/(?:<span class="notes-(?:sub-header|permit-head)">([^<]*)<\/span>)?<span class="notes-sub-body">([\s\S]*?)<\/span>/g)]
@@ -126,6 +127,17 @@ function groups(h) {
   return out;
 }
 const aptRaw  = (app, icao) => run(app, `renderAptRaw(${J(icao)})`);
+// S3 PR 2 (D-TBD-3-20, Sketch 7 B): the airport card's Weather and NOTAMS are headers only ({ pop: 'W' | 'N', hidden: null });
+// as their body, the reader's content a tap on them opens (_aptRawHtml). Then the groups that open on the card.
+const popHtml = (app, icao, kind) => run(app, `_aptRawHtml(${J(icao)}, ${J(kind)})`);
+function aptGroups(app, icao) {
+  const h = aptRaw(app, icao);
+  const pops = [...h.matchAll(/<div class="notam-group"><div class="notam-group-hdr" onclick="openAptRaw\(this,'([WN])'\)" role="button"><span class="notam-group-label">([^<]*)<\/span><svg[\s\S]*?<\/svg><\/div><\/div>/g)]
+    .map(m => ({ label: unesc(m[2]), pop: m[1], hidden: null, body: popHtml(app, icao, m[1]) }));
+  return [...pops, ...groups(h)];
+}
+// the card's RAW groups and what their taps open
+const aptAll = (app, icao) => aptRaw(app, icao) + popHtml(app, icao, 'W') + popHtml(app, icao, 'N');
 const enrRaw  = app => run(app, 'renderEnrouteRaw()');
 const opsNote = (app, icao) => run(app, `renderAptOpsNotes(${J(icao)})`);
 const otherSeg = h => { const i = h.indexOf('<span class="notam-group-label">Other briefing airports</span>'); return i < 0 ? '' : h.slice(i); };
@@ -154,24 +166,26 @@ fixtureTest('TC-177-001 O-104/D64: airport RAW NOTAMs as printed, line by line; 
   for (const fx of fkFixtures()) {
     const imp = await imported(fx), r = parsed(imp);
     for (const a of imp.app.getAllAirports()) {
-      const g = groups(aptRaw(imp.app, a.icao));
+      const g = aptGroups(imp.app, a.icao);
       if (g.length) cards++;
       const n = g.find(x => x.label === 'NOTAMS'), w = g.find(x => x.label === 'Weather');   // O-157 / O-158: labels without RAW
       const ad = r.airportData[a.icao] || {};
       assert.equal(!!n, !!(ad.notamsRaw || '').trim(), `${fx.id} ${a.icao}: a NOTAMS group iff the briefing prints a block`);
       if (n) {
         withN++;
-        assert.ok(n.hidden, 'collapsed by default');
-        // S3 PR 1 (D-TBD-3-2): the block as printed, one row per NOTAM, the type headings as labels: laid end to end the
-        // drawn texts and headings give the printed block back, character for character (test/lib/s3-items.js)
-        const d = S3.drawn(n.body);
-        assert.deepEqual(S3.walk(ad.notamsRaw, d), { ok: true }, `${fx.id} ${a.icao}: the block exactly as printed`);
+        // S3 PR 2 (D-TBD-3-20): nothing opens on the card, a tap on the header opens the reader (was: collapsed)
+        assert.equal(n.pop, 'N', 'a header only, it opens the reader');
+        // S3 PR 1 (D-TBD-3-2): the block as printed, one text per NOTAM; S3 PR 2: in the reader, without the type
+        // headings: laid end to end the drawn texts give the printed block back, character for character, the printed
+        // type heading lines aside (test/lib/s3-items.js)
+        const d = S3.drawn(n.body), wk = S3.walk(ad.notamsRaw, d, { noHeads: true });
+        assert.equal(wk.ok, true, `${fx.id} ${a.icao}: the block exactly as printed, type headings aside`);
         if (lineChecked < 2 && ad.notamsRaw.split('\n').length >= 20) {
           // line by line: every printed line and its indentation kept, nothing reflowed (D54); the centred type
           // headings are the labels
           assert.deepEqual(d.filter(x => x.text !== undefined).map(x => x.text).join('').split('\n').filter(l => l.trim()),
             ad.notamsRaw.split('\n').filter(l => l.trim() && !S3.NR._fkTypeHeading(l)));
-          assert.ok(ad.notamsRaw.split('\n').some(l => /^\s{10,}\S/.test(l)) && d.some(x => x.head), 'a centred type heading is kept, as a label');
+          assert.ok(ad.notamsRaw.split('\n').some(l => /^\s{10,}\S/.test(l)) && wk.heads > 0 && !d.some(x => x.head), 'a centred type heading is printed; the reader leaves it out (S3 PR 2)');
           lineChecked++;
         }
       }
@@ -194,7 +208,7 @@ fixtureTest('TC-177-002 D65 (amended for display, D-TBD-3-6): RAW weather printe
   for (const fx of fkFixtures()) {
     const imp = await imported(fx), r = parsed(imp);
     for (const a of imp.app.getAllAirports()) {
-      const w = groups(aptRaw(imp.app, a.icao)).find(x => x.label === 'Weather');   // O-157
+      const w = aptGroups(imp.app, a.icao).find(x => x.label === 'Weather');   // O-157; S3 PR 2: in the reader
       const raw = r.airportData[a.icao].weatherRaw;
       const heads = raw.split('\n').map(l => l.trim()).filter(l => /^(TAF|METAR|ATIS)$/.test(l));
       const order = { TAF: 0, METAR: 1, ATIS: 2 };
@@ -278,7 +292,7 @@ fixtureTest('TC-177-004 D71/O-131: 3 FIR-keyed Company items, each in its own "C
         groupsN++;
       } else assert.ok(!next || next.label !== 'Company NOTAMs', `${fx.id} ${b.code}: NEGATIVE no Company group without Company items`);
       n += co.length;
-      co.forEach(i => imp.app.getAllAirports().forEach(a => assert.ok(!aptRaw(imp.app, a.icao).includes(i.text.split('\n')[0] + '\n' + (i.text.split('\n')[1] || '')))));
+      co.forEach(i => imp.app.getAllAirports().forEach(a => assert.ok(!aptAll(imp.app, a.icao).includes(i.text.split('\n')[0] + '\n' + (i.text.split('\n')[1] || '')))));
     });
     // every "Company NOTAMs" group follows a FIR group
     g.forEach((x, k) => { if (x.label === 'Company NOTAMs') assert.ok(k > 0 && /^FIR \S+ NOTAMs$/.test(g[k - 1].label)); });
@@ -390,7 +404,7 @@ fixtureTest('TC-177-006 O-111: one "Other briefing airports" group; 167 airports
 fixtureTest('TC-177-010 O-107: after reload the RAW groups come from the stored PDF, identical; not in the save', async () => {
   for (const fx of [fkBy(/EBLG-KORD/), fkBy(/OMAA-VHHH/)]) {
     const imp = await imported(fx);
-    const before = { enr: enrRaw(imp.app), apts: imp.app.getAllAirports().map(a => aptRaw(imp.app, a.icao)) };
+    const before = { enr: enrRaw(imp.app), apts: imp.app.getAllAirports().map(a => aptAll(imp.app, a.icao)) };   // S3 PR 2: and what a tap opens
     const save = imp.app.sandbox.localStorage.getItem('rp_flights');
     // the RAW text is never saved (O-107): no RAW block of the package is in storage
     const r = parsed(imp);
@@ -403,7 +417,7 @@ fixtureTest('TC-177-010 O-107: after reload the RAW groups come from the stored 
     for (const a of Object.values(r.airportData).filter(x => x.weatherRaw.length > 200)) assert.ok(!save.includes(J(a.weatherRaw).slice(1, -1)), 'weatherRaw not saved');
     const app = await reopened(fx, imp);
     assert.equal(enrRaw(app), before.enr, `${fx.id}: Enroute RAW groups identical after reload`);
-    assert.deepEqual(plain(app.getAllAirports().map(a => aptRaw(app, a.icao))), plain(before.apts), `${fx.id}: card RAW groups identical`);
+    assert.deepEqual(plain(app.getAllAirports().map(a => aptAll(app, a.icao))), plain(before.apts), `${fx.id}: card RAW groups identical`);
     // nothing else changed by the re-derive: the state is the saved state
     const st = plain(app.S), st0 = plain(imp.S);
     for (const k of Object.keys(st0)) if (!['rawOFP', 'activePhase'].includes(k)) assert.equal(J(st[k]), J(st0[k]), `${fx.id}: S.${k} after reload`);
@@ -436,8 +450,8 @@ fixtureTest('TC-177-011 O-107 missing PDF: "RAW not available – re-import the 
   assert.ok(enr.every(g => raws(g.body).length === 1 && raws(g.body)[0] === MSG || /toggleNotamItem/.test(g.body)), 'each group says so');
   assert.ok(raws(otherSeg(enrRaw(app))).every(t => t === MSG));
   for (const a of app.getAllAirports()) {
-    const g = groups(aptRaw(app, a.icao));
-    assert.ok(g.length >= 2 && g.filter(x => x.label !== 'Remarks Weather').every(x => raws(x.body)[0] === MSG), a.icao);
+    const g = aptGroups(app, a.icao);   // S3 PR 2: the Weather and NOTAMS readers say it (D-TBD-3-20)
+    assert.ok(g.length >= 2 && g.filter(x => x.label !== 'Remarks Weather').every(x => raws(x.body).length === 1 && raws(x.body)[0] === MSG), a.icao);
     const st = run(app, `(function(){const a=getAllAirports().find(x=>x.icao===${J(a.icao)});const d=airportData[a.icao];return evalAirport(a.icao,a.eta,d.notams,d.weather,a.wxWindow,a.role,S.acftType).color})()`);
     const st0 = run(imp.app, `(function(){const a=getAllAirports().find(x=>x.icao===${J(a.icao)});const d=airportData[a.icao];return evalAirport(a.icao,a.eta,d.notams,d.weather,a.wxWindow,a.role,S.acftType).color})()`);
     assert.equal(st, st0, `${a.icao}: the card is still evaluated from the saved NOTAMs and weather`);
@@ -460,7 +474,7 @@ fixtureTest('TC-177-011 O-107 missing PDF: "RAW not available – re-import the 
   assert.ok(app.renderEnroutePhase().includes(`<pre class="notam-raw-text">${MSG}</pre>`), 'the RAW groups keep the message');
   // NEGATIVE: with the PDF, no such text and no combined group (never both)
   const ok = await reopened(fx, imp);
-  assert.ok(!enrRaw(ok).includes('RAW not available') && !aptRaw(ok, ok.S.destIcao).includes('RAW not available'));
+  assert.ok(!enrRaw(ok).includes('RAW not available') && !aptAll(ok, ok.S.destIcao).includes('RAW not available'));
   assert.equal(firGroup(ok.renderEnroutePhase()), null, 'RAW rebuilt: the combined group is not shown');
   // NEGATIVE D95: pasted FlightKeys text has no RAW group and no message
   const p = loadApp();
@@ -650,7 +664,7 @@ fixtureTest('TC-177-026 remarks weather feeds D-EVAL; both sources expandable; E
   run(imp.app, 'var __rw = airportData.PWAK.remarksWeather; delete airportData.PWAK.remarksWeather');
   assert.deepEqual(plain(evalOf(imp.app, 'PWAK')), withRw, 'E-WINS controlling: the remarks TAF changes nothing');
   run(imp.app, 'airportData.PWAK.remarksWeather = __rw');
-  const g = groups(aptRaw(imp.app, 'PWAK'));
+  const g = aptGroups(imp.app, 'PWAK');   // S3 PR 2: Weather opens the reader, Remarks Weather opens on the card
   assert.deepEqual(g.map(x => x.label), ['Weather', 'NOTAMS', 'Remarks Weather'].filter(l => l !== 'NOTAMS' || imp.S.rawIndex.apt.PWAK.includes('N')), 'both weather sources expandable (O-157 / O-158: Weather before NOTAMS)');
   assert.deepEqual(raws(g.find(x => x.label === 'Remarks Weather').body), [pw.remarksWeather[0].source + '\n' + pw.remarksWeather[0].text]);
   // synthetic: a card airport (not E-WINS) with open briefing weather; a remarks TAF below minima turns it red
@@ -787,7 +801,7 @@ fixtureTest('TC-177-034 esc() on every RAW and remark text (synthetic markup)', 
     S.ddgItems = [{ code: '21-00-00', desc: 'synthetic', tlr: 'landing', type: 'MEL', notes: [{ text: X + '\\n' + X, indent: 1 }] }];
   })()`);
   const all = [enrRaw(imp.app), imp.app.renderEnroutePhase(), imp.app.renderPreflightPhase(), run(imp.app, 'renderDescentPhase()'), run(imp.app, 'renderNotesSection()'),
-    ...imp.app.getAllAirports().map(a => aptRaw(imp.app, a.icao) + opsNote(imp.app, a.icao)),
+    ...imp.app.getAllAirports().map(a => aptAll(imp.app, a.icao) + opsNote(imp.app, a.icao)),   // S3 PR 2: and the readers
     run(imp.app, 'S.descentAirport = S.destIcao; renderDescentAirportSummary()')].join('\n');
   assert.ok(!all.includes('<img'), 'no markup from the data');
   const n = (all.match(/&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;&amp;/g) || []).length;

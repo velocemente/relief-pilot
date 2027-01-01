@@ -435,13 +435,13 @@ fixtureTest('TC-179-050 O-157 / O-158: airport cards show "Weather" then "NOTAMS
       both++;
       // content unchanged: the text of both groups is the briefing's, as printed. S3 PR 1: the Weather group as its
       // sub-blocks (ATIS, METAR, TAF, D-TBD-3-6), the NOTAMS group as one row per NOTAM (D-TBD-3-2); each, end to end,
-      // the printed block (test/lib/s3-items.js)
-      const v = views.apt[a.icao], h = run(app, `renderAptRaw(${J(a.icao)})`);
-      const g = h.split('<div class="notam-group">').slice(1);
-      const wx = S3.drawn(g[0]), wp = S3.wxParts(v.weather);
+      // the printed block (test/lib/s3-items.js). S3 PR 2 (D-TBD-3-20): both are shown in the reader a tap on their
+      // header opens (_aptRawHtml), the NOTAMS without the type headings (test/unit/s3-popout-link.test.js)
+      const v = views.apt[a.icao], pop = kind => run(app, `_aptRawHtml(${J(a.icao)}, ${J(kind)})`);
+      const wx = S3.drawn(pop('W')), wp = S3.wxParts(v.weather);
       assert.deepEqual(wx.filter(x => x.head).map(x => x.head), ['ATIS', 'METAR', 'TAF'], `${fx.id} ${a.icao}: Weather first`);
       assert.deepEqual(wx.filter(x => x.text !== undefined).map(x => x.text).sort(), wp.map(p => p.body).sort(), `${fx.id} ${a.icao}: Weather text`);
-      assert.deepEqual(S3.walk(v.notams, S3.drawn(g[1])), { ok: true }, `${fx.id} ${a.icao}: then NOTAMS text`);
+      assert.equal(S3.walk(v.notams, S3.drawn(pop('N')), { noHeads: true }).ok, true, `${fx.id} ${a.icao}: then NOTAMS text`);
     }
     // the Enroute RAW groups keep their labels
     const e = lab(run(app, 'renderEnrouteRaw()'));

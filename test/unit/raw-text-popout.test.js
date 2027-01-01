@@ -16,6 +16,10 @@
  *   6  closing: Done, a tap outside, another flight, an import; a redraw of the same flight leaves it open
  *      (a revised OFP: test/unit/ofp-revision.test.js)
  *   7  the look: the OFP Alerts sheet's classes, the grey box, the margins; the reader text's style
+ * S3 PR 2 (D-TBD-3-20, D-TBD-3-4; Sketch 7 B, Sketch 4): an airport card's Weather and NOTAMS are no printed text on the
+ * card: their header opens the reader on the whole group (3a, was "Read all"); the printed text in place used in 2, 4
+ * and 8 is the Remarks Weather block (still on the card). 3b: "Show in NOTAMS list" under an evaluated row's text, and
+ * "Back to row".
  */
 const test   = require('node:test');
 const assert = require('node:assert/strict');
@@ -66,7 +70,7 @@ class El {
       else if (m[1]) {
         const e = new El(this.page, m[1], Object.fromEntries([...m[2].matchAll(/([^\s=]+)(?:="([^"]*)")?/g)].map(a => [a[1], a[2] || ''])));
         top.append(e);
-        if (!m[3] && !/^(br|input|hr|img)$/i.test(m[1])) stack.push(e);
+        if (!m[3] && !/^(br|wbr|input|hr|img)$/i.test(m[1])) stack.push(e);
       } else top.append(new Text(dec(m[0])));
     }
     assert.equal(stack.length, 1, 'balanced markup');
@@ -97,7 +101,7 @@ function page(app, width) {
   p.note = (target, name) => p.seen.forEach(o => { if (o.on.has(target) && o.on.get(target).attributeFilter.includes(name)) o.q.push({ target }); });
   app.sandbox.MutationObserver = class { constructor() { this.on = new Map(); this.q = []; p.seen.push(this); } observe(t, o) { this.on.set(t, o); } takeRecords() { return this.q.splice(0); } disconnect() { this.on.clear(); } };
   const root = new El(p, 'body');
-  for (const id of ['airportGrid', 'noteBody', 'emptyAirports', 'rawTextOverlay', 'rawTextTitle', 'rawTextBox', 'rawTextBody']) { p.els[id] = new El(p, 'div', { id }); root.append(p.els[id]); }
+  for (const id of ['airportGrid', 'noteBody', 'emptyAirports', 'rawTextOverlay', 'rawTextBack', 'rawTextTitle', 'rawTextBox', 'rawTextBody']) { p.els[id] = new El(p, 'div', { id }); root.append(p.els[id]); }
   // the text box in place, as measured in a browser: the window less 82 px on the airport card, less 74 up to 440 px
   p.room = el => (el.matches('.notam-raw-text') ? p.width - (p.width > 440 ? 82 : 74) - 2 * boxPad() : p.width - 74);
   p.rect = el => {
@@ -166,7 +170,8 @@ const setup = (o, w) => { const app = flight(o), p = drawn(app, w); p.app = app;
 test('S2b PR 4 criterion 1: every kind of printed text opens at 320, 375 and 390 px with its title and its text, character for character; no value reaches the page unescaped', () => {
   for (const w of [320, 375, 390]) {
     const fk = setup({}, w), nb = setup({ flightkeys: false }, w);
-    const kinds = [[fk, 'airportGrid', 'XBBB · Weather'], [fk, 'airportGrid', 'XBBB · NOTAMS'], [fk, 'airportGrid', 'XBBB · Remarks Weather'], [fk, 'noteBody', 'FIR XFIR NOTAMs'],
+    // S3 PR 2 (D-TBD-3-20): an airport's Weather and NOTAMS are not printed text on the card (their header opens them: 3a)
+    const kinds = [[fk, 'airportGrid', 'XBBB · Remarks Weather'], [fk, 'noteBody', 'FIR XFIR NOTAMs'],
       [fk, 'noteBody', 'Company NOTAMs'], [fk, 'noteBody', 'FIR XFIR Hazards'], [fk, 'noteBody', 'XDDD'], [nb, 'noteBody', 'FIR Company NOTAMs'], [nb, 'noteBody', 'Waypoint Company NOTAMs']];
     for (const f of [fk, nb]) {   // the single NOTAMs, SID and STAR: titled with the airport and the row's own label
       const rows = f.p.texts('airportGrid').filter(e => e.previousElementSibling && e.previousElementSibling.matches('.notam-item-hdr'));
@@ -178,7 +183,7 @@ test('S2b PR 4 criterion 1: every kind of printed text opens at 320, 375 and 390
     // F-158 PR 2 (NOTAM v1.15.0): per format 7 rows, not 4: RWY 09/27 CLSD has a row under each runway at both airports
     // (point 1), and the STAR NOTAM's "RNAV 1" is read as runway 01, so it also has a row under RWY 01 (module gap,
     // reported to the Exec as X-Q4; in no fixture). Every one of them opens its own title and the NOTAM's text.
-    assert.equal(kinds.length, 9 + 14);
+    assert.equal(kinds.length, 7 + 14);
     for (const [{ app, p }, where, title] of kinds) {
       const hits = find(p, where, title);
       assert.ok(hits.length >= 1, `${title} at ${w}`);
@@ -201,7 +206,8 @@ test('S2b PR 4 criterion 1: every kind of printed text opens at 320, 375 and 390
 });
 
 test('S2b PR 4 criterion 2: the text decides: positive a line that does not fit in place opens; negative a text whose lines all fit does not', () => {
-  const opens = (w, n) => { const { app, p } = setup({}, w); run(app, `_rawViews.apt.XBBB.weather = ${JSON.stringify('A\n' + line(n) + '   \nB')}`); run(app, 'buildAirportCards()');
+  // S3 PR 2: the Remarks Weather block (an airport's Weather is no longer printed on the card, D-TBD-3-20)
+  const opens = (w, n) => { const { app, p } = setup({}, w); run(app, `airportData.XBBB.remarksWeather = [{ text: ${JSON.stringify('A\n' + line(n) + '   \nB')} }]`); run(app, 'buildAirportCards()');
     const el = p.texts('airportGrid').find(e => e.textContent.startsWith('A\n')); p.tap(el); return p.open(); };
   // per width: the longest line that fits in place, and one character more
   for (const [w, n] of [[320, 25], [375, 32], [390, 33], [744, 71], [820, 80]]) {
@@ -235,60 +241,172 @@ test('S3 PR 1 criterion 5: the reader text is 15 px at every width: no size is s
   assert.ok(p.open()); assert.equal(p.els.rawTextBody.textContent, el.textContent);
 });
 
-// ── "Read all" (S3 PR 1, D-TBD-3-2, PM reading: it always opens, with every item of the group) ──
-const fkN = (icao, id, body) => `${icao} ${id}   2026-Mar-09 09:00 - 2026-Mar-09 10:00\nCREATED:2026-Mar-01 01:23   FL: SFC - UNL\n${body}\n\n`;
+// ── 3a: the airport card's Weather and NOTAMS open the reader (S3 PR 2, D-TBD-3-20, Sketch 7 B; was "Read all" on the
+// card, S3 PR 1). "Read all" stays on the Enroute FIR and Company groups (test/unit/display-5f.test.js, s3-reader). ──
+const fkN = (icao, id, body, win = '2026-Mar-09 09:00 - 2026-Mar-09 10:00') => `${icao} ${id}   ${win}\nCREATED:2026-Mar-01 01:23   FL: SFC - UNL\n${body}\n\n`;
 const HEAD = n => `${' '.repeat(30)}${n}\n`;
 const ITEMS = HEAD('RUNWAY') + fkN('XBBB', 'A0301/26', 'RWY 09 CLSD <WIP> & "Q"') + fkN('XBBB', 'A0302/26', 'RWY 27 CLSD')
   + HEAD('TAXIWAY') + fkN('XBBB', 'A0303/26', 'TWY B CLSD ' + 'ABCDE FGHI '.repeat(8));
 const WX = `${' '.repeat(38)}TAF\nTAF XBBB 090900Z <X> & "Q"\n${' '.repeat(37)}METAR\nMETAR XBBB 090850Z\n${' '.repeat(38)}ATIS\nXBBB ATIS B\n`;
-function readAll(w = 375) {
-  const app = flight(), p = page(app, w); p.app = app;
-  app.sandbox.__t = { n: ITEMS, w: WX };
-  run(app, "_rawViews.apt.XBBB = { notams: __t.n, weather: __t.w, notamItems: _rawItems(__t.n), weatherParts: _rawWxParts(__t.w) }");
+// o.notams: XBBB's printed NOTAMs (default ITEMS); o.evaluated: its NOTAM text as evaluated (default: as before)
+function aptPop(w = 375, o = {}) {
+  const app = flight(o), p = page(app, w); p.app = app;
+  app.sandbox.__t = { n: o.notams || ITEMS, w: WX, e: o.evaluated };
+  if (!o.missing) run(app, "_rawViews.apt.XBBB = { notams: __t.n, weather: __t.w, notamItems: _rawItems(__t.n), weatherParts: _rawWxParts(__t.w) }");
+  if (o.evaluated) run(app, 'airportData.XBBB.notams = __t.e');
   app.S.activePhase = 'enroute'; app.renderNote(); run(app, 'buildAirportCards()');
-  const btns = p.els.airportGrid.querySelectorAll('button.raw-read-all');
-  const of = lbl => btns.find(b => b.closest('.notam-group-hdr').querySelector('.notam-group-label').textContent.trim() === lbl);
-  return { app, p, btns, of, press: b => { app.sandbox.__b = b; run(app, 'openRawGroup(__b)'); } };
+  const card = () => p.els.airportGrid.querySelectorAll('.apt-card').find(c => c.id === 'apc-XBBB');
+  const hdr = lbl => card().querySelectorAll('.notam-group-hdr').find(h => h.querySelector('.notam-group-label').textContent.trim() === lbl);
+  // a tap on a header or a link: its own onclick, as the browser runs it
+  const press = el => { app.sandbox.__el = el; run(app, el.getAttribute('onclick').replace('this', '__el')); };
+  return { app, p, card, hdr, press };
 }
-test('S3 PR 1 Read all: positive every item of the group, printed order, a type heading as a label, the text as printed and escaped, rows open or not; negative nothing but the button opens it, and a text with no items has none', () => {
+const shownOf = p => p.shown().map(e => [e.className, e.textContent]);
+test('S3 PR 2 3a (D-TBD-3-20): positive one tap on an airport\'s NOTAMS or Weather opens the reader on the whole group, titled, printed order, the NOTAMs without type headings, the weather ATIS, METAR, TAF, escaped; Done or a tap outside leaves the card as it was; negative the card draws no rows, text or Read all for them', () => {
   for (const w of [320, 820]) {
-    const { app, p, btns, of, press } = readAll(w);
-    // one button, on the NOTAMS group: the NOTAM groups have items (Weather's sub-blocks are not items; Remarks Weather
-    // keeps its single block)
-    assert.deepEqual(btns.map(b => b.closest('.notam-group-hdr').querySelector('.notam-group-label').textContent.trim()), ['NOTAMS']);
-    assert.ok(btns.every(b => b.textContent === 'Read all'));
-    press(of('NOTAMS'));
-    assert.ok(p.open()); assert.equal(p.title(), 'XBBB · NOTAMS');
-    const shown = p.shown().map(e => [e.tagName, e.className, e.textContent]);
-    assert.deepEqual(shown.map(x => x[1]), ['raw-sub-label', 'raw-reader-text', 'raw-reader-text', 'raw-sub-label', 'raw-reader-text']);
-    assert.deepEqual(shown.filter(x => x[0] === 'SPAN').map(x => x[2]), ['RUNWAY', 'TAXIWAY']);
-    const items = shown.filter(x => x[0] === 'PRE').map(x => x[2]);
-    assert.equal(items.length, 3); ['A0301/26', 'A0302/26', 'A0303/26'].forEach((id, k) => assert.ok(items[k].startsWith(`XBBB ${id}`), id));
-    assert.ok(items[0].includes('RWY 09 CLSD <WIP> & "Q"'), 'printed characters as printed');
-    // escaped: the markup holds the entities, and no element came from the text
-    const pre = p.shown()[1];
-    assert.ok(pre.innerHTML.includes('&lt;WIP&gt; &amp; "Q"'));
-    assert.ok(pre.all().every(e => e.matches('span.raw-nb')));
-    run(app, 'closeRawText()');
-    // the weather group on the card: ATIS, METAR, TAF, each its own box under its label (D-TBD-3-6)
-    const wx = p.els.airportGrid.querySelectorAll('.notam-group').find(g => g.querySelector('.notam-group-label').textContent.trim() === 'Weather');
-    assert.deepEqual(wx.querySelectorAll('.raw-sub-label, pre.notam-raw-text').map(e => e.textContent),
-      ['ATIS', 'XBBB ATIS B\n', 'METAR', 'METAR XBBB 090850Z\n', 'TAF', 'TAF XBBB 090900Z <X> & "Q"\n']);
-    // negative: a tap on the group's header or on a row's header opens nothing
-    p.tap(of('NOTAMS').closest('.notam-group-hdr')); assert.equal(p.open(), false, 'the group header');
-    p.tap(p.els.airportGrid.querySelector('.notam-item-hdr')); assert.equal(p.open(), false, 'a row');
+    const { app, p, card, hdr, press } = aptPop(w);
+    for (const lbl of ['Weather', 'NOTAMS']) {
+      assert.ok(hdr(lbl), `${lbl}: its header`);
+      assert.equal(hdr(lbl).nextElementSibling, null, `${lbl}: no rows or text on the card`);
+    }
+    assert.equal(card().querySelectorAll('button.raw-read-all').length, 0, 'no Read all on the card');
+    const before = state(app, p);
+    press(hdr('NOTAMS'));
+    assert.ok(p.open()); assert.equal(p.title(), 'XBBB \u00b7 NOTAMS');
+    const shown = shownOf(p);
+    assert.deepEqual(shown.map(x => x[0]), ['raw-reader-text', 'raw-reader-text', 'raw-reader-text'], 'one text per NOTAM, no type heading labels');
+    ['A0301/26', 'A0302/26', 'A0303/26'].forEach((id, k) => assert.ok(shown[k][1].startsWith(`XBBB ${id}`), `${id}: printed order`));
+    assert.equal(shown.map(x => x[1]).join(''), ITEMS.replace(HEAD('RUNWAY'), '').replace(HEAD('TAXIWAY'), ''), 'end to end the printed text, the type heading lines aside');
+    assert.ok(p.shown()[0].innerHTML.includes('&lt;WIP&gt; &amp; "Q"'), 'escaped');
+    assert.ok(p.shown().every(e => e.all().every(x => x.matches('span.raw-nb'))), 'no element from the text');
+    assert.equal(p.els.rawTextBack.hasAttribute('hidden'), true, 'no Back to row');
+    assert.ok(!p.shown().some(e => e.classList.contains('raw-reader-mark')), 'nothing outlined');
+    run(app, 'closeRawText()'); assert.equal(p.open(), false); assert.equal(state(app, p), before, 'Done: the card as it was');
+    press(hdr('Weather'));
+    assert.equal(p.title(), 'XBBB \u00b7 Weather');
+    assert.deepEqual(shownOf(p), [['raw-sub-label', 'ATIS'], ['raw-reader-text', 'XBBB ATIS B\n'], ['raw-sub-label', 'METAR'], ['raw-reader-text', 'METAR XBBB 090850Z\n'],
+      ['raw-sub-label', 'TAF'], ['raw-reader-text', 'TAF XBBB 090900Z <X> & "Q"\n']]);
+    app.sandbox.__e = { target: p.els.rawTextOverlay }; run(app, 'closeRawText(__e)');
+    assert.equal(p.open(), false, 'a tap outside'); assert.equal(state(app, p), before, 'the card as it was');
+    // negative: the page's tap on a printed text is not the header's
+    p.tap(hdr('NOTAMS')); assert.equal(p.open(), false);
   }
-  // negative: RAW not available: no Read all
-  const app = flight({ missing: true }), p = drawn(app, 375);
-  assert.equal(p.els.airportGrid.querySelectorAll('button.raw-read-all').length, 0);
+  // the PDF missing: the reader says so, and nothing else
+  const m = aptPop(375, { missing: true });
+  for (const lbl of ['NOTAMS', 'Weather']) {
+    m.press(m.hdr(lbl));
+    assert.deepEqual(shownOf(m.p), [['raw-reader-text', 'RAW not available \u2013 re-import the package']], lbl);
+    run(m.app, 'closeRawText()');
+  }
+  // negative: a text the cut cannot read (the "no active NOTAMs" box): whole
+  const box = aptPop(375, { notams: 'NO ACTIVE NOTAMS SYNTHETIC <B>\n' });
+  box.press(box.hdr('NOTAMS'));
+  assert.deepEqual(shownOf(box.p), [['raw-reader-text', 'NO ACTIVE NOTAMS SYNTHETIC <B>\n']]);
+});
+
+// ── 3b: "Show in NOTAMS list" under an evaluated row's text, and "Back to row" (S3 PR 2, D-TBD-3-4, Sketch 4) ──
+// SYNTHETIC: XBBB's printed NOTAMs, evaluated as printed; RWY 09/27 CLSD gives a row under each runway; one ID printed
+// twice (D43, two texts); a NOTAM evaluated but not in the printed text (no link).
+const WIDE = '2026-Mar-01 00:00 - 2026-Mar-31 23:59';
+const PRINTED = HEAD('RUNWAY') + fkN('XBBB', 'A0601/26', 'RWY 09/27 CLSD <WIP> & "Q"', WIDE) + fkN('XBBB', 'A0605/26', 'RWY 09 ILS U/S SYNTHETIC', WIDE)
+  + HEAD('TAXIWAY') + fkN('XBBB', 'A0602/26', 'TWY B CLSD', WIDE) + fkN('XBBB', 'A0605/26', 'RWY 27 ILS U/S SYNTHETIC', WIDE);
+const NOT_PRINTED = fkN('XBBB', 'A0609/26', 'RWY 09 PAPI U/S SYNTHETIC', WIDE);
+const links = f => f.card().querySelectorAll('button.raw-row-link');
+const rowOf = el => el.closest('.notam-item');
+const labelOf = row => row.querySelector('.notam-item-label').textContent.trim();
+test('S3 PR 2 3b (D-TBD-3-4): positive each row whose text is a printed item links to that item (the copy of an ID printed twice whose text it is; every row of one NOTAM to the same item): the reader on it, outlined, "‹ Back to row"; negative a row whose text is printed nowhere, a NavBlue card and a missing PDF have none; the tap toggles nothing', () => {
+  for (const w of [320, 820]) {
+    const { app, p, card, press } = aptPop(w, { notams: PRINTED, evaluated: PRINTED + NOT_PRINTED });
+    const rows = card().querySelectorAll('.notam-item').filter(r => r.children[1] && r.children[1].matches('pre.notam-raw-text'));
+    assert.ok(rows.length >= 5, `premise: the evaluated rows (${rows.length})`);
+    const printedTexts = run(app, '_rawViews.apt.XBBB.notamItems.map(x => _rawViews.apt.XBBB.notams.slice(x.at, x.end))');
+    const byRow = new Map();
+    for (const r of rows) {
+      const pre = r.children[1], link = r.children[2];
+      const mine = printedTexts.map((t, k) => ({ t, k })).filter(x => x.t.trim() === pre.textContent.trim());
+      if (pre.textContent.includes('PAPI')) { assert.equal(link, undefined, 'negative: a row whose text is in no printed item: no link'); continue; }
+      assert.equal(mine.length, 1, 'premise: its text is one printed item');
+      assert.ok(link && link.matches('button.raw-row-link'), `${labelOf(r)}: a link under its text`);
+      assert.equal(link.textContent, 'Show in NOTAMS list \u203a');
+      assert.match(link.getAttribute('onclick'), new RegExp(`^openRawRowItem\\(this,${mine[0].k}\\)$`), 'to the item whose text is the row\'s');
+      byRow.set(r, mine[0].k);
+    }
+    const ks = [...byRow.values()];
+    assert.ok(ks.filter(k => printedTexts[k].includes('09/27 CLSD')).length >= 2, 'RWY 09/27 CLSD: a row under each runway, each to the same item');
+    const twice = printedTexts.map((t, k) => ({ t, k })).filter(x => / A0605\/26 /.test(x.t)).map(x => x.k);
+    assert.equal(twice.length, 2, 'premise: A0605/26 printed twice, two items (D43)');
+    // the module gives the ID one row (its first copy's text, as on the L15 package): it links to that copy, never the other
+    const linked = twice.filter(k => ks.includes(k));
+    assert.equal(linked.length, 1, 'one copy linked');
+    assert.ok(printedTexts[linked[0]].includes('RWY 09 ILS U/S'), 'the copy whose text is the row\'s');
+    // the tap: the reader on the item, outlined, Back to row; the row and the card unchanged
+    for (const [r, k] of byRow) {
+      const link = r.children[2], before = state(app, p);
+      p.tap(link); assert.equal(p.open(), false, 'the page\'s tap on a printed text is not the link\'s');
+      let top = 100; const rect = p.rect; p.rect = el => (el === r ? { top, width: 0 } : rect(el));
+      p.els.airportGrid.scrollTop = 40;
+      press(link);
+      assert.ok(p.open()); assert.equal(p.title(), 'XBBB \u00b7 NOTAMS');
+      const marked = p.shown().filter(e => e.classList.contains('raw-reader-mark'));
+      assert.equal(marked.length, 1, 'one item outlined');
+      assert.equal(marked[0].getAttribute('data-k'), String(k));
+      assert.equal(marked[0].textContent.trim(), r.children[1].textContent.trim(), 'the item is the row\'s text');
+      assert.equal(p.els.rawTextBack.hasAttribute('hidden'), false, '"‹ Back to row" shown');
+      assert.equal(p.shown().length, 4, 'the whole list, the other items above and below');
+      assert.equal(state(app, p), before, 'the row not toggled, nothing on the card changed');
+      // Back to row (its onclick is closeRawText(), the look test): the row where it was; it moved 30 px meanwhile: scrolled by 30
+      top = 130; run(app, 'closeRawText()');
+      assert.equal(p.open(), false); assert.equal(p.els.rawTextBack.hasAttribute('hidden'), true);
+      assert.equal(p.els.airportGrid.scrollTop, 70, 'the row back at the same place');
+      // Done and a tap outside: the same; a row that did not move: no scroll
+      press(link); run(app, 'closeRawText()'); assert.equal(p.els.airportGrid.scrollTop, 70, 'Done: not moved, not scrolled');
+      press(link); app.sandbox.__e = { target: p.els.rawTextOverlay }; run(app, 'closeRawText(__e)');
+      assert.equal(p.open(), false); assert.equal(p.els.airportGrid.scrollTop, 70);
+      assert.equal(state(app, p), before, 'the card as it was');
+      p.rect = rect;
+    }
+    // the link shows and hides with the row's text (the style sheet)
+    assert.match(HTML, /\n\.notam-raw-text\[hidden\] \+ \.raw-row-link \{ display: none; \}/);
+    assert.match(HTML, /\n\.raw-row-link, \.raw-back \{\s*display: block; background: none; border: none; color: var\(--tint\); font-size: 15px; font-family: inherit;\s*min-height: 44px;/, 'the link colour, a 44 px target');
+  }
+  // negative: no printed list, no link
+  const none = o => { const f = aptPop(375, { notams: PRINTED, evaluated: PRINTED, ...o }); return links(f).length; };
+  assert.ok(none({}) >= 4, 'premise');
+  assert.equal(none({ missing: true }), 0, 'the PDF missing');
+  const nb = setup({ flightkeys: false }, 375);
+  assert.equal(nb.p.els.airportGrid.querySelectorAll('button.raw-row-link').length, 0, 'NavBlue');
+});
+
+test('S3 PR 2 3b (D-TBD-3-4, rule 6): the link\'s tap on a pending card marks nothing as seen and is not the crew\'s tap on the row: the card\'s next tap still closes the alert\'s text', () => {
+  const app = flight(), p = page(app, 375); p.app = app;
+  const LATE = fkN('XBBB', 'A0701/26', 'RWY 09/27 CLSD LATE SYNTHETIC', '2026-Mar-09 15:30 - 2026-Mar-09 16:30');
+  app.sandbox.__t = { n: PRINTED + LATE };
+  run(app, "_rawViews.apt.XBBB = { notams: __t.n, weather: '', notamItems: _rawItems(__t.n), weatherParts: null }; airportData.XBBB.notams = __t.n");
+  app.S.activePhase = 'enroute'; app.renderNote(); run(app, "switchFlightTab('airports'); buildAirportCards()");
+  p.els.editInput = { value: '1100', maxLength: 0, focus() {}, select() {}, addEventListener() {} };
+  run(app, "_editField = 'outZ'; confirmEdit(); buildAirportCards()");
+  assert.equal(run(app, "_aptAlerts.has('XBBB')"), true, 'premise: a pending alert');
+  run(app, "toggleAptInputs('XBBB')");
+  const kept = run(app, "_aptAlertTexts.get('XBBB').texts.length");
+  assert.ok(kept >= 1, 'premise: the alert\'s texts drawn open');
+  const open = p.texts('airportGrid').filter(e => e.closest('.apt-card').id === 'apc-XBBB' && !e.hasAttribute('hidden') && e.textContent.includes('LATE'));
+  const link = open[0].nextElementSibling;
+  assert.ok(link && link.matches('button.raw-row-link'), 'premise: the cause row has its link');
+  const before = state(app, p);
+  app.sandbox.__el = link; run(app, link.getAttribute('onclick').replace('this', '__el'));
+  assert.ok(p.open()); run(app, 'closeRawText()');
+  assert.equal(state(app, p), before, 'nothing seen, nothing toggled');
+  assert.equal(p.seen.flatMap(o => o.q).length, 0, 'not the crew\'s own tap on the row');
+  run(app, "toggleAptInputs('XBBB')");
+  assert.ok(open.every(e => e.hasAttribute('hidden')), 'the card\'s next tap closes the alert\'s texts, as before');
 });
 
 test('S2b PR 4 criterion 2, negative: RAW not available, an empty text and selected text open nothing', () => {
   const { p } = setup({ missing: true }, 320);
   const raws = [...p.texts('airportGrid'), ...p.texts('noteBody')].filter(e => e.textContent.startsWith('RAW not available'));
-  assert.ok(raws.length >= 6, 'premise: the groups say so');
+  assert.equal(raws.length, 4, 'premise: the Enroute groups say so (S3 PR 2: an airport\'s Weather and NOTAMS say it in the reader, 3a)');
   raws.forEach(e => { p.tap(e); assert.equal(p.open(), false); });
-  const ok = setup({}, 320), el = ok.p.texts('airportGrid').find(e => e.textContent.startsWith('WX')), sel = { isCollapsed: false, containsNode: n => n === el };
+  const ok = setup({}, 320), el = ok.p.texts('airportGrid').find(e => e.textContent.startsWith('SRC')), sel = { isCollapsed: false, containsNode: n => n === el };
   // long press: selected while the finger is down
   ok.p.down(el); ok.p.sel = sel; ok.p.click(el); assert.equal(ok.p.open(), false);
   // the tap that ends the selection
@@ -326,7 +444,7 @@ test('S2b PR 4 criterion 3 (rule 6): positive a pending airport alert, its cause
 });
 
 test('S2b PR 4 point 8: positive Done, a tap outside, another flight and an import close it; negative a tap inside and a redraw of the same flight do not, and closing changes nothing', () => {
-  const start = () => { const f = setup({}, 375); f.el = f.p.texts('airportGrid').find(e => e.textContent.startsWith('WX')); f.p.tap(f.el); assert.ok(f.p.open()); return f; };
+  const start = () => { const f = setup({}, 375); f.el = f.p.texts('airportGrid').find(e => e.textContent.startsWith('SRC')); f.p.tap(f.el); assert.ok(f.p.open()); return f; };
   const { app, p, el } = start(), before = state(app, p), text = el.textContent, inside = p.els.rawTextBox;
   app.sandbox.__e = { target: inside }; run(app, 'closeRawText(__e)'); assert.equal(p.open(), true, 'inside');
   run(app, 'closeRawText()'); assert.equal(p.open(), false, 'Done'); assert.equal(state(app, p), before); assert.equal(p.els.rawTextBody.textContent, '');
@@ -346,7 +464,9 @@ test('S2b PR 4 criteria 5 and 7: the look: the OFP Alerts sheet with a title, th
   const at = HTML.indexOf('<div class="oei-overlay" id="rawTextOverlay" onclick="closeRawText(event)">');
   assert.ok(at > 0); assert.equal(HTML.split('id="rawTextOverlay"').length, 2, 'one sheet');
   const s = HTML.slice(at, HTML.indexOf('<!--', at)), style = id => s.match(new RegExp(`id="${id}"\\s+style="([^"]*)"`))[1].replace(/\s+/g, '');
-  assert.deepEqual([...s.matchAll(/class="([^"]+)"/g)].map(m => m[1]), ['oei-overlay', 'oei-sheet', 'oei-sheet-title', 'oei-cancel-btn'], 'existing classes only');
+  // S3 PR 2 (D-TBD-3-4, Sketch 4 mark 4): "‹ Back to row" before the title, hidden until a row's link opens the reader
+  assert.deepEqual([...s.matchAll(/class="([^"]+)"/g)].map(m => m[1]), ['oei-overlay', 'oei-sheet', 'raw-back', 'oei-sheet-title', 'oei-cancel-btn'], 'existing classes and the Back button');
+  assert.match(s, /<button class="raw-back" id="rawTextBack" onclick="closeRawText\(\)" hidden>\u2039 Back to row<\/button>\s*<div class="oei-sheet-title" id="rawTextTitle"/);
   assert.match(s, /<div class="oei-sheet" onclick="event\.stopPropagation\(\)" style="max-height:70vh;display:flex;flex-direction:column;padding-left:8px;padding-right:8px">/);
   assert.match(s, /<button class="oei-cancel-btn" onclick="closeRawText\(\)" style="flex-shrink:0">Done<\/button>/);
   assert.equal(style('rawTextBox'), 'flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--fill4);border-radius:var(--r-md);padding:var(--sp2)6px;min-height:80px');
@@ -355,7 +475,7 @@ test('S2b PR 4 criteria 5 and 7: the look: the OFP Alerts sheet with a title, th
   assert.match(HTML, /\n#rawTextBody > \.raw-reader-text \{\s*margin: 0; padding: var\(--sp2\) 0;\s*font-family: var\(--font-mono\); font-size: 15px; line-height: 1\.5; font-weight: 700;\s*color: var\(--label\); white-space: pre-wrap; overflow-wrap: anywhere;\s*\}/);
   assert.match(HTML, /\n#rawTextBody > \.raw-reader-text \+ \.raw-reader-text \{ border-top: 1px solid var\(--line\); \}/, 'a line between the items');
   assert.ok(!/word-break: break-all/.test(HTML.match(/\n\.notam-raw-text \{[^}]*\}/)[0]), 'no break inside a word');
-  assert.equal(s.replace(/<[^>]+>/g, ' ').trim(), 'Done', 'no other text');
+  assert.equal(s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), '\u2039 Back to row Done', 'no other text');
   assert.equal(boxPad(), 6); assert.equal((HTML.match(/^\s*\.notam-raw-text \{/gm) || []).length, 1, 'at every width');
   assert.match(HTML, /\n\.notam-raw-text, \[id\^="enr-notam-"\] > pre \{ cursor: pointer; \}/, 'Safari sends the tap');
 });

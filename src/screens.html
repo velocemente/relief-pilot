@@ -397,9 +397,11 @@
 
 <!-- S3 PR 1 (D-TBD-3-1, Sketch 2 without the switch): the reader, full width: a printed text, or "Read all" a group's
      items with a line between them, 15 px, wrapping at a space; it scrolls, the title and Done stay in view
-     (openRawText, openRawGroup; was the pop-out of D-TBD-2b-14) -->
+     (openRawText, openRawGroup; was the pop-out of D-TBD-2b-14). S3 PR 2: an airport's Weather or NOTAMS (openAptRaw);
+     "‹ Back to row" before the title after a row's link (openRawRowItem, D-TBD-3-4 Sketch 4 mark 4) -->
 <div class="oei-overlay" id="rawTextOverlay" onclick="closeRawText(event)">
   <div class="oei-sheet" onclick="event.stopPropagation()" style="max-height:70vh;display:flex;flex-direction:column;padding-left:8px;padding-right:8px">
+    <button class="raw-back" id="rawTextBack" onclick="closeRawText()" hidden>‹ Back to row</button>
     <div class="oei-sheet-title" id="rawTextTitle" style="flex-shrink:0;padding-left:6px;padding-right:6px;overflow-wrap:anywhere"></div>
     <div id="rawTextBox"
       style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
