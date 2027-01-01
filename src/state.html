@@ -681,6 +681,7 @@ function resetStateForNewFlight() {
   delete S.ofpRevision;   // Item 6 PR 2: the printed revision (FlightKeys), set only when the parser returns one
   delete S.ofpRevisionChanges;   // Item 6 PR 2: the revision's change list, set only by the revised-OFP path
   delete S.gpsFiled;   // F-158 point 8: GPS filed (field 10a), set by parseOFP() only when field 10a is read
+  delete S.highlights;   // S3 PR 3 (D-TBD-3-5): the reader's highlights, set only while there is one; a revised OFP drops them (D-TBD-6-8)
   airportData = {};
   pdfRawText = '';
   pdfPages = null;
