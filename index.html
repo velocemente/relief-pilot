@@ -9178,7 +9178,8 @@ function _flightKey(fltNum, date) {
   const dep = _flightDeparture(fltNum, date);
   return JSON.stringify(dep ? ['dep', fltNum, dep] : ['date', fltNum || '', date || '']);
 }
-const _sameFlight = (f, fltNum, date) => !!f && _flightKey(f.fltNum, f.date) === _flightKey(fltNum, date);
+// A save without a Flight ID (an unrecognised PDF, F-18, with a date the crew entered) is no other save's flight.
+const _sameFlight = (f, fltNum, date) => !!f && !!f.fltNum && !!fltNum && _flightKey(f.fltNum, f.date) === _flightKey(fltNum, date);
 // BW03 trap 2: the stored-PDF writes and removals, one after the other in the order the saves made them, so an older
 // one that ends late never comes back over a newer one. buf null: remove.
 let _pdfWrites = Promise.resolve();
@@ -9305,7 +9306,7 @@ function loadFlight(entry) {
   // (navlog, O-118) and the FlightKeys RAW views (O-107) are re-derived from it.
   const seq = ++_loadSeq;
   if (entry.id) {
-    _pdfDb.get(entry.id).then(buf => {
+    _pdfWrites.then(() => _pdfDb.get(entry.id)).then(buf => {   // BW03 trap 2: after the writes and removals still pending
       if (seq !== _loadSeq) return;   // another flight was opened meanwhile
       if (buf) {
         pdfArrayBuffer = buf;
@@ -9718,7 +9719,7 @@ async function processRevisedPDF(file) {
     if (seq !== _loadSeq) return null;
     if (pdfPages) old = { fullText: pdfRawText, pages: pdfPages };
     else if (S.rawIndex) {
-      const buf = _openFlightId ? await _pdfDb.get(_openFlightId).catch(() => null) : null;   // BW03 R3
+      const buf = _openFlightId ? await _pdfWrites.then(() => _pdfDb.get(_openFlightId)).catch(() => null) : null;   // BW03 R3, trap 2
       if (seq !== _loadSeq) return null;
       old = buf ? await read(buf).catch(() => null) : null;
       if (seq !== _loadSeq) return null;

@@ -294,7 +294,7 @@ async function processRevisedPDF(file) {
     if (seq !== _loadSeq) return null;
     if (pdfPages) old = { fullText: pdfRawText, pages: pdfPages };
     else if (S.rawIndex) {
-      const buf = _openFlightId ? await _pdfDb.get(_openFlightId).catch(() => null) : null;   // BW03 R3
+      const buf = _openFlightId ? await _pdfWrites.then(() => _pdfDb.get(_openFlightId)).catch(() => null) : null;   // BW03 R3, trap 2
       if (seq !== _loadSeq) return null;
       old = buf ? await read(buf).catch(() => null) : null;
       if (seq !== _loadSeq) return null;

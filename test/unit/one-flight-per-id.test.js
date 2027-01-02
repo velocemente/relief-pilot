@@ -541,6 +541,18 @@ test('TC-199-182 trap 2 negative: an older PDF write that ends late does not com
     assert.deepEqual(list(r).map(x => x.pdf), [how === 'paste' ? null : 'A2'], how);
     assert.equal(list(r).length, 1);
   }
+  // Reopened at once while the removal still waits on that write: the old PDF is not restored.
+  const r = await withSaved('A');
+  r.app.loadFlight(r.app.getFlights()[0]); await settle();
+  r.gates.hold('put:A');
+  note(r, 'INVENTED EDIT'); await settle();
+  back(r);
+  await paste(r, 'A2'); back(r);
+  r.app.loadFlight(r.app.getFlights()[0]); await settle();
+  r.gates.release('put:A'); await settle();
+  assert.equal(open(r).bytes, null, 'reopened: no PDF');
+  assert.equal(r.run('pdfRawText'), '', 'no old OFP text');
+  assert.equal(list(r)[0].pdf, null);
 });
 test('TC-199-182 trap 2 positive: an older restore that ends late writes nothing; a write not overtaken stores its PDF', async () => {
   const r = await withSaved('A');
@@ -608,9 +620,15 @@ test('TC-199-184 trap 7: an unrecognised PDF gives an empty, unsaved flight and 
   assert.deepEqual(a, before[0], 'A unchanged: another Flight ID');
   assert.deepEqual({ flt: x.flt, date: x.date, pdf: x.pdf }, { flt: '', date: '08 MAR 26', pdf: 'JUNK' }, 'a new save');
   assert.notEqual(x.id, a.id);
+  // A second unrecognised PDF given the same date: no Flight ID, so not the same flight; both kept.
+  back(r);
+  await importPdf(r, 'JUNK'); await settle();
+  enterDate(r, '08 03 2026'); await settle();
+  assert.equal(list(r).length, 3, 'no save without a Flight ID is merged');
+  assert.deepEqual(list(r).slice(1), [x, a]);
   back(r);
   await paste(r, 'N');
-  assert.equal(list(r).length, 3, 'a flight never saved: a new save');
+  assert.equal(list(r).length, 4, 'a flight never saved: a new save');
 });
 
 // ══ Trap 8: flights saved by the app as it is today ═════════════════════════════════════════════════════════════
