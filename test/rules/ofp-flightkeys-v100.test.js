@@ -217,7 +217,7 @@ test('TC-164-001 identity: v1.0.0, contract 2.4; manifest entry and SHA-256; v0.
   // the other modules: the switch (step 5e-1, O-79) moved NOTAM v1.14.0 and NAT v1.2.0 to their own keys, bytes unchanged
   // F-158 PR 2: NOTAM v1.15.0 replaced v1.14.0 under notam-rules; no candidate is staged.
   assert.deepEqual(['notam-rules', 'ofp-navblue', 'nat-rules'].map(k => MANIFEST[k].version), ['1.15.0', '2.0.1', '1.2.0']);
-  assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), [], 'F-158 PR 2: no *-next key');
+  assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), ['notam-rules-next'], 'BW01 PR 1: NOTAM candidate only, no NAT candidate');
   assert.equal(MANIFEST['nat-rules'].sha256, 'a0ed2a31a344680424e96fd31d3046ac8cd65244e58cebd553fe5021fa2ca80d');
   assert.equal(MANIFEST['notam-rules'].sha256, '314a59f55b2e55e067b7b0ee8451988018cd158a685eca52cc2f92843978aa8e');
   assert.equal(MANIFEST['ofp-navblue'].sha256, 'f7dd7b28f2c61555a1cdfd9a21d601bd6c10ddc0af3d3df890d53541079c6025');

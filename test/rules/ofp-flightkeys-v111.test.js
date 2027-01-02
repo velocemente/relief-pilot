@@ -110,7 +110,7 @@ test('TC-183-001 identity: v1.1.1, contract 2.5, frozen in test/oracle (replaced
   assert.equal(sha(fs.readFileSync(BUILT_FILE)), e.sha256, 'the module file = the manifest SHA-256');
   assert.equal(e.sha256, '5562d44c145387379c588df27b3ac6b25ee98656f1f96e35b9efee7212f56676', 'the bytes of the item 5 PR 1 module PR = the Drive master, moved unchanged');
   assert.deepEqual(fs.readdirSync(path.join(RULES, 'ofp-flightkeys')).filter(f => f.endsWith('.js')), ['ofp-flightkeys-v1.3.0.js'], 'one module file in rules/ofp-flightkeys (v1.1.1 and v1.1.0 out)');
-  assert.deepEqual(NOT_BUILT_IN, [], 'F-158 PR 2: NOTAM v1.15.0 is built in; no *-next key is declared (D90, D96)');
+  assert.deepEqual(NOT_BUILT_IN, ['notam-rules-next'], 'BW01 PR 1: only NOTAM v1.16.0 is staged (D90, D96)');
   assert.deepEqual(Object.keys(MANIFEST).filter(k => /-next$/.test(k)), NOT_BUILT_IN, 'no *-next key but the declared ones');
   assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)), NOT_BUILT_IN, 'no *-next folder but the declared ones');
   // v1.1.0: frozen in test/oracle, byte for byte (the bytes of the 5f module PR, built in by the 5f display PR)
