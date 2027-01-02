@@ -51,8 +51,9 @@ both formats (D88, D118):
    list with its items, the verb before or after them; numbered items with their heading; a chart title with its
    change (a title with no state joins the statement after it); a sentence that starts with its verb joins the one
    before; a reason and a condition belong to their statement. A separate sentence with no state that says something
-   of its own (a prohibition, restriction, requirement or permission: `NO`, `ONLY`, `PPR` …) joins the statement
-   beside it only when it is about that statement (F-193): beside a departure, about the departure (its climb,
+   of its own (a prohibition, restriction, requirement or permission: `NO`, `NOT`, `ONLY`, `PPR` …, or the words of
+   an arrival: `STAR`, `ARRIVAL`, `LANDING`, `FINAL`, `APPROACH`) joins the statement
+   beside it only when it is about that statement (F-193): beside a departure, about the departure (departure words, or with no arrival words its climb,
    route or track, obstacles from the departure end, the equipment it needs, a chart reference or note, `ALL OTHER
    DATA REMAINS`); beside any other, naming a BW01 subject, a chart, a navaid's signal or only a runway. Any other
    such sentence stays in the rest, before or after the departure. A sentence that says nothing of its own (a

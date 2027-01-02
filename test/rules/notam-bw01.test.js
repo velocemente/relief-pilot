@@ -1240,7 +1240,9 @@ test('TC-199-195 SYNTHETIC F-193: a separate sentence joins a departure only whe
   eachFormat(fk => {
     // arrival sentences without a state word, before and after the departure: the arrival card shows them;
     // the departure card shows the departure and the sentence
-    for (const arr of ['NO LANDINGS 2300-0500.', 'LANDING RWY 09 ONLY.', 'PPR FOR ALL ARRIVALS.']) for (const body of [SID + ' ' + arr, arr + ' ' + SID]) {
+    // (an arrival with route or altitude words, and a restriction with NOT, are arrivals too)
+    for (const arr of ['NO LANDINGS 2300-0500.', 'LANDING RWY 09 ONLY.', 'PPR FOR ALL ARRIVALS.', 'LANDINGS NOT BEFORE 0600.',
+      'MAINTAIN 3000FT UNTIL ESTABLISHED ON FINAL RWY 27.', 'STAR ARRIVALS CROSS QZXYZ AT 5000FT.']) for (const body of [SID + ' ' + arr, arr + ' ' + SID]) {
       for (const role of ['DEST', 'ALT']) assert.deepEqual(strip({ body, role, fk }), [TEXT], body + ' ' + role);
       assert.deepEqual(strip({ body, role: 'ORIG', fk }), [DEP, TEXT], body);
     }

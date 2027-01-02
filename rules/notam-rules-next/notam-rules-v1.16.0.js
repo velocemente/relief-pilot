@@ -2546,7 +2546,9 @@ const _BW_PARTIAL = /^ *(?:WHEN|IF|WHILE|EXC|EXCEPT|DA|DH|MDA|BLW|BELOW|ABOVE|BE
 const _BW_DEP_ABOUT = /\b(?:CLIMB|CLB|GRADIENT|FT (?:PER|\/) ?NM|FT\/NM|ROUTE|RTE|TRACK|TRK|HEADING|HDG|TURN|RADIAL|VECTORS?|WAYPOINTS?|WPT|FIX(?:ES)?|TRANSITIONS?|ALTITUDES?|CROSS|MAINTAIN|EXPECT|OBST(?:ACLES?)?|CRANES?|TOWERS?|AGL|A?MSL|DER|DEPARTURE END|EQPT|EQUIPPED|EQUIPMENT|CHARTS?|NOTES?|REF|AIP|AMDT|SUP|ALL OTHER DATA|REMAINS?|UNCHANGED|END PART|MSA)\b/;
 // what a sentence says of its own without a state word: a prohibition, a restriction, a requirement, a permission
 // (a sentence with none of these and no state, such as a place, a level band or a heading, says nothing of its own)
-const _BW_SAYS = /\b(?:NO(?! ?\.)|ONLY|PPR|PRIOR PERMISSION|NECESSARY|MANDATORY|MUST|SHALL|PERMITTED|APPROVAL)\b/;
+const _BW_SAYS = /\b(?:NO(?! ?\.)|NOT|ONLY|PPR|PRIOR PERMISSION|NECESSARY|MANDATORY|MUST|SHALL|PERMITTED|APPROVAL)\b/;
+// the words of an arrival: a sentence with them says something, and is about the departure only with departure words
+const _BW_ARR_WORDS = /\b(?:STARS?|ARRIVALS?|ARR|LANDINGS?|LDG|FINAL|APPROACH(?:ES)?|APCH|IAPS?)\b/;
 const _BW_DEP_WORDS = /\b(?:SIDS?|DEPARTURES?|DEP)\b/;
 
 // ── Detectors, each used on one statement ─────────────────────────────────────────────────
@@ -2780,7 +2782,7 @@ function _bwMissed(t) {
 const _bwKey = r => (r.rwy || r.subject || '') + ':' + r.label;
 // F-193: a sentence with departure words; a sentence about a departure (its words, or a reference)
 const _bwDepSentence = t => _BW_DEP_WORDS.test(t) || _BW_TKOF_WORD.test(t) || _BW_ODP_WORD.test(t) || _bwSidNames(t).length > 0;
-const _bwAboutDeparture = t => _bwDepSentence(t) || _BW_DEP_ABOUT.test(t) || _bwIsReference(t);
+const _bwAboutDeparture = t => _bwDepSentence(t) || !_BW_ARR_WORDS.test(t) && (_BW_DEP_ABOUT.test(t) || _bwIsReference(t));
 // a sentence that names a BW01 subject, a chart or a navaid's signal (ident, frequency), or only a runway (a title, a heading)
 const _BW_CHART_WORDS = /\b(?:STARS?|IAPS?|IAC|CHARTS?|AMDT|APCH|APPROACH(?:ES)?|PROC(?:EDURES?)?|ODP)\b/;
 const _BW_SIGNAL = /\b(?:IDENT(?:IFICATION)?|IDENT CODE|FREQ(?:UENCY)?|CH(?:ANNEL)?|SIGNALS?|COVERAGE|RADIAT(?:ING|ED|ES|E)|TRANSMI(?:TTING|TTED|TS|T))\b/;
@@ -2790,7 +2792,7 @@ const _bwNamesSubject = t => new RegExp(_BW_OWN_WORDS.source).test(t) || _BW_CHA
 // beside a departure, about the departure; beside any other, naming a BW01 subject, a chart, a navaid's signal or
 // only a runway. A sentence that says nothing of its own (a place, a level band, a heading) stays beside it.
 // (a sentence with no subject says nothing of its own and still joins the one before)
-const _bwSays = t => _bwHasState(t) || _BW_SAYS.test(t);
+const _bwSays = t => _bwHasState(t) || _BW_SAYS.test(t) || _BW_ARR_WORDS.test(t);
 const _bwAbout = (s, n) => !_bwSays(s) || (_bwDepSentence(n) ? _bwAboutDeparture(s) : _bwNamesSubject(s));
 const _bwStrength = r => r.level === 'red' ? (r.followsWeather ? 2 : 3) : r.level === 'yellow' ? 1 : 0;
 

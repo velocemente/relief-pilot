@@ -145,7 +145,7 @@ test('TC-172-001 v1.14.0: version, manifest, exports, validateSchema, dual conte
     sha256: '314a59f55b2e55e067b7b0ee8451988018cd158a685eca52cc2f92843978aa8e' }, 'F-158 PR 2: v1.15.0 built in');
   assert.deepEqual(MANIFEST['notam-rules-next'], {
     version: '1.16.0', file: 'notam-rules-next/notam-rules-v1.16.0.js',
-    sha256: '5f1e6a2b13563ed93c73eaf200c5e6d4deeec14d44d3bcadc08cae50199da622',
+    sha256: 'ae82f7d8de97d9aee146bde189f4cabb0ec4c722b26815817ac96dfd88817a15',
   }, 'BW01 PR 1: only the staged candidate, separate from v1.15.0');
   assert.ok(!fs.existsSync(path.join(RULES, 'notam-rules', 'notam-rules-v1.14.0.js')), 'v1.14.0 is out of rules/');
   assert.equal(sha(Buffer.from(OLD_SRC)), OLD_SHA256, 'the oracle is v1.13.0, byte for byte');
