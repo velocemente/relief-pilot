@@ -1028,6 +1028,9 @@ const _pdfDb = (() => {
     req.onsuccess = e => { _db = e.target.result; res(_db); };
     req.onerror   = e => rej(e.target.error);
   });
+  // F-190: a transaction the browser aborts (at commit, storage full: abort without an error event) settles as failed,
+  // so the stored-PDF queue (_pdfWrites) goes on.
+  const _aborted = (tx, rej) => { tx.onabort = () => rej(tx.error || new Error('PDF store transaction aborted')); };
   return {
     set: (key, buf) => {
       if (!buf) return Promise.resolve();
@@ -1036,13 +1039,18 @@ const _pdfDb = (() => {
         tx.objectStore('pdfs').put(buf.slice(0), key); // slice to own the copy
         tx.oncomplete = res;
         tx.onerror = e => rej(e.target.error);
+        _aborted(tx, rej);
       }));
     },
     get: (key) => _open().then(db => new Promise((res, rej) => {
-      const req = db.transaction('pdfs').objectStore('pdfs').get(key);
+      const tx = db.transaction('pdfs');
+      const req = tx.objectStore('pdfs').get(key);
       req.onsuccess = () => res(req.result || null);
       req.onerror   = e => rej(e.target.error);
+      _aborted(tx, rej);
     })),
+    // Settles once the removal is issued: a transaction on this store started after it (the next write or read of
+    // _pdfWrites) runs only when it has ended (IndexedDB transaction order); one aborted holds nothing up.
     del: (key) => _open().then(db => {
       const tx = db.transaction('pdfs', 'readwrite');
       tx.objectStore('pdfs').delete(key);

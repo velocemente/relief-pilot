@@ -74,15 +74,21 @@ function makeGates() {
   };
 }
 // IndexedDB stand-in in the shape _pdfDb uses. get waits on 'idb:<pkg>', put on 'put:<pkg>'; delete is at once.
+// F-190: a label in abort ('put:<pkg>', 'get:<pkg>') makes that transaction abort as a browser does at commit when storage
+// is full: onabort only, no error event, nothing stored or read.
 function makeIdb(gates) {
-  const store = new Map(), later = fn => setImmediate(fn);
+  const store = new Map(), abort = new Set(), later = fn => setImmediate(fn);
+  const aborts = (tx, label) => { if (!abort.has(label)) return false; tx.error = { name: 'QuotaExceededError' }; later(() => tx.onabort && tx.onabort()); return true; };
   const db = {
     transaction() {
       const tx = {
         objectStore: () => ({
-          put(buf, key) { gates.wait('put:' + pkgOf(buf)).then(() => { store.set(key, buf); later(() => tx.oncomplete && tx.oncomplete()); }); },
+          put(buf, key) { gates.wait('put:' + pkgOf(buf)).then(() => {
+            if (aborts(tx, 'put:' + pkgOf(buf))) return;
+            store.set(key, buf); later(() => tx.oncomplete && tx.oncomplete()); }); },
           get(key) {
             const req = {};
+            if (aborts(tx, 'get:' + (store.has(key) ? pkgOf(store.get(key)) : 'none'))) return req;
             gates.wait('idb:' + (store.has(key) ? pkgOf(store.get(key)) : 'none')).then(() => {
               req.result = store.has(key) ? store.get(key) : undefined; req.onsuccess && req.onsuccess(); });
             return req;
@@ -93,7 +99,7 @@ function makeIdb(gates) {
       return tx;
     },
   };
-  return { store, indexedDB: { open() { const req = {}; later(() => req.onsuccess && req.onsuccess({ target: { result: db } })); return req; } } };
+  return { store, abort, indexedDB: { open() { const req = {}; later(() => req.onsuccess && req.onsuccess({ target: { result: db } })); return req; } } };
 }
 function makePdfjs(gates) {
   return {
@@ -554,6 +560,26 @@ test('TC-199-182 trap 2 negative: an older PDF write that ends late does not com
   assert.equal(r.run('pdfRawText'), '', 'no old OFP text');
   assert.equal(list(r)[0].pdf, null);
 });
+test('TC-199-182 trap 2 negative (F-190): a PDF write or read the browser aborts without an error event holds up no later read or write', async () => {
+  const r = await withSaved('A');
+  await withSaved('N', { r });
+  const [n0, a0] = list(r);
+  r.app.loadFlight(r.app.getFlights()[1]); await settle();
+  assert.equal(open(r).bytes, 'A');
+  r.idb.abort.add('put:A');   // storage full at commit: the write of A's PDF aborts
+  note(r, 'INVENTED EDIT'); await settle();
+  back(r); r.app.loadFlight(r.app.getFlights()[0]); await settle();
+  assert.equal(open(r).bytes, 'N', 'another flight opened after it: its stored PDF');
+  assert.equal(r.run('pdfRawText').includes('TST0001/09'), true, 'and its OFP text re-read');
+  back(r);
+  await importPdf(r, 'A2'); await settle();
+  assert.deepEqual(list(r).map(x => [x.id, x.pdf]), [[n0.id, 'N'], [a0.id, 'A2']], 'the next write is stored');
+  r.idb.abort.add('get:N');   // a read aborted: the flight opens without its PDF, and the queue goes on
+  back(r); r.app.loadFlight(r.app.getFlights()[0]); await settle();
+  assert.equal(open(r).bytes, null);
+  back(r); r.app.loadFlight(r.app.getFlights()[1]); await settle();
+  assert.equal(open(r).bytes, 'A2', 'the next read');
+});
 test('TC-199-182 trap 2 positive: an older restore that ends late writes nothing; a write not overtaken stores its PDF', async () => {
   const r = await withSaved('A');
   r.gates.hold('idb:A');
@@ -567,6 +593,11 @@ test('TC-199-182 trap 2 positive: an older restore that ends late writes nothing
   note(r, 'INVENTED EDIT'); await settle();
   r.gates.release('put:A2'); await settle();
   assert.equal(list(r)[0].pdf, 'A2');
+  // F-190 positive: a normal write as before, and the next read after it.
+  await withSaved('N', { r });
+  assert.deepEqual(list(r).map(x => x.pdf), ['N', 'A2']);
+  r.app.loadFlight(r.app.getFlights()[1]); await settle();
+  assert.equal(open(r).bytes, 'A2');
 });
 
 // ══ Trap 6: "reopen the last flight" ════════════════════════════════════════════════════════════════════════════
