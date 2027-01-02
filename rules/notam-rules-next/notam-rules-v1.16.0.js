@@ -2541,7 +2541,13 @@ const _BW_ILS_SHARED = new RegExp('\\b(?:(?:RWY|RUNWAY) ?(' + _BW_END + ') )?(IL
 const _BW_ILS_KIN = /^(?:(?:APCH|APPROACH|RWY|RUNWAY|TDZ|CL|EDGE|THR|SEQUENCED FLASHING) )?(?:ALS|MALSR?|ALSF?[-\d]*|SSALR?|ODALS|PAPI|VASIS?|RVR|TDZL?|RCLL?|HIRL|REIL|LGTS?|LIGHTS?|LIGHTING|DME|IM|MM|OM|LOM|MKR|MARKERS?)(?: (?:LGTS?|LIGHTS?|LIGHTING|SYSTEM))?$/;
 // the words after a state that make it a part of the coverage, not the ILS out (R2, as _bwIlsOutages reads them)
 const _BW_PARTIAL = /^ *(?:WHEN|IF|WHILE|EXC|EXCEPT|DA|DH|MDA|BLW|BELOW|ABOVE|BEYOND|INSIDE|OUTSIDE|BTN|\d+ ?(?:NM|FT|DEG)\b|\d{3}-\d{3})\b/;
-const _BW_PROC_WORD = /\b(?:PROC(?:EDURES?)?|APCH|APPROACH|IAP|AMDT|CHANGED?)\b/;
+// F-193: what a sentence about a departure speaks of: its climb, route or track, obstacles from the departure end,
+// the equipment it needs, a chart reference or note, "all other data remains".
+const _BW_DEP_ABOUT = /\b(?:CLIMB|CLB|GRADIENT|FT (?:PER|\/) ?NM|FT\/NM|ROUTE|RTE|TRACK|TRK|HEADING|HDG|TURN|RADIAL|VECTORS?|WAYPOINTS?|WPT|FIX(?:ES)?|TRANSITIONS?|ALTITUDES?|CROSS|MAINTAIN|EXPECT|OBST(?:ACLES?)?|CRANES?|TOWERS?|AGL|A?MSL|DER|DEPARTURE END|EQPT|EQUIPPED|EQUIPMENT|CHARTS?|NOTES?|REF|AIP|AMDT|SUP|ALL OTHER DATA|REMAINS?|UNCHANGED|END PART|MSA)\b/;
+// what a sentence says of its own without a state word: a prohibition, a restriction, a requirement, a permission
+// (a sentence with none of these and no state, such as a place, a level band or a heading, says nothing of its own)
+const _BW_SAYS = /\b(?:NO(?! ?\.)|ONLY|PPR|PRIOR PERMISSION|NECESSARY|MANDATORY|MUST|SHALL|PERMITTED|APPROVAL)\b/;
+const _BW_DEP_WORDS = /\b(?:SIDS?|DEPARTURES?|DEP)\b/;
 
 // ── Detectors, each used on one statement ─────────────────────────────────────────────────
 function _bwNormalize(nu) {
@@ -2772,6 +2778,20 @@ function _bwMissed(t) {
 }
 
 const _bwKey = r => (r.rwy || r.subject || '') + ':' + r.label;
+// F-193: a sentence with departure words; a sentence about a departure (its words, or a reference)
+const _bwDepSentence = t => _BW_DEP_WORDS.test(t) || _BW_TKOF_WORD.test(t) || _BW_ODP_WORD.test(t) || _bwSidNames(t).length > 0;
+const _bwAboutDeparture = t => _bwDepSentence(t) || _BW_DEP_ABOUT.test(t) || _bwIsReference(t);
+// a sentence that names a BW01 subject, a chart or a navaid's signal (ident, frequency), or only a runway (a title, a heading)
+const _BW_CHART_WORDS = /\b(?:STARS?|IAPS?|IAC|CHARTS?|AMDT|APCH|APPROACH(?:ES)?|PROC(?:EDURES?)?|ODP)\b/;
+const _BW_SIGNAL = /\b(?:IDENT(?:IFICATION)?|IDENT CODE|FREQ(?:UENCY)?|CH(?:ANNEL)?|SIGNALS?|COVERAGE|RADIAT(?:ING|ED|ES|E)|TRANSMI(?:TTING|TTED|TS|T))\b/;
+const _bwNamesSubject = t => new RegExp(_BW_OWN_WORDS.source).test(t) || _BW_CHART_WORDS.test(t) || _BW_SIGNAL.test(t) ||
+  !_bwHasSubject(t.replace(/\b(?:RWYS?|RUNWAYS?|RW) ?\d\S*/g, ' '));
+// F-193: a separate sentence with no state that says something joins the statement beside it only when it is about it:
+// beside a departure, about the departure; beside any other, naming a BW01 subject, a chart, a navaid's signal or
+// only a runway. A sentence that says nothing of its own (a place, a level band, a heading) stays beside it.
+// (a sentence with no subject says nothing of its own and still joins the one before)
+const _bwSays = t => _bwHasState(t) || _BW_SAYS.test(t);
+const _bwAbout = (s, n) => !_bwSays(s) || (_bwDepSentence(n) ? _bwAboutDeparture(s) : _bwNamesSubject(s));
 const _bwStrength = r => r.level === 'red' ? (r.followsWeather ? 2 : 3) : r.level === 'yellow' ? 1 : 0;
 
 // design § 3, shared words: the ILS parts out in "<ILS part> AND <subject> <state>"
@@ -2937,7 +2957,9 @@ function _bwStatements(body) {
       continue;
     }
     const last = out[out.length - 1];
-    if (last && !last.lead && (last.open && !last.list || !s.list && (!_bwHasSubject(t) || _bwIsCondition(t) || _bwIsReference(t) || _bwIsReason(t)))) {
+    const lastT = last ? m.slice(last.start, last.end) : '';
+    if (last && !last.lead && (last.open && !last.list && _bwAbout(lastT, t) ||
+        !s.list && (!_bwHasSubject(t) || _bwIsCondition(t) || _bwIsReference(t) || _bwIsReason(t)))) {
       if (last.open && s.list) last.list = s.list;
       if (last.open && !last.title) last.title = { start: last.start, end: last.end };
       last.end = s.end; last.open = !_bwHasState(m.slice(last.start, last.end)) && !last.list;
@@ -2947,7 +2969,9 @@ function _bwStatements(body) {
   }
   // A statement with no state at the end (nothing after it to name) belongs to the one before it.
   const end = out[out.length - 1], before = out[out.length - 2];
-  if (end && end.open && before && !before.lead && !end.title) { before.end = end.end; out.pop(); }
+  if (end && end.open && before && !before.lead && !end.title && _bwAbout(m.slice(end.start, end.end), m.slice(before.start, before.end))) {
+    before.end = end.end; out.pop();
+  }
   // A heading that names a navaid ("ZQX VOR/DME LIMITATIONS:") is the subject of the items after it.
   let head = null;
   for (const s of out) {
@@ -3249,7 +3273,8 @@ function _bwRead(nu, raw, role, acftType, active, getWingspan, gpsFiled, obstacl
   // after a departure statement, a statement with no state in words (its climb, route, obstacle notes) is
   // part of that departure
   const firstDep = stmts.findIndex(x => x.facts.some(f => f.departure));
-  if (firstDep >= 0) for (const x of stmts.slice(firstDep + 1)) if (!x.facts.length && !_bwHasWordState(x.m)) x.cont = true;
+  // (F-193: only a sentence about the departure; any other stays in the rest, for the v1.15.0 rules)
+  if (firstDep >= 0) for (const x of stmts.slice(firstDep + 1)) if (!x.facts.length && !_bwHasWordState(x.m) && (!_bwSays(x.m) || _bwAboutDeparture(x.m))) x.cont = true;
   // the heading of numbered items ("ZQX VOR/DME LIMITATIONS:", "AD OPS:") is part of its items, when they give a fact
   for (const [i, x] of stmts.entries()) {
     if (x.facts.length || !/:\s*$/.test(x.m) || _bwHasState(x.m.replace(/:\s*$/, ''))) continue;
@@ -3311,7 +3336,7 @@ function _bwRead(nu, raw, role, acftType, active, getWingspan, gpsFiled, obstacl
   const distinct = new Map();
   // (a missed approach, GPS required or out line covers PROC CHANGE of its chart on its runway; a named chart the generic APCH one)
   // (inside one statement only, correction 2: a PROC CHANGE a statement of its own gives stays)
-  const ownProc = new Set(stmts.filter(x => !x.facts.length && !x.cont && !x.lead && _BW_PROC_WORD.test(x.t))
+  const ownProc = new Set(stmts.filter(x => !x.facts.length && !x.cont && !x.lead)
     .flatMap(x => v15(asNotam(x.t)).map(r => r.label).filter(l => / PROC CHANGE$/.test(l || ''))));
   const covered = x => { const m = (x.label || '').match(/^(.*) RWY (\S+) PROC CHANGE$/);
     return !!m && !ownProc.has(x.label) && lines.some(l => l.rwy === m[2] && (m[1] === 'APCH' ? !/CAT II\/III N\/A$/.test(l.label || '') :

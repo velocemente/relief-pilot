@@ -12,6 +12,10 @@
  * state; the stronger colour wins; a NOTAM hidden only when both are hidden). A pair of two statements of another
  * kind (no BW01 subject) expects what v1.15.0 gives the joined text (design § 8, conflict 2: the hyphen of R2 read
  * as a space). Correction 9: a pair may be "not sure" only if one of its two statements is "not sure" alone.
+ *
+ * F-193 (correction before QA): 4 arrival sentences without a state word, each a separate sentence beside each of the
+ * 56 statements in both orders and beside each other: 460 pairs, joined by a period only (inside one sentence the
+ * reading does not change, D-TBD-BW-26). Expected as above; a sentence of another kind is a v1.15.0 subject.
  */
 const path = require('path');
 
@@ -40,14 +44,19 @@ const OPENINGS = ['SID QZAXO1A NOT AVBL.', 'SID QZAXO1A NOT AVBL DUE TO ZQX VOR 
 const PARTS = ['THE FOLLOWING MISSED APPROACH PROCEDURES NOT AVAILABLE: ILS Y RWY 27.',
   'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Y RWY 27, RNP Z RWY 27.',
   'ILS RWY 27 DME U/S.', 'ILS OR LOC RWY 27 MISSED APPROACH CHANGED.', 'ILS RWY 27 GP U/S.', 'LIGHTS RWY 27 U/S.', 'RWY 27 TORA REDUCED TO 2500M.'];
+// F-193 (correction before QA): arrival sentences without a state word; none is about a departure, so none joins one
 const STATEMENTS = Object.freeze([...LISTS, ...SENTENCES, ...EXTRA, ...OPENINGS, ...PARTS]);
+// F-193: arrival sentences without a state word (all of another kind: no BW01 fact; the last names an approach
+// and gives the line v1.15.0 gives it, PROC CHANGE)
+const ARRIVAL = Object.freeze(['NO LANDINGS 2300-0500.', 'LANDING RWY 09 ONLY.', 'PPR FOR ALL ARRIVALS.', 'ILS RWY 27 DA 350FT.']);
 
 // the statements of another kind: no BW01 subject (closed runway or airport, lights, declared distances, services)
 const OTHER_KIND = new Set(['RWY 09/27 CLSD.', 'RWY 19/01 CLSD.', 'RWYS 02 AND 20 CLSD.', 'RUNWAY 09 CLOSED.', 'RWY 09L/27R CLSD.',
   'RWY 02-CLSD.', 'RWY 01 CLSD TO ALL TRAFFIC.', 'PAPI RWY 09 U/S.', 'RWY 09 EDGE LGT U/S.', 'APCH LGT RWY 01 U/S.',
   'RWY 09 THR DISPLACED 300M.', 'RWY 09 TORA 2500M.', 'RWY 02 LDA 2400M.', 'FUEL NOT AVBL.', 'JET A1 NOT AVBL.', 'AD CLSD.', 'TWY A CLSD.',
   'RFFS CAT REDUCED TO CAT 6.', 'TWR CLSD.', 'ATIS U/S.', 'RFFS CAT 5.', 'RWY 27 BRAKING ACTION POOR.', 'RWY 27 PAPI U/S.',
-  'LIGHTS RWY 27 U/S.', 'RWY 27 TORA REDUCED TO 2500M.']);
+  'LIGHTS RWY 27 U/S.', 'RWY 27 TORA REDUCED TO 2500M.',
+  'NO LANDINGS 2300-0500.', 'LANDING RWY 09 ONLY.', 'PPR FOR ALL ARRIVALS.', 'ILS RWY 27 DA 350FT.']);
 
 // Correction 9: the pairs allowed "not sure", by wording (none: no statement is "not sure" alone)
 const ALLOWED_NOT_SURE = Object.freeze([]);
@@ -83,11 +92,15 @@ function together(a, b) {
 // the v1.15.0 lines of the whole NOTAM), reached by the function's name in the source. broken: a copy of the reader
 // broken on purpose, where only the first fact of a NOTAM gives a line (the negative: the check can fail).
 const CUT = 'const lines = _bwLines(facts, role, gpsFiled, departure, alone);';
+// broken: true, only the first fact of a NOTAM gives a line; 'joins', a sentence with no state joins the statement
+// beside it whatever it is about (the reader at e1c21c1, F-193)
+const JOIN = 'const _bwAbout = (s, n) => ';
 function load(broken) {
   let src = require('fs').readFileSync(FILE, 'utf8');
-  if (!src.includes(CUT) || !src.includes('const API = {')) throw new Error('the reader could not be read');
+  if (!src.includes(CUT) || !src.includes(JOIN) || !src.includes('const API = {')) throw new Error('the reader could not be read');
   src = src.replace('const API = {', 'const API = { _bwRead, _bwNormalize,');
-  if (broken) src = src.replace(CUT, CUT.replace('(facts,', '(facts.slice(0, 1),'));
+  if (broken === true) src = src.replace(CUT, CUT.replace('(facts,', '(facts.slice(0, 1),'));
+  if (broken === 'joins') src = src.replace(JOIN, JOIN + 'true || ').replace('(!_bwSays(x.m) || _bwAboutDeparture(x.m))', 'true');
   const m = { exports: {} };
   new Function('module', 'exports', 'require', src)(m, m.exports, require);
   return { evalNotams: broken ? m.exports.evalNotams : require(FILE).evalNotams, api: m.exports };
@@ -105,14 +118,20 @@ function run(part, parts, mod = load(false)) {
     if (!alone.has(k)) alone.set(k, evalLines(mod, s, role, fk, gps));
     return alone.get(k);
   };
-  const notSureAlone = new Set(STATEMENTS.filter(s => notSure(mod, s)));
-  let evaluations = 0, pairs = 0, idx = 0, notSurePairs = 0;
+  const notSureAlone = new Set([...STATEMENTS, ...ARRIVAL].filter(s => notSure(mod, s)));
+  let evaluations = 0, pairs = 0, arrivalPairs = 0, idx = 0, notSurePairs = 0;
   const fails = [];
-  for (const a of STATEMENTS) for (const b of STATEMENTS) {
-    if (a === b || idx++ % parts !== part) continue;
-    pairs++;
+  const tasks = [];
+  for (const a of STATEMENTS) for (const b of STATEMENTS) if (a !== b) tasks.push([a, b, JOINS]);
+  for (const a of ARRIVAL) {
+    for (const s of STATEMENTS) tasks.push([a, s, ['. ']], [s, a, ['. ']]);
+    for (const b of ARRIVAL) if (a !== b) tasks.push([a, b, ['. ']]);
+  }
+  for (const [a, b, joins] of tasks) {
+    if (idx++ % parts !== part) continue;
+    if (joins === JOINS) pairs++; else arrivalPairs++;
     const other = OTHER_KIND.has(a) && OTHER_KIND.has(b);
-    for (const j of JOINS) {
+    for (const j of joins) {
       const body = a.replace(/\.$/, '') + j + b;
       if (notSure(mod, body)) {
         notSurePairs++;
@@ -127,7 +146,7 @@ function run(part, parts, mod = load(false)) {
       }
     }
   }
-  return { pairs, evaluations, notSurePairs, fails };
+  return { pairs, arrivalPairs, evaluations, notSurePairs, fails };
 }
 
-module.exports = { STATEMENTS, OTHER_KIND, ALLOWED_NOT_SURE, JOINS, ROLES, run, load, evalLines };
+module.exports = { STATEMENTS, ARRIVAL, OTHER_KIND, ALLOWED_NOT_SURE, JOINS, ROLES, run, load, evalLines };

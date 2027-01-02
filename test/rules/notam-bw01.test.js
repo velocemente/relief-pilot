@@ -53,6 +53,7 @@
  *   TC-199-192  correction 2: a line covers another only inside one statement; correction 6: another subject
  *   TC-199-193  correction 4, D-TBD-BW-26 narrowed: hidden on an arrival card only when a departure fact was read
  *   TC-199-194  corrections 1, 3 and 5: the words of R1 to R4; a reason navaid of a STAR list; a condition gives no line
+ *   TC-199-195  F-193: a separate sentence joins a departure only when it is about the departure; any other stays
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -1228,5 +1229,42 @@ test('TC-199-194 SYNTHETIC corrections 1, 3, 5: the words of R1 to R4; a reason 
     // NEGATIVE: GPS filed, yellow, "— RNAV WITH GPS REQUIRED"
     assert.deepEqual(L('ODP RWY 27 NA EXC FOR ACFT EQUIPPED WITH SUITABLE RNAV SYSTEM WITH GPS.', 'ORIG', { fk, gps: true }).map(x => x.slice(0, 3)),
       [['yellow', '27', 'DEPARTURE PROC RWY 27 — RNAV WITH GPS REQUIRED']]);
+  });
+});
+
+// ══ TC-199-195 F-193 (correction before QA): a sentence beside a departure ══════════════════════════
+
+test('TC-199-195 SYNTHETIC F-193: a separate sentence joins a departure only when it is about the departure; any other sentence stays, in both orders', () => {
+  const SID = 'SID QZAXO1A NOT AVBL.', DEP = ['yellow', 'SID', 'QZAXO1A DEP'], TEXT = ['yellow', 'GENERAL', null];
+  const strip = b => L(b.body, b.role, { fk: b.fk }).map(x => x.slice(0, 3));
+  eachFormat(fk => {
+    // arrival sentences without a state word, before and after the departure: the arrival card shows them;
+    // the departure card shows the departure and the sentence
+    for (const arr of ['NO LANDINGS 2300-0500.', 'LANDING RWY 09 ONLY.', 'PPR FOR ALL ARRIVALS.']) for (const body of [SID + ' ' + arr, arr + ' ' + SID]) {
+      for (const role of ['DEST', 'ALT']) assert.deepEqual(strip({ body, role, fk }), [TEXT], body + ' ' + role);
+      assert.deepEqual(strip({ body, role: 'ORIG', fk }), [DEP, TEXT], body);
+    }
+    // an approach's minimum beside a departure: the line v1.15.0 gives it
+    for (const body of [SID + ' ILS RWY 27 DA 350FT.', 'ILS RWY 27 DA 350FT. ' + SID]) {
+      for (const role of ['DEST', 'ALT']) assert.deepEqual(strip({ body, role, fk }), [['yellow', '27', 'ILS RWY 27 PROC CHANGE']], body + ' ' + role);
+      assert.deepEqual(strip({ body, role: 'ORIG', fk }), [DEP, ['yellow', '27', 'ILS RWY 27 PROC CHANGE']], body);
+    }
+    // NEGATIVE: a sentence about the departure (its climb, "all other data", a departure title before it) is the
+    // departure's: hidden on the arrival card, no line of its own at the departure
+    for (const body of [SID + ' CLIMB 350FT PER NM TO 3000.', SID + ' ALL OTHER DATA REMAINS AS PUBLISHED.', 'RWY 27 DEPARTURES. ' + SID]) {
+      for (const role of ['DEST', 'ALT']) assert.deepEqual(L(body, role, { fk }), [['HIDDEN', 'green']], body + ' ' + role);
+      assert.deepEqual(strip({ body, role: 'ORIG', fk }), [DEP], body);
+    }
+    for (const role of ROLES) {
+      // beside another BW01 statement: a sentence that says something of its own stays, in both orders
+      for (const body of ['ILS RWY 27 U/S. PPR FOR ALL ARRIVALS.', 'PPR FOR ALL ARRIVALS. ILS RWY 27 U/S.'])
+        assert.deepEqual(strip({ body, role, fk }), [['red', '27', 'ILS RWY 27 U/S'], TEXT], body + ' ' + role);
+      // NEGATIVE: a sentence about the navaid's signal is the navaid's, in both orders
+      for (const body of ['ILS RWY 27 U/S. NO IDENT CODE RADIATED.', 'NO IDENT CODE RADIATED. ILS RWY 27 U/S.'])
+        assert.deepEqual(strip({ body, role, fk }), [['red', '27', 'ILS RWY 27 U/S']], body + ' ' + role);
+      // NEGATIVE: a part of a sentence does not change (D-TBD-BW-26): the clause is read with the departure
+      assert.deepEqual(L(SID.replace(/\.$/, '') + ', NO LANDINGS 2300-0500.', role, { fk }).map(x => x.slice(0, 3)),
+        role === 'ORIG' ? [DEP] : [['HIDDEN', 'green']], role);
+    }
   });
 });

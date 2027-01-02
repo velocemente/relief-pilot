@@ -26,14 +26,17 @@ is not merged; its rules, words, word lists and tests are taken over, its layer 
 | R3, F-162 | Each navaid out, on test, unreliable or not to be used has a named General yellow line. GPS unreliable or jammed has its own General yellow line. |
 | R4, F-163 | SID, ODP and missed approach words; the navaid given as the reason has no line; a NOTAM is hidden on an arrival card only when a departure fact was read in it and nothing else gives a line (D-TBD-BW-26 narrowed). |
 | Reader | Statements, then facts, then lines; a statement's lines do not depend on the other statements of its NOTAM; a line covers another only inside one statement; a closed runway or airport is what v1.15.0 reads in the statement whole. |
+| Reader, F-193 | A separate sentence with no state joins a departure only when it is about the departure; any other sentence that says something of its own stays in the rest, in both orders. Inside one sentence nothing changes (D-TBD-BW-26). |
 
-Two-facts test (TC-199-190): 3,080 ordered pairs of 56 statements, 110,880 results, no failure, no pair not sure;
-a reader broken on purpose gives 30,440 failures.
+Two-facts test (TC-199-190): 3,080 ordered pairs of 56 statements and 460 pairs with arrival sentences (F-193),
+116,400 results, no failure, no pair not sure; a reader broken on purpose gives 30,440 failures, a reader that joins
+as before F-193 gives 2,240 on the arrival pairs.
 
 On the 56 packages, each NOTAM in its own role, alternates included, against PR 126 at 34d3da1: 4 NOTAM results
 differ, each a SID NOTAM now hidden on an arrival card because the reader read only a departure fact in it (design
 § 6, correction 4). Against v1.15.0: 488 lines gone and 6 lower (R3: navaid red to yellow), each named by a rule of
-R1 to R4 with the line that takes its place; none without a rule. No NOTAM is not sure.
+R1 to R4 with the line that takes its place; none without a rule. No NOTAM is not sure. F-193 changes no line and
+no departure-only NOTAM on the 56 packages.
 
 See [the v1.16.0 specification](SPEC-NOTAM-Ruleset-UPD-20270102-v1.16.0.md),
 `test/rules/notam-bw01.test.js` and `test/rules/notam-bw01-pairs-*.test.js`.

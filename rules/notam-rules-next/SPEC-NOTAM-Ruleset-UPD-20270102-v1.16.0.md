@@ -50,7 +50,14 @@ both formats (D88, D118):
 3. Its statements (`_bwStatements`, design § 2): a sentence; a clause with a subject and a state of its own; a
    list with its items, the verb before or after them; numbered items with their heading; a chart title with its
    change (a title with no state joins the statement after it); a sentence that starts with its verb joins the one
-   before; a reason and a condition belong to their statement.
+   before; a reason and a condition belong to their statement. A separate sentence with no state that says something
+   of its own (a prohibition, restriction, requirement or permission: `NO`, `ONLY`, `PPR` …) joins the statement
+   beside it only when it is about that statement (F-193): beside a departure, about the departure (its climb,
+   route or track, obstacles from the departure end, the equipment it needs, a chart reference or note, `ALL OTHER
+   DATA REMAINS`); beside any other, naming a BW01 subject, a chart, a navaid's signal or only a runway. Any other
+   such sentence stays in the rest, before or after the departure. A sentence that says nothing of its own (a
+   place, a level band, a heading) stays with the statement beside it. Inside one sentence nothing changes
+   (D-TBD-BW-26).
 4. The facts of each statement (`_bwFacts`): what R1 to R4 label, with subject, runway and state. The state after
    `A AND B` is the state of both (design § 3: `ILS AND ALS RWY 27 U/S` gives the ILS out and the lights out).
 5. Not sure (`_bwNotSure`, design § 4): the whole NOTAM keeps the v1.15.0 lines. On the 56 packages no NOTAM is not sure.
@@ -92,16 +99,20 @@ its flag and is shown (D27, D61), with the R1 mark. Different IDs are never merg
 - A STAR not available has no words of its own; the navaid line stays its only line.
 - `MAY` before a verb other than `BE` (`VOR MAY BECOME U/S`) reads as an ident (F-180 as worded).
 - `… MISSED APPROACH CHANGED, MINIMUM CLIMB GRADIENT nnn FT PER NM` without a colon reads `TKOF MIN` (as v1.15.0).
+- With three facts, one of two facts of another kind can have no line where v1.15.0 shows it (`ILS RWY 27 U/S. AD CLSD AND RWY 27 PAPI U/S.`); v1.15.0 on those two alone loses it too (design § 9, conflict 2).
+- An arrival clause inside the sentence of a departure (`SID … NOT AVBL, NO LANDINGS 2300-0500`) is read with the departure and hidden on the arrival card; inside one sentence nothing changes (D-TBD-BW-26).
 
 ## Verification
 
 `test/rules/notam-bw01.test.js`, TC-199-140 … TC-199-168 taken over from PR 126 (TC-199-155 replaced: every line gone
 or lower than v1.15.0 on the 56 packages is named by a rule; TC-199-165 widened with F-183, F-184, F-185, the shared
-words of design § 3 and the corrections; TC-199-167 and 169 replaced by TC-199-190), TC-199-191 … 194 (corrections
-8, 2 and 6, 4, 1, 3 and 5); `test/rules/notam-bw01-pairs-1.test.js` … `-4.test.js`, TC-199-190, the two-facts test:
-every ordered pair of 56 statements, joined by a period, a comma and `AND`, at the departure, the destination and an
-alternate, in both formats, GPS filed and not filed (3,080 pairs, 110,880 results), expected the lines of each
-statement alone put together, and a reader broken on purpose that turns it red. A positive and a negative test per
+words of design § 3 and the corrections; TC-199-167 and 169 replaced by TC-199-190), TC-199-191 … 195 (corrections
+8, 2 and 6, 4, 1, 3 and 5; F-193); `test/rules/notam-bw01-pairs-1.test.js` … `-4.test.js`, TC-199-190, the two-facts
+test: every ordered pair of 56 statements, joined by a period, a comma and `AND`, and 4 arrival sentences without a
+state word as separate sentences beside each statement in both orders and beside each other (F-193), at the
+departure, the destination and an alternate, in both formats, GPS filed and not filed (3,080 pairs and 460 arrival
+pairs, 116,400 results), expected the lines of each statement alone put together, and two readers broken on purpose
+(only the first fact gives a line; a sentence with no state joins whatever it is about) that turn it red. A positive and a negative test per
 rule at ORIG, DEST and an alternate, NavBlue and FlightKeys; R1 with the weather green, yellow, red, unknown and none.
 
 ## Integration boundary
