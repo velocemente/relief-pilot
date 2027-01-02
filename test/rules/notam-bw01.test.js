@@ -43,6 +43,11 @@
  *   TC-199-167  each kind of list with 31 other sentences, both orders, every role and format: no line v1.15.0 shows
  *               for the other sentence is missing or lower, except the listed R1 to R4 exceptions; the check can fail
  *   TC-199-168  F-174, F-175, F-177 … F-181 by name with their negatives (rows added to the TC-199-165 table)
+ *   Correction to fix round 3 (F-182): a NOTAM is departure-only only when every sentence is the departure's
+ *   TC-199-169  a SID, a SID with a reason and the takeoff minimums, each with the other sentences of TC-199-167 and
+ *               F-182, both orders, destination and alternate: nothing v1.15.0 shows for the other sentence is missing
+ *               or lower, except the listed R1 to R4 exceptions; the departure's own lines stay off; negatives: real
+ *               departure wordings stay departure-only; the check can fail
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -526,7 +531,8 @@ test('TC-199-155 the 56 packages, each airport in its own role: v1.15.0 against 
     }
   }
   assert.equal(evaluations, 258);
-  assert.equal(hidden, 94, 'departure-only NOTAMs on arrival cards');
+  // 93: correction to fix round 3 (F-182), a test NOTAM shaped like a SID NOTAM says nothing of a departure and shows as v1.15.0
+  assert.equal(hidden, 93, 'departure-only NOTAMs on arrival cards');
   assert.equal(lastLineLost, 0, 'at the departure, no NOTAM loses its last line');
   assert.equal(lowered, 0, 'no runway line lower with the weather not given');
   assert.equal(notNavaid, 0);
@@ -1136,4 +1142,107 @@ test('TC-199-168 SYNTHETIC fix round 3: F-174, F-175, F-177 to F-181 by name, wi
     // two sentences, two lines (positive of the rule)
     assert.deepEqual(at('RWY 09 CLSD. ILS RWY 27 U/S.')[role].slice().sort(), ['red*|27|ILS RWY 27 U/S', 'red|09|RWY 09 CLSD']);
   }
+});
+
+// ══ TC-199-169 correction to fix round 3 (F-182) ══════════════════════════════════════════════════════════════
+
+const F4_OPEN = ['SID QZAXO1A NOT AVBL.', 'SID QZAXO1A NOT AVBL DUE TO ZQX VOR U/S.', 'TAKEOFF MINIMUMS RWY 27 CHANGED.'];
+const F4_OTHER = [...new Set([...F3_OTHER, 'ILS RWY 27 DOWNGRADED TO CAT I.', 'ILS RWY 27 CAT II/III NOT AVBL.', 'RNP RWY 27 NOT AVBL.',
+  'RFFS CAT 5.', 'RWY 27 BRAKING ACTION POOR.', 'TWY A CLSD.', 'RWY 27 PAPI U/S.', 'GPS UNRELIABLE.', 'FUEL NOT AVBL.'])];
+// Every exception: [other sentence, the v1.15.0 line, the sentence's own line now, rule]. A navaid out in a SID or takeoff
+// minimums NOTAM is the departure's and has no line on an arrival card (D-TBD-BW-17, R4); the rest are the sentence's
+// own line changed alone, as R1 asks (the mark; "PROC CHANGE" becomes "U/S").
+const F4_EXCEPTIONS = [
+  ['ZQX VOR U/S.', 'red|GENERAL|ZQX VOR U/S', 'yellow|GENERAL|ZQX VOR U/S', 'R4'],
+  ['ZQX VOR U/S.', 'yellow|GENERAL|ZQX VOR U/S', 'yellow|GENERAL|ZQX VOR U/S', 'R4'],
+  ['QXW NDB U/S.', 'red|GENERAL|QXW NDB U/S', 'yellow|GENERAL|QXW NDB U/S', 'R4'],
+  ['QXW NDB U/S.', 'yellow|GENERAL|QXW NDB U/S', 'yellow|GENERAL|QXW NDB U/S', 'R4'],
+  ['ZQQ DME U/S.', 'red|GENERAL|ZQQ DME U/S', 'yellow|GENERAL|ZQQ DME U/S', 'R4'],
+  ['ZQQ DME U/S.', 'yellow|GENERAL|ZQQ DME U/S', 'yellow|GENERAL|ZQQ DME U/S', 'R4'],
+  ['QZX VORTAC U/S.', 'red|GENERAL|QZX VORTAC U/S', 'yellow|GENERAL|QZX VORTAC U/S', 'R4'],
+  ['QZX VORTAC U/S.', 'yellow|GENERAL|QZX VORTAC U/S', 'yellow|GENERAL|QZX VORTAC U/S', 'R4'],
+  ['XQZ VOR/DME ON TEST, DO NOT USE.', 'red|GENERAL|VOR DO NOT USE', 'none', 'R4'],
+  ['ILS RWY 01 U/S.', 'red|01|ILS RWY 01 U/S', 'red*|01|ILS RWY 01 U/S', 'R1'],
+  ['ILS 02 U/S.', 'red|02|ILS RWY 02 U/S', 'red*|02|ILS RWY 02 U/S', 'R1'],
+  ['LOC RWY 09 U/S.', 'red|09|LOC RWY 09 U/S', 'red*|09|LOC RWY 09 U/S', 'R1'],
+  ['ILS RWY 09 CAT II/III NOT AVBL.', 'red|09|ILS RWY 09 CAT II/III N/A', 'red*|09|ILS RWY 09 CAT II/III N/A', 'R1'],
+  ['ILS RWY 27 DOWNGRADED TO CAT I.', 'red|27|ILS DOWNGRADED RWY 27', 'red*|27|ILS DOWNGRADED RWY 27', 'R1'],
+  ['ILS RWY 27 CAT II/III NOT AVBL.', 'red|27|ILS RWY 27 CAT II/III N/A', 'red*|27|ILS RWY 27 CAT II/III N/A', 'R1'],
+  ['RNP RWY 27 NOT AVBL.', 'yellow|27|RNP RWY 27 PROC CHANGE', 'none', 'R1'],
+];
+const F4_ROLES = ['DEST', 'ALT'];
+// For each opening, other sentence, order, arrival role and format: every line v1.15.0 shows for the other sentence
+// (its own line, or its NOTAM-text line when it has none) is there, in a colour no lower, unless the sentence changes it
+// alone (an exception); the departure's own lines (those only the opening gives, at the departure) are not.
+function f4Check(mod) {
+  const cache = new Map(), problems = [], exceptions = new Set();
+  const get = (m, t, role, fk) => { const k = [m === V15 ? 'v15' : m === M ? 'M' : 'x', t, role, fk].join('|');
+    if (!cache.has(k)) cache.set(k, lines(m.evalNotams([notice(t, fk)], role, 690, null, '2034-05-11', 420, undefined, undefined)));
+    return cache.get(k); };
+  const shown = ls => ls.filter(x => x[0] !== 'HIDDEN');
+  let n = 0;
+  for (const fk of [false, true]) for (const role of F4_ROLES) for (const d of F4_OPEN) for (const o of F4_OTHER) for (const body of [d + ' ' + o, o + ' ' + d]) {
+    n++;
+    const all = shown(get(mod, body, role, fk)), own15 = shown(get(V15, o, role, fk)), ownNew = shown(get(M, o, role, fk));
+    const want = [...shown(get(V15, body, role, fk)).filter(b => own15.some(x => f3Key(x) === f3Key(b))), ...own15.filter(x => x[2] === null)];
+    for (const b of want) {
+      const ok = b[2] === null ? all.some(x => f3Strength(x) >= f3Strength(b)) : all.some(x => f3Key(x) === f3Key(b) && f3Strength(x) >= f3Strength(b));
+      if (ok) continue;
+      const own = ownNew.find(x => f3Key(x) === f3Key(b));
+      const sameAlone = ownNew.find(x => b[2] === null ? f3Strength(x) >= f3Strength(b) : f3Key(x) === f3Key(b) && f3Strength(x) >= f3Strength(b));
+      const departure = /\b(?:VOR|NDB|DME|VORTAC)\b/.test(o);   // D-TBD-BW-17: the departure's navaid
+      if (departure || !sameAlone) { exceptions.add([o, f3Line(b), own ? f3Line(own) : 'none'].join('\t')); continue; }
+      problems.push(`${fk ? 'FK' : 'NB'} ${role}: ${body} :: ${f3Line(b)} -> missing or lower`);
+    }
+    const depLines = shown(get(mod, d, 'ORIG', fk)).filter(x => !ownNew.some(y => f3Key(y) === f3Key(x)) && !shown(get(mod, d, role, fk)).some(y => f3Key(y) === f3Key(x)));
+    for (const x of depLines) if (all.some(y => f3Key(y) === f3Key(x))) problems.push(`${fk ? 'FK' : 'NB'} ${role}: ${body} :: departure line ${f3Line(x)} on the arrival card`);
+  }
+  return { n, problems, exceptions };
+}
+
+test('TC-199-169 SYNTHETIC correction to fix round 3 (F-182): a NOTAM is departure-only only when every sentence is the departure\'s', () => {
+  const { n, problems, exceptions } = f4Check(M);
+  assert.equal(n, F4_OPEN.length * F4_OTHER.length * 2 * F4_ROLES.length * 2);
+  assert.equal(F4_OTHER.length, 37);
+  assert.deepEqual(problems, []);
+  assert.deepEqual([...exceptions].sort(), F4_EXCEPTIONS.map(e => e.slice(0, 3).join('\t')).sort());
+  for (const e of F4_EXCEPTIONS) assert.ok(['R1', 'R2', 'R3', 'R4'].includes(e[3]));
+  // the PM's wordings by name, at the destination and an alternate, both formats: the other sentence's line, no departure line
+  const PM = [['SID QZAXO1A NOT AVBL. ILS RWY 27 DOWNGRADED TO CAT I.', 'red*|27|ILS DOWNGRADED RWY 27'],
+    ['SID QZAXO1A NOT AVBL. ILS RWY 27 CAT II/III NOT AVBL.', 'red*|27|ILS RWY 27 CAT II/III N/A'],
+    ['SID QZAXO1A NOT AVBL. RNP RWY 27 NOT AVBL.', 'red*|27|RNP RWY 27 U/S'], ['SID QZAXO1A NOT AVBL. RFFS CAT 5.', 'red|GENERAL|ARFF/RFFS DOWNGRADED'],
+    ['SID QZAXO1A NOT AVBL. RWY 27 BRAKING ACTION POOR.', 'red|27|RWY 27 FICON'], ['SID QZAXO1A NOT AVBL. TWY A CLSD.', 'yellow|GENERAL|TWY A CLSD'],
+    ['SID QZAXO1A NOT AVBL. RWY 27 PAPI U/S.', 'yellow|27|PAPI/VASI U/S RWY 27'], ['SID QZAXO1A NOT AVBL. GPS UNRELIABLE.', 'yellow|GENERAL|GPS/GNSS UNRELIABLE'],
+    ['SID QZAXO1A NOT AVBL. FUEL NOT AVBL.', 'yellow|GENERAL|null'], ['TAKEOFF MINIMUMS RWY 27 CHANGED. FUEL NOT AVBL.', 'yellow|GENERAL|null'],
+    ['TAKEOFF MINIMUMS RWY 27 CHANGED. TWY A CLSD.', 'yellow|GENERAL|TWY A CLSD'],
+    // its own code review: a departure or note word inside a sentence about something else; a clause after ";" or AND;
+    // the takeoff minimums second
+    ['SID QZAXO1A NOT AVBL. RFFS CAT 5 EFFECTIVE 0100.', 'red|GENERAL|ARFF/RFFS DOWNGRADED'],
+    ['SID QZAXO1A NOT AVBL. GPS UNRELIABLE, RNAV EQUIPPED ACFT USE CAUTION.', 'yellow|GENERAL|GPS/GNSS UNRELIABLE'],
+    ['SID QZAXO1A NOT AVBL. TWY A CLSD, USE TWY B AS ASSIGNED BY ATC.', 'yellow|GENERAL|TWY A CLSD'],
+    ['SID QZAXO1A NOT AVBL. FUEL NOT AVBL REF AIP SUP 12/26.', 'yellow|GENERAL|null'],
+    ['SID QZAXO1A NOT AVBL. OBST LGT U/S ON TOWER 500FT AGL.', 'yellow|GENERAL|null'],
+    ['SID QZAXO1A NOT AVBL. WIP ON TWY A, CRANES IN USE.', 'yellow|GENERAL|null'],
+    ['SID QZAXO1A NOT AVBL. TWY A CLSD AT QZZQ INTL.', 'yellow|GENERAL|TWY A CLSD'],
+    ['SID QZAXO1A NOT AVBL; RWY 27 PAPI U/S.', 'yellow|27|PAPI/VASI U/S RWY 27'],
+    ['SID QZAXO1A NOT AVBL AND RWY 27 PAPI U/S.', 'yellow|27|PAPI/VASI U/S RWY 27'],
+    ['RWY 27 PAPI U/S. TAKEOFF MINIMUMS RWY 27 CHANGED.', 'yellow|27|PAPI/VASI U/S RWY 27'],
+    ['TAKEOFF MINIMUMS RWY 27 CHANGED. ILS RWY 27 DME U/S.', 'yellow|27|ILS DME U/S RWY 27']];
+  eachFormat(fk => { for (const role of F4_ROLES) for (const [w, line] of PM) assert.deepEqual(tableLines(w, role, { fk }), [line], `${role} ${w}`); });
+  // NEGATIVE: real departure wordings stay departure-only at the destination and an alternate, and show at the departure
+  const DEP = ['SID QZAXO1A NOT AVBL. QZUVE TRANSITION NA.', 'SID QZAXO1A: CLIMB GRADIENT 350 FT PER NM TO 3000.',
+    'TAKEOFF MINIMUMS AND (OBSTACLE) DEPARTURE PROCEDURES AMDT 3. RWY 27, TAKEOFF MINIMUMS 400-1 3/4 OR STANDARD WITH MINIMUM CLIMB OF 310 FT PER NM TO 900. ALL OTHER DATA AS PUBLISHED.',
+    'TAKEOFF MINIMUMS RWY 27 CHANGED. NOTE: TEMPORARY CRANE 1200 FT NW OF RWY 27, 250 FT AGL.', 'TAKEOFF MINIMUMS RWY 27 CHANGED. RWY 09, 300-1.',
+    'SID QZAXO1A NOT AVBL. ZQX VOR U/S.', 'SID QZAXO1A NOT AVBL. ZQX DME OTS.', 'SID QZAXO1A NOT AVBL DUE TO ZQX VOR U/S.',
+    'SID QZAXO1A: DME REQUIRED.', 'SID QZAXO1A: RNAV 1 GPS REQUIRED.', 'SID QZAXO1A: TURN RIGHT HEADING 270, EXPECT RADAR VECTORS.',
+    'SID QZAXO1A AMDT 2. CHART NOTE: MSA 3100. REF AIP AD 2 QZZQ 5-7-1 DATED 01 JAN 2034. END PART 1 OF 2',
+    'TAKEOFF MINIMUMS RWY 27 CHANGED. RWYS 4L/R, NA-OBST.', 'QZUVE TRANSITION NA. SID QZAXO1A NOT AVBL.'];
+  eachFormat(fk => { for (const w of DEP) {
+    for (const role of F4_ROLES) { const r = run(w, role, { fk }); assert.ok(r.issues.some(i => i.departureOnly) && lines(r).every(x => x[0] === 'HIDDEN'), `${role} ${w}`); }
+    assert.ok(lines(run(w, 'ORIG', { fk })).some(x => x[0] !== 'HIDDEN'), 'ORIG ' + w);
+  } });
+  // NEGATIVE: the check fails when a module hides every SID or takeoff minimums NOTAM on an arrival card
+  const broken = { evalNotams: (raw, role, ...a) => { const r = M.evalNotams(raw, role, ...a);
+    return role === 'ORIG' || !/\b(?:SID|TAKEOFF MINIMUMS)\b/.test(raw.join(' ')) ? r : { ...r, issues: r.issues.map(i => ({ ...i, rows: [] })) }; } };
+  assert.ok(f4Check(broken).problems.length > 0, 'the check can fail');
 });

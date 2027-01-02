@@ -22,6 +22,9 @@
  *      departure has no line on an arrival card (issues[].departureOnly).
  *   No sentence changes the line of another sentence (fix round 3): each
  *      sentence is also read on its own, and keeps its own lines.
+ *   Departure-only only when every sentence is the departure's (F-182); on
+ *      an arrival card the other sentences keep their lines, the departure's
+ *      own lines stay off.
  *   evalNotams() keeps its arguments and its result shape.
  *
  * Changelog v1.15.0 (ledger P-27)
@@ -2190,12 +2193,64 @@ function _bwSubject(nu) {
   if (/^(?:TAKE ?-?OFF MINIM(?:UMS?|A)|TKOF MIN)/.test(lead)) return 'ODP';
   return null;
 }
-// A NOTAM only about a departure: a SID, the takeoff minimums or the obstacle departure
-// procedure, and nothing about an arrival, an approach, a closed runway or an obstacle.
-function _bwDepartureOnly(nu) {
+// F-182 (correction to fix round 3): what belongs to a departure, sentence by sentence. The SID or the takeoff
+// minimums, its climb and route, the navaid, DME, GPS or RNAV equipment it needs (a navaid out in a SID or takeoff
+// minimums NOTAM is the departure's, D-TBD-BW-17), "all other data as published", a runway with its takeoff minimums
+// ("RWY 27, 300-1") or alone. Chart and obstacle notes and what says nothing of its own (a reference, an edition, a
+// part marker, "… unchanged", the airport's name) only in a sentence that reports no state of anything. A sentence
+// that gives a line of its own that is not the departure's (TKOF MIN, the SID, its GPS, a navaid) is never the
+// departure's. Anything else is not the departure's.
+const _BW_DEP_SUBJECT = new RegExp('\\b(?:SIDS?|STANDARD INSTRUMENT DEPARTURES?|DEPARTURES?|DEPS?|ODP|TKOF|TAKE ?-?OFF|' +
+  'CLIMB(?:ING|S)?|CLB|GRADIENTS?|FT (?:PER|/) ?NM|TRANSITIONS?|TRANS|ROUTES?|RTE|HEADINGS?|HDG|VECTOR(?:S|ING)?|' +
+  'DIVERSE|VCOA|ALL OTHER DATA|AS PUBLISHED|D?VOR(?:/DME)?|DME|TACAN|D?VORTAC|NDB)\\b|' +
+  '\\b(?:GPS|GNSS|RNAV|RADAR)\\b[^.;]{0,40}\\b(?:REQUIRED|REQ|EQUIPPED|EQUIPMENT|SYSTEMS?)\\b|' +
+  '\\b(?:REQUIRED|REQ|EQUIPPED|EQUIPMENT)\\b[^.;]{0,40}\\b(?:GPS|GNSS|RNAV|RADAR)\\b');
+const _BW_DEP_NOTE = new RegExp('\\b(?:TURNS?|MAINTAIN|CROSS|OBST(?:ACLES?|NS?)?|CRANES?|TREES?|ANTENNAS?|POLES?|BLDGS?|BUILDINGS?|' +
+  'TERRAIN|MSL|AGL|AMSL|AMDT|CHART|NOTES?|MSA|TRACK|DIRECT|DCT|EQPT|OVERLAYS?|AS ASSIGNED BY ATC|REF|AIP|DATED|' +
+  'EFF(?:ECTIVE)?|UNCHANGED|PART \\d+ OF \\d+)\\b');
+const _BW_DEP_MINIMA = /^(?:RWYS? )?[0-9]{1,2}[LRC]?(?:\/[LRC])?(?:(?:[\/,]| AND | ?& ?| )+[0-9]{1,2}[LRC]?(?:\/[LRC])?)*[ ,:]+(?:(?:[0-9]+(?:[- \/][0-9\/ ]+)?|STD|STANDARD|NA(?: ?- ?OBST(?:ACLES?)?)?|N\/A|NOT AUTH(?:ORI[ZS]ED)?|OR|WITH)[ ,]*)+\.?$/;
+const _BW_DEP_NOTHING = /^(?:ALL(?: OTHER)?|(?:AS )?PUBLISHED|(?:RWYS? )?[0-9]{1,2}[LRC]?|[A-Z .'-]+ (?:INTL|INTERNATIONAL|RGNL|REGIONAL|MUNI|FIELD|AIRPORT|ARPT)\b[A-Z ,.'-]*)\.?$/;
+const _BW_STATE = /\b(?:U\/S|CLSD|CLOSED|NOT|NA|N\/A|OUT|OTS|SUSPENDED|WITHDRAWN|UNAVBL|AVBL|POOR|REDUCED|DOWNGRADED|LTD|LIMITED|WIP|INOP|FAIL(?:ED|URE)?|UNRELIABLE|UNUSABLE|DEGRADED|JAMM(?:ED|ING)|INTERFERENCE|SPOOF(?:ED|ING)|ON TEST|CHANGED|CAUTION|HAZARD|ACTIVITY|WORK|MAINT)\b/;
+const _bwDepartureRow = r => !r.label || /^TKOF MIN\b|— RNAV WITH GPS REQUIRED$|\bDEP\b/.test(r.label) || (r.navaid && !r.rwy) || r.category === 'SID' || r.category === 'ODP';
+function _bwDepartureSentence(s) {
+  const t = s.trim(), state = _BW_STATE.test(t);
+  if (!(_BW_DEP_SUBJECT.test(t) || _BW_DEP_MINIMA.test(t) || (!state && (_BW_DEP_NOTE.test(t) || _BW_DEP_NOTHING.test(t))))) return false;
+  return _classifyRows(t, t, 'DEST', '', true).every(_bwDepartureRow);
+}
+// The sentences of a SID or takeoff minimums NOTAM (one sentence of it is enough, except in an obstacle NOTAM) with,
+// for each, whether it is the departure's; null for another NOTAM.
+function _bwDepartureParts(nu) {
   const n = _bwNormalize(nu);
-  const subject = _bwSubject(n);
-  if (subject !== 'SID' && subject !== 'ODP') return false;
+  // a heading of the briefing package printed after the NOTAM's last sentence is no part of it (as _ownNotamText)
+  const ls = _ownNotamText(n).split('\n');
+  while (ls.length > 2 && !ls[ls.length - 1].trim()) ls.pop();
+  if (ls.length > 2 && OBSTACLE_RULE.sectionHeading.test(ls[ls.length - 1]) && !/\d/.test(ls[ls.length - 1]) && /\.\s*$/.test(ls[ls.length - 2])) ls.pop();
+  const sentences = _bwSentences(_bwBody(ls.join('\n'))).flatMap(t => t.split(/; */)).filter(t => /[A-Z]{2}/.test(t));
+  const sid = x => { const k = _bwSubject(x); return k === 'SID' || k === 'ODP'; };
+  if (!sid(n) && (_bwSubject(n) === 'OBST' || !sentences.some(sid))) return null;   // an obstacle NOTAM keeps its rule (D67)
+  return sentences.map(t => ({ t, departure: _bwDepartureSentence(t) }));
+}
+// On an arrival card, a SID or takeoff minimums NOTAM that also says something else keeps that sentence's lines
+// and not the departure's: a line only a departure sentence gives goes; a line of another sentence stays, or
+// comes in, as that sentence gives it on its own; one with no line of its own comes in as the NOTAM text.
+function _bwArrivalRows(rows, parts, rowsOf) {
+  const dep = new Set(), other = [];
+  for (const p of parts) { const rs = rowsOf(p.t); if (p.departure) rs.forEach(r => dep.add(_bwKey(r))); else other.push(rs); }
+  const keep = new Set(other.flat().map(_bwKey));
+  const out = rows.filter(r => keep.has(_bwKey(r)) || !dep.has(_bwKey(r)));
+  for (const rs of other) for (const r of rs) {
+    if (!r.label && out.length) continue;
+    if (!out.some(x => _bwKey(x) === _bwKey(r))) out.push({ ...r });
+  }
+  return out;
+}
+// A NOTAM only about a departure: a SID, the takeoff minimums or the obstacle departure
+// procedure, every sentence the departure's (F-182), and nothing about an arrival, an approach, a
+// closed runway or an obstacle.
+function _bwDepartureOnly(nu) {
+  const parts = _bwDepartureParts(nu);
+  if (!parts || !parts.every(p => p.departure)) return false;
+  const n = _bwNormalize(nu);
   const t = _ownNotamText(n).replace(/\s+/g, ' ');
   if (/\b(?:STARS?|STANDARD (?:TERMINAL )?ARRIVALS?|ARRIVALS?|IAP|IAC|INSTRUMENT APPROACH)\b/.test(t)) return false;
   if (/\b(?:APCH|APPROACH)\b(?! (?:END|AREA|SURFACE|SIDE|ZONE|LIGHTS?|LGTS?))/.test(t)) return false;
@@ -2509,12 +2564,12 @@ function _bwSentences(text) {
   return out.map(([a, b]) => text.slice(a, b).trim()).filter(x => /[A-Z]{2}/.test(x));
 }
 const _bwStrength = r => r.level === 'red' ? (r.followsWeather ? 2 : 3) : r.level === 'yellow' ? 1 : 0;
+// the sentences of the body: the header lines are no sentence (as _bwLead reads them)
+const _bwBody = nu => _ownNotamText(nu).split('\n').map(l => l.trim()).filter(l => l && !/^-\s/.test(l) && !_BW_SCHED.test(l) &&
+  !/^(?:SCHEDULE|CREATED):/.test(l) && !/^(?:\d{2}(?:-\d{2})?[ ,]+)+\d{4}-\d{4}/.test(l)).join(' ').replace(/\s+/g, ' ').trim();
 function _bw01Rows(rows, nu, role, gpsFiled, v15Of) {
   const whole = _bw01Pass(rows, nu, role, gpsFiled);
-  // the sentences of the body: the header lines are no sentence (as _bwLead reads them)
-  const body = _ownNotamText(nu).split('\n').map(l => l.trim()).filter(l => l && !/^-\s/.test(l) && !_BW_SCHED.test(l) &&
-    !/^(?:SCHEDULE|CREATED):/.test(l) && !/^(?:\d{2}(?:-\d{2})?[ ,]+)+\d{4}-\d{4}/.test(l)).join(' ').replace(/\s+/g, ' ').trim();
-  const sentences = v15Of ? _bwSentences(body) : [];
+  const sentences = v15Of ? _bwSentences(_bwBody(nu)) : [];
   if (sentences.length < 2) return whole.rows;
   const ctx = { subject: _bwSubject(nu), lead: _bwLead(nu) };
   const alone = sentences.map(t => _bw01Pass(v15Of(t), t, role, gpsFiled, ctx).rows);
@@ -3454,8 +3509,12 @@ function evalNotams(notams, role, etaMin, acftProfile, flightDateISO, depMin, ge
     // v1.16.0 (R4, Exec 1 Jan 2027: "Departure card only"): a NOTAM only about a departure (a SID, the
     // takeoff minimums, the obstacle departure procedure) has no line on an arrival card and gives it no colour.
     const departureOnly = !isOrig && _bwDepartureOnly(nu);
-    const actions = departureOnly ? [] : _classifyRows(nu, ruleRaw, role, (acft && acft.type) || '', active, getWingspan, gpsFiled,
+    const classify = t => _classifyRows(t, ruleRaw, role, (acft && acft.type) || '', active, getWingspan, gpsFiled,
       obst.group === 'OTHER' && _OB_CARD_CASES.includes(obst.pattern));
+    let actions = departureOnly ? [] : classify(nu);
+    // F-182: on an arrival card, the departure's own lines of a SID or takeoff minimums NOTAM stay off it
+    const depParts = isOrig || departureOnly ? null : _bwDepartureParts(nu);
+    if (depParts && depParts.some(p => p.departure) && depParts.some(p => !p.departure)) actions = _bwArrivalRows(actions, depParts, classify);
     // ── Build display text ────────────────────────────────────────────────
     // Skip: (1) header lines starting with "- ICAO", (2) day-range+time schedule
     // lines e.g. "08-09 13-17 20-24 1510-2020", (3) pure daily time-window lines

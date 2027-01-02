@@ -57,6 +57,17 @@ sentence (F-174); PRECISION, NON-PRECISION and STANDARD (INSTRUMENT) approach li
 unlettered pair in a list is one line (F-177); an ident with its frequency comes first, and a day or month word
 is no ident only beside a date number or before BE (F-180). Against 4df7c5e the 56 packages show no difference.
 
+**Correction to fix round 3 (S5/Bug PM, 2 Jan 2027; F-182).** A NOTAM is departure-only only when every sentence is
+about the departure (the SID or takeoff minimums, its climb and route, the navaid, DME, GPS or RNAV equipment it
+needs, "all other data as published"; chart and obstacle notes and what says nothing of its own only without a state;
+never a sentence with a line of its own that is not the departure's); a navaid out in a SID or takeoff minimums
+NOTAM is the departure's (D-TBD-BW-17); one such sentence in any place makes a departure NOTAM, except in an
+obstacle NOTAM. Any other sentence keeps the NOTAM on the arrival card with
+its own line or the NOTAM text; the departure's own lines stay off it. Of the 6,797 NOTAMs of the 56 packages, each
+read alone at the destination with no date, 196 of the 197 stay departure-only; the one that does not is a test
+NOTAM shaped like a SID NOTAM (P33), which now shows its NOTAM text at the destination, as v1.15.0 does. On the
+cards, against 0a501fa, that NOTAM is the only difference.
+
 On the 56 packages, each airport in its own role, 300 NOTAM-airport results differ
 from v1.15.0 with no weather given: R1 16, R2 23, R3 77, R4 184, none left over.
 No runway line is lower; 22 General rows go from red to yellow, all navaids (R3).
