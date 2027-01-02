@@ -170,7 +170,7 @@ const manifestProblems = man => Object.entries(man).flatMap(([k, e]) => [
 test('TC-174-002 rules/manifest.json: only the declared *-next key; v1.13.0 and the NAT v1.1.0 parser are out; frozen copies in test/oracle (O-79)', () => {
   // Step 5f (D90, D96): the declared *-next keys of test/lib/not-built-in.js follow the built-in ones; any other fails
   assert.deepEqual(Object.keys(MANIFEST), ['notam-rules', 'ofp-navblue', 'aircraft-profile', 'icao-fpl', 'ofp-flightkeys', 'nat-rules', 'advisory-rules', ...NOT_BUILT_IN]);
-  assert.deepEqual(NOT_BUILT_IN, [], 'F-158 PR 2: NOTAM v1.15.0 is built in; no *-next key is declared (D90, D96)');
+  assert.deepEqual(NOT_BUILT_IN, ['notam-rules-next'], 'BW01 PR 1: only NOTAM v1.16.0 is staged (D90, D96)');
   assert.deepEqual(manifestProblems(MANIFEST), NOT_BUILT_IN.map(k => `${k}: a *-next key`), 'no *-next key but the declared ones (D96)');
   assert.deepEqual(Object.values(MANIFEST).slice(0, 7).map(e => e.version), ['1.15.0', '2.0.1', '1.0.0', '1.0.0', '1.3.0', '1.2.0', '1.1.0']);   // F-158 PR 2: NOTAM v1.15.0
   assert.deepEqual(fs.readdirSync(RULES).filter(d => /-next$/.test(d)).sort(), NOT_BUILT_IN.slice().sort(), 'no *-next folder but the declared ones');

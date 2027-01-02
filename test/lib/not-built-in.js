@@ -20,5 +20,6 @@
  * F-158 PR 1 (D90, D96): only NOTAM v1.15.0 waits for the app PR. v1.14.0 stays built in.
  * F-158 PR 2 (integration PR): NOTAM v1.15.0 moved from notam-rules-next to notam-rules, built in; v1.14.0 left rules/
  * and is frozen in test/oracle. No *-next key is declared.
+ * BW01 PR 1 (module PR, D90, D96): NOTAM v1.16.0 waits under notam-rules-next until PR 2; v1.15.0 stays built in.
  */
-module.exports = { NOT_BUILT_IN: Object.freeze([]) };
+module.exports = { NOT_BUILT_IN: Object.freeze(['notam-rules-next']) };
