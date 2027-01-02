@@ -43,6 +43,11 @@ navaid's name: an ident in quotes, slashes or with its frequency or channel, the
 before it, then none; one list of ordinary words is never an ident (F-176, F-172). An unlettered pair with a category
 is one chart also on its own (F-177). Against a924a44 the 56 packages show no difference.
 
+**Correction to fix round 2 (S5/Bug PM, 1 Jan 2027).** A list of approaches runs on over its own layout: item
+numbers, letters and dashes do not end it, nor does a period when the next sentence only names approaches with
+their runways; it ends at the first sentence that says something of its own. An item number is never a runway.
+The same for MISSED APPROACH, CIRCLING and CAT II/III lists. Against 3780189 the 56 packages show no difference.
+
 On the 56 packages, each airport in its own role, 300 NOTAM-airport results differ
 from v1.15.0 with no weather given: R1 16, R2 23, R3 77, R4 184, none left over.
 No runway line is lower; 22 General rows go from red to yellow, all navaids (R3).

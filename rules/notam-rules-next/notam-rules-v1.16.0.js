@@ -2017,8 +2017,39 @@ function _bwListKind(words) {
 }
 // F-174 (fix round 2): CAT II/III not available, with UNSERVICEABLE and OUT OF SERVICE counted like U/S.
 const _BW_CAT_NA = /CAT\s*I{2,3}[^.]{0,30}(?:NOT\s+AVBL|NOT\s+AVAILABLE|\bNA\b|SUSPENDED|OTS|U\/S|UNSERVICEABLE|OUT\s+OF\s+(?:SERVICE|SVC)|NOT\s+AUTH)/;
-// A list ends with its sentence; a period before the next item's number ("1. … 2. …") does not end it.
-const _BW_LIST_STOP = /\.(?!\d)(?! *\d{1,2}\.)(?: |$)/;
+// Correction to fix round 2: a list runs on over its own layout. Item numbers, letters and dashes ("1.", "1)", "A.",
+// "-") do not end it and are never a runway; nor does a period (or "...") when the next sentence only names
+// approaches with their runways. The list ends at the first sentence that says something of its own.
+const _BW_LIST_MARK = /(^|[:;,.] ?)(\d{1,2}[.)] ?|[A-Z][.)] |- )(?=[A-Z(])/g;
+const _BW_SENTENCE  = /\.{3} ?|\.(?!\d)(?: |$)/g;
+// A number or letter is an item mark only in sequence (1, 2, 3 … or A, B, C …): "RWY 09, 27." keeps runway 27.
+function _bwMaskMarks(seg) {
+  const marks = [];
+  let num = 0, let_ = 0;
+  const masked = seg.replace(_BW_LIST_MARK, (m, pre, mk) => {
+    const n = mk.match(/^\d+/), l = mk.match(/^[A-Z](?=[.)])/);
+    if (n && +n[0] !== num + 1) return m;
+    if (l && l[0].charCodeAt(0) - 64 !== let_ + 1) return m;
+    if (n) { num++; marks.push(_bwEnd(n[0])); } else if (l) let_++;
+    return pre + ' '.repeat(mk.length);
+  });
+  return { masked, marks };
+}
+function _bwOnlyItems(sentence) {
+  return sentence.replace(new RegExp(_BW_ITEM.source, 'g'), ' ').replace(/\([^()]*\)/g, ' ')
+    .replace(/\b(?:AND|OR|IAC(?:-\d+)?|IAP)\b|[,;&\/\s]/g, '') === '';
+}
+// The extent of the list after position "from": { to, masked, marks }.
+function _bwListForward(text, from) {
+  const { masked, marks } = _bwMaskMarks(text.slice(from));
+  const cuts = [...masked.matchAll(_BW_SENTENCE)].map(m => [m.index, m.index + m[0].length]);
+  let to = masked.length;
+  for (let k = 0; k < cuts.length; k++) {
+    const next = masked.slice(cuts[k][1], k + 1 < cuts.length ? cuts[k + 1][0] : masked.length);
+    if (next.trim() && !_bwOnlyItems(next)) { to = cuts[k][0]; break; }
+  }
+  return { to: from + to, masked: masked.slice(0, to), marks };
+}
 function _bwListedApproaches(text) {
   const items = [];
   // Correction (1 Jan 2027): a lettered pair ("ILS Z OR LOC Z") is two charts; an unlettered pair ("ILS OR LOC") is one.
@@ -2032,16 +2063,25 @@ function _bwListedApproaches(text) {
   };
   const before = _BW_LIST_OUT.exec(text);
   if (before) {
-    const from = before.index + before[0].length, rest = text.slice(from), stop = rest.search(_BW_LIST_STOP);
-    const seg = stop < 0 ? rest : rest.slice(0, stop);   // fix round 2: the list ends with its sentence
+    const from = before.index + before[0].length, list = _bwListForward(text, from), seg = list.masked;
     const kind = _bwListKind(before[1]);
+    items.marks = list.marks; items.listTo = list.to;
     for (const m of seg.matchAll(_BW_ITEM)) if (!/^ *(?:\([^)]*\))? *: *MISSED\b/.test(seg.slice(m.index + m[0].length))) take(m, from, kind);
   }
   const after = _BW_OUT_AFTER.exec(text);
   if (after) {
-    const upto = text.slice(0, after.index), from = Math.max(upto.lastIndexOf('. '), upto.lastIndexOf(';')) + 1;
+    const upto = text.slice(0, after.index);
+    let from = Math.max(upto.lastIndexOf('. '), upto.lastIndexOf(';')) + 1;
     const kind = _bwListKind(upto.slice(Math.max(upto.lastIndexOf(')') + 1, from)));
-    for (const p of upto.slice(from).matchAll(/\(([^()]*)\)/g)) {
+    // correction: walk back over sentences that only name approaches (numbered or not)
+    const { masked } = _bwMaskMarks(upto);
+    for (;;) {
+      const head = masked.slice(0, Math.max(0, from - 2)), cut = Math.max(head.lastIndexOf('. '), head.lastIndexOf('... '), head.lastIndexOf(';'));
+      const prev = masked.slice(cut < 0 ? 0 : cut + 1, from);
+      if (from <= 1 || !prev.replace(/[.\s]/g, '') || !_bwOnlyItems(prev.replace(/\.+\s*$/, ''))) break;
+      from = cut < 0 ? 0 : cut + 1;
+    }
+    for (const p of masked.slice(from).matchAll(/\(([^()]*)\)/g)) {
       const at = from + p.index + 1;
       for (const m of p[1].matchAll(_BW_ITEM)) take(m, at, kind);
     }
@@ -2268,12 +2308,22 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
   // R1 — another approach reported not available, suspended or out: "<approach> RWY nn U/S".
   const listOut = _BW_LIST_OUT.exec(text);
   const listApch = listOut && _bwListKind(listOut[1]) === 'APCH';
-  const listEnd = listOut ? (i => i < 0 ? text.length : listOut.index + listOut[0].length + i)(text.slice(listOut.index + listOut[0].length).search(_BW_LIST_STOP)) : 0;
+  const listEnd = listOut ? _bwListForward(text, listOut.index + listOut[0].length).to : 0;
+  // An item number is never a runway: a row for it goes, unless the NOTAM names that runway itself.
+  const fakeRwy = new Set((listed.marks || []).filter(e => !listed.some(i => i.ends.includes(e)) &&
+    !new RegExp('\\b(?:RWY|RUNWAY|RW) ?0?' + String(parseInt(e, 10)) + '\\b').test(text)));
+  if (fakeRwy.size) out = out.filter(r => !fakeRwy.has(r.rwy));
+  // On a runway the NOTAM names itself, an item number still gives no approach that the list does not put there.
+  const onMark = e => listed.filter(i => i.ends.includes(e)).flatMap(i => [i.name, ...i.parts, ...i.halves]);
+  const markApch = (e, label) => { const m = (label || '').match(new RegExp('^(' + _procedure + ') RWY ' + e + ' (?:PROC CHANGE|U\\/S)$'));
+    return m && !onMark(e).includes(m[1]); };
+  for (const e of new Set(listed.marks || [])) if (!fakeRwy.has(e)) out = out.filter(r => !(r.rwy === e && markApch(e, r.label)));
   for (const h of hits) {
     if (!h.name || /\bCAT I{1,3}/.test(h.name) || h.name === 'LPV') continue;
     const tail = h.after.split(/[;:]|\.(?!\d)/)[0];
     if (!(_BW_APCH_VERB.test(tail) || (listApch && h.start > listOut.index && h.start < listEnd))) continue;
     for (const end of h.ends) {
+      if (fakeRwy.has(end) || ((listed.marks || []).includes(end) && !onMark(end).includes(h.name))) continue;
       const label = `${h.name} RWY ${end} U/S`;
       out = out.filter(r => !(r.rwy === end && (r.label === `${h.name} RWY ${end} PROC CHANGE` || r.label === `APCH RWY ${end} PROC CHANGE` ||
         _BW_DME_ROW.test(r.label || ''))));

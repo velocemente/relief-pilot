@@ -37,6 +37,7 @@
  *   Fix round 2 (F-174 … F-177):
  *   TC-199-165  one table: every wording of both QA reports, the fix round 1 prompt, its correction and fix round 2,
  *               with its expected lines at the departure, destination and an alternate, both formats, every weather
+ *               (its correction: a list runs on over its own layout; an item number is never a runway)
  *   TC-199-166  the same table against v1.15.0: no line lost and no lower colour, unless R3 or R4 says so
  */
 const test = require('node:test');
@@ -838,6 +839,34 @@ const TABLE = [
   ['QA2 F-177', 'ILS CAT II OR LOC RWY 27 NOT AVBL', undefined, ['red*|27|ILS CAT II OR LOC RWY 27 U/S'], ['red*|27|ILS CAT II OR LOC RWY 27 U/S'], ''],
   ['FIX2 F-177', 'ILS OR LOC RWY 27 NOT AVBL', undefined, ['red*|27|ILS OR LOC RWY 27 U/S'], ['red*|27|ILS OR LOC RWY 27 U/S'], ''],
 
+  // correction to fix round 2: a list runs on over its own layout, and each way it ends ("end")
+  ['FIX2C', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 27. 2. VOR RWY 09.', undefined, ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ''],
+  ['FIX2C', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: A. ILS Z RWY 27. B. VOR RWY 09.', undefined, ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ''],
+  ['FIX2C', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1) ILS Z RWY 27. 2) VOR RWY 09.', undefined, ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ''],
+  ['FIX2C', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: - ILS Z RWY 27. - VOR RWY 09.', undefined, ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ''],
+  ['FIX2C', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27. VOR RWY 09.', undefined, ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ''],
+  ['FIX2C', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27... VOR RWY 09...', undefined, ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ''],
+  ['FIX2C', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 25, 2. VOR RWY 07.', undefined, ['red*|25|ILS Z RWY 25 U/S','red*|07|VOR RWY 07 U/S'], ['red*|25|ILS Z RWY 25 U/S','red*|07|VOR RWY 07 U/S'], ''],
+  ['FIX2C', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 25, 2. VOR RWY 02.', undefined, ['red*|25|ILS Z RWY 25 U/S','red*|02|VOR RWY 02 U/S'], ['red*|25|ILS Z RWY 25 U/S','red*|02|VOR RWY 02 U/S'], ''],
+  ['FIX2C', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1.ILS Z RWY 27(QZZQ-10A). 2.VOR RWY 09(QZZQ-10D).', undefined, ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ''],
+  ['FIX2C end', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27. ILS RWY 09 CAT II/III NOT AVBL.', undefined, ['red*|09|ILS RWY 09 CAT II/III N/A','red*|27|ILS Z RWY 27 U/S'], ['red*|09|ILS RWY 09 CAT II/III N/A','red*|27|ILS Z RWY 27 U/S'], ''],
+  ['FIX2C end', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27. RNP RWY 09 AVBL.', undefined, ['yellow|09|RNP RWY 09 PROC CHANGE','red*|27|ILS Z RWY 27 U/S'], ['yellow|09|RNP RWY 09 PROC CHANGE','red*|27|ILS Z RWY 27 U/S'], ''],
+  ['FIX2C end', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 27. 2. VOR RWY 09. RNP RWY 18 AVBL.', undefined, ['yellow|18|RNP RWY 18 PROC CHANGE','red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ['yellow|18|RNP RWY 18 PROC CHANGE','red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ''],
+  ['FIX2C end', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: A. ILS Z RWY 27. B. VOR RWY 09. ILS RWY 18 CAT II/III NOT AVBL.', undefined, ['red*|18|ILS RWY 18 CAT II/III N/A','red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ['red*|18|ILS RWY 18 CAT II/III N/A','red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ''],
+  ['FIX2C end', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1) ILS Z RWY 27. 2) VOR RWY 09. RNP RWY 18 AVBL.', undefined, ['yellow|18|RNP RWY 18 PROC CHANGE','red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ['yellow|18|RNP RWY 18 PROC CHANGE','red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ''],
+  ['FIX2C end', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: - ILS Z RWY 27. - VOR RWY 09. RNP RWY 18 AVBL.', undefined, ['yellow|18|RNP RWY 18 PROC CHANGE','red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ['yellow|18|RNP RWY 18 PROC CHANGE','red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ''],
+  ['FIX2C end', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27... VOR RWY 09... RNP RWY 18 AVBL.', undefined, ['yellow|18|RNP RWY 18 PROC CHANGE','red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ['yellow|18|RNP RWY 18 PROC CHANGE','red*|27|ILS Z RWY 27 U/S','red*|09|VOR RWY 09 U/S'], ''],
+  ['FIX2C', 'THE FOLLOWING MISSED APPROACH PROCEDURES NOT AVAILABLE: 1. ILS X RWY 27. 2. VOR RWY 09.', undefined, ['yellow|27|ILS X RWY 27 — MISSED APCH CHANGE','yellow|09|VOR RWY 09 — MISSED APCH CHANGE'], ['yellow|27|ILS X RWY 27 — MISSED APCH CHANGE','yellow|09|VOR RWY 09 — MISSED APCH CHANGE'], ''],
+  ['FIX2C end', 'THE FOLLOWING MISSED APPROACH PROCEDURES NOT AVAILABLE: 1. ILS X RWY 27. 2. VOR RWY 09. RNP RWY 18 NOT AVBL.', undefined, ['red*|18|RNP RWY 18 U/S','yellow|27|ILS X RWY 27 — MISSED APCH CHANGE','yellow|09|VOR RWY 09 — MISSED APCH CHANGE'], ['red*|18|RNP RWY 18 U/S','yellow|27|ILS X RWY 27 — MISSED APCH CHANGE','yellow|09|VOR RWY 09 — MISSED APCH CHANGE'], ''],
+  ['FIX2C', 'THE FOLLOWING CIRCLING PROCEDURES NOT AVAILABLE: 1. ILS X RWY 27. 2. VOR RWY 09.', undefined, ['yellow|27|ILS X RWY 27 PROC CHANGE','yellow|09|VOR RWY 09 PROC CHANGE'], ['yellow|27|ILS X RWY 27 PROC CHANGE','yellow|09|VOR RWY 09 PROC CHANGE'], ''],
+  ['FIX2C end', 'THE FOLLOWING CIRCLING PROCEDURES NOT AVAILABLE: - ILS X RWY 27. - VOR RWY 09. RNP RWY 18 NOT AVBL.', undefined, ['yellow|27|ILS X RWY 27 PROC CHANGE','yellow|09|VOR RWY 09 PROC CHANGE','red*|18|RNP RWY 18 U/S'], ['yellow|27|ILS X RWY 27 PROC CHANGE','yellow|09|VOR RWY 09 PROC CHANGE','red*|18|RNP RWY 18 U/S'], ''],
+  ['FIX2C', 'THE FOLLOWING CAT II PROCEDURES NOT AVAILABLE: 1. ILS RWY 27. 2. ILS RWY 09.', undefined, ['red*|27|ILS RWY 27 CAT II/III N/A','red*|09|ILS RWY 09 CAT II/III N/A'], ['red*|27|ILS RWY 27 CAT II/III N/A','red*|09|ILS RWY 09 CAT II/III N/A'], ''],
+  ['FIX2C end', 'THE FOLLOWING CAT II PROCEDURES NOT AVAILABLE: A. ILS RWY 27. B. ILS RWY 09. RNP RWY 18 AVBL.', undefined, ['yellow|18|RNP RWY 18 PROC CHANGE','red*|27|ILS RWY 27 CAT II/III N/A','red*|09|ILS RWY 09 CAT II/III N/A'], ['yellow|18|RNP RWY 18 PROC CHANGE','red*|27|ILS RWY 27 CAT II/III N/A','red*|09|ILS RWY 09 CAT II/III N/A'], ''],
+  ['FIX2C', '1. IAC-1 (ILS Z RWY 27). 2. IAC-2 (VOR Y RWY 09) PROCEDURES ARE SUSPENDED', undefined, ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR Y RWY 09 U/S'], ['red*|27|ILS Z RWY 27 U/S','red*|09|VOR Y RWY 09 U/S'], ''],
+  ['FIX2C end', 'RNP RWY 18 AVBL. IAC-1 (ILS Z RWY 27), IAC-2 (VOR Y RWY 09) PROCEDURES ARE SUSPENDED', undefined, ['red*|18|RNP RWY 18 U/S','red*|27|ILS Z RWY 27 U/S','red*|09|VOR Y RWY 09 U/S'], ['red*|18|RNP RWY 18 U/S','red*|27|ILS Z RWY 27 U/S','red*|09|VOR Y RWY 09 U/S'], ''],
+  ['FIX2C end', 'ILS RWY 18 CAT II/III NOT AVBL. IAC-1 (ILS Z RWY 27), IAC-2 (VOR Y RWY 09) PROCEDURES ARE SUSPENDED', undefined, ['red*|18|ILS RWY 18 CAT II/III N/A','red*|27|ILS Z RWY 27 U/S','red*|09|VOR Y RWY 09 U/S'], ['red*|18|ILS RWY 18 CAT II/III N/A','red*|27|ILS Z RWY 27 U/S','red*|09|VOR Y RWY 09 U/S'], ''],
+  ['FIX2C', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 09, 27. VOR RWY 18.', undefined, ['red*|09|ILS Z RWY 09 U/S','red*|27|ILS Z RWY 27 U/S','red*|18|VOR RWY 18 U/S'], ['red*|09|ILS Z RWY 09 U/S','red*|27|ILS Z RWY 27 U/S','red*|18|VOR RWY 18 U/S'], ''],
+  ['FIX2C', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 02. 2. VOR RWY 09.', undefined, ['red*|02|ILS Z RWY 02 U/S','red*|09|VOR RWY 09 U/S'], ['red*|02|ILS Z RWY 02 U/S','red*|09|VOR RWY 09 U/S'], ''],
 ];
 const tableLines = (body, role, o) => lines(run(body, role, o)).map(x => x[0] === 'HIDDEN' ? 'HIDDEN' : `${x[0]}${x[3] ? '*' : ''}|${x[1]}|${x[2]}`);
 
@@ -871,6 +900,18 @@ test('TC-199-165 SYNTHETIC fix round 2: every wording of both QA reports and the
   for (const w of ['QOLA VOR DO NOT USE', 'VOR DO NOT USE']) assert.deepEqual(at(w)[4], ['yellow|GENERAL|VOR DO NOT USE'], 'F-172: no name: ' + w);
   assert.deepEqual(at('ILS CAT II AND III OR LOC RWY 27 NOT AVBL')[4], ['red*|27|ILS CAT II AND III OR LOC RWY 27 U/S'], 'F-177');
   assert.deepEqual(at('ILS CAT II OR LOC RWY 27 NOT AVBL')[4], ['red*|27|ILS CAT II OR LOC RWY 27 U/S'], 'F-177');
+  // correction: item numbers, letters, dashes and a sentence that only names approaches do not end a list
+  const LIST = 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ';
+  for (const w of ['1. ILS Z RWY 27. 2. VOR RWY 09.', 'A. ILS Z RWY 27. B. VOR RWY 09.', '1) ILS Z RWY 27. 2) VOR RWY 09.',
+                   '- ILS Z RWY 27. - VOR RWY 09.', 'ILS Z RWY 27. VOR RWY 09.', 'ILS Z RWY 27... VOR RWY 09...'])
+    assert.deepEqual(at(LIST + w)[4].slice().sort(), ['red*|09|VOR RWY 09 U/S', 'red*|27|ILS Z RWY 27 U/S'], 'the list runs on: ' + w);
+  assert.deepEqual(at(LIST + '1. ILS Z RWY 25, 2. VOR RWY 07.')[4].slice().sort(), ['red*|07|VOR RWY 07 U/S', 'red*|25|ILS Z RWY 25 U/S'], 'an item number is no runway');
+  assert.deepEqual(at(LIST + 'ILS Z RWY 09, 27. VOR RWY 18.')[4].slice().sort(),
+    ['red*|09|ILS Z RWY 09 U/S', 'red*|18|VOR RWY 18 U/S', 'red*|27|ILS Z RWY 27 U/S'], 'a runway after a comma is still a runway');
+  // NEGATIVE: the list ends at the first sentence that says something of its own
+  assert.ok(at(LIST + '1. ILS Z RWY 27. 2. VOR RWY 09. RNP RWY 18 AVBL.')[4].includes('yellow|18|RNP RWY 18 PROC CHANGE'));
+  assert.ok(at(LIST + 'ILS Z RWY 27. ILS RWY 09 CAT II/III NOT AVBL.')[4].includes('red*|09|ILS RWY 09 CAT II/III N/A'));
+  assert.ok(!at(LIST + 'ILS Z RWY 27. ILS RWY 09 CAT II/III NOT AVBL.')[4].includes('red*|09|ILS RWY 09 U/S'));
 });
 
 test('TC-199-166 SYNTHETIC fix round 2: the table against v1.15.0, no line lost and no lower colour unless R3 or R4 says so', () => {
