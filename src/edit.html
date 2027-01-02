@@ -19,11 +19,11 @@ function _d57Read(val) {
 }
 // Stores the date as the OFP prints it (DD MON YY) with the crew flag; the timeline,
 // NOTAM and weather windows follow (D51).
+// BW03 R3 / R4: the next save (commitEdit()) goes to the open flight's save, and replaces any other save that the date
+// now makes the same flight (saveFlight(), _saveMerge).
 function _d57Set(iso) {
-  const oldDate = S.date;
   const date = `${iso.slice(8, 10)} ${_D57_MON[+iso.slice(5, 7) - 1]} ${iso.slice(2, 4)}`;
-  const flights = getFlights(), k = flights.findIndex(f => f.fltNum === S.fltNum && f.date === oldDate);
-  if (k >= 0) { flights[k].date = date; putFlights(flights); }   // keep the same saved flight
+  _saveMerge = true;
   S.date = date;
   S.dateEnteredByCrew = true;
   window._flightDateISO = iso;

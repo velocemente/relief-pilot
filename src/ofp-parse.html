@@ -573,6 +573,7 @@ function parseOFP() {
   _tlBuild();
 
   renderNote();
+  _saveImport = true;   // BW03 R2: this OFP replaces the saves of the same flight (saveFlight())
   saveFlight();
   // D57: no readable flight date → the date pop-up, prefilled with today's UTC date.
   if (!S.date) openEdit('date');

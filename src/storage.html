@@ -39,25 +39,94 @@ function _savesStrip() {
   if (changed) putFlights(flights);
 }
 // Item 6 PR 2: the revised-OFP path (_ofpRevise) holds the save of the import it runs (parseOFP()) and saves once,
-// at its end, under the open flight's saved id (atId). Without atId a save is keyed as before.
+// at its end, under the open flight's saved id.
 let _saveHold = false;
-function saveFlight(atId) {
+// BW03 R3: the saved id of the open flight (loadFlight(), or its first save); null: not saved yet. Every save of the
+// open flight goes to it, never to a flight found by Flight ID and date. resetStateForNewFlight() clears it.
+let _openFlightId = null;
+// BW03 R2 / R4: the open flight's next save replaces the saves of the same flight (_sameFlight). _saveImport: its OFP
+// came in (parseOFP(); the revised OFP too): that save also stores the import's PDF, or, pasted text, removes the
+// earlier one. _saveMerge: the crew entered the date (_d57Set()); the stored PDF is kept as by any edit. Cleared once
+// the save is stored; a save refused (storage full, O-107) leaves them set and changes nothing (R5).
+let _saveImport = false, _saveMerge = false;
+// BW03 R1: the same flight = the same Flight ID and the same departure. The departure is the Flight ID's day
+// ("ABC123/30") read as the full date with that day nearest the operating date ("DD MON YY"), the earlier of two equally
+// near; a Flight ID without a day, or no operating date: the Flight ID and the date, as before.
+const _FLT_MON = {JAN:0,FEB:1,MAR:2,APR:3,MAY:4,JUN:5,JUL:6,AUG:7,SEP:8,OCT:9,NOV:10,DEC:11};
+function _flightDeparture(fltNum, date) {
+  const d = String(fltNum || '').match(/\/(\d{2})$/), m = String(date || '').match(/^(\d{2}) ([A-Z]{3}) (\d{2})$/);
+  if (!d || !m || !(m[2] in _FLT_MON)) return null;
+  const day = +d[1], op = Date.UTC(2000 + +m[3], _FLT_MON[m[2]], +m[1]);
+  let best = null, gap = Infinity;
+  for (let k = -2; k <= 2; k++) {   // months in date order: the earlier of two equally near wins
+    const t = new Date(Date.UTC(2000 + +m[3], _FLT_MON[m[2]] + k, day));
+    if (t.getUTCDate() !== day || Math.abs(t - op) >= gap) continue;
+    best = t; gap = Math.abs(t - op);
+  }
+  return best ? best.toISOString().slice(0, 10) : null;
+}
+function _flightKey(fltNum, date) {
+  const dep = _flightDeparture(fltNum, date);
+  return JSON.stringify(dep ? ['dep', fltNum, dep] : ['date', fltNum || '', date || '']);
+}
+// A save without a Flight ID (an unrecognised PDF, F-18, with a date the crew entered) is no other save's flight.
+const _sameFlight = (f, fltNum, date) => !!f && !!f.fltNum && !!fltNum && _flightKey(f.fltNum, f.date) === _flightKey(fltNum, date);
+// BW03 trap 2: the stored-PDF writes and removals, one after the other in the order the saves made them, so an older
+// one that ends late never comes back over a newer one. buf null: remove.
+let _pdfWrites = Promise.resolve();
+function _pdfWrite(id, buf) {
+  _pdfWrites = _pdfWrites.then(() => (buf ? _pdfDb.set(id, buf) : _pdfDb.del(id))).catch(() => {});
+  return _pdfWrites;
+}
+function saveFlight() {
   if (_saveHold) return;
   if (!S.fltNum && !S.date) return;
   const flights = getFlights();
-  const id = 'f_' + Date.now();
-  const idx = typeof atId === 'string' ? flights.findIndex(f => f.id === atId)
-                                        : flights.findIndex(f => f.fltNum === S.fltNum && f.date === S.date);
+  let idx = _openFlightId ? flights.findIndex(f => f.id === _openFlightId) : -1;
+  const supersede = _saveImport || _saveMerge;
+  let drop = [], from = -1;
+  if (supersede) {
+    // R2 / R4: the other saves of the same flight. A flight not yet saved takes the place and id of the first of them
+    // (one with an active FCIR/ASAP record first); one left open keeps its own.
+    const active = i => !!(flights[i].state && flights[i].state.fcirAsap);
+    const same = flights.map((f, i) => i).filter(i => i !== idx && _sameFlight(flights[i], S.fltNum, S.date));
+    if (idx < 0 && same.length) {
+      const a = same.findIndex(active);
+      idx = same.splice(a >= 0 ? a : 0, 1)[0];
+      if (!S.fcirAsap && active(idx)) from = idx;
+    }
+    // R4: the FCIR/ASAP record (the switch and its text) of one of them is carried over when the open flight has none
+    // active. A save with an active record that is not carried over is never removed.
+    if (!S.fcirAsap && from < 0) { const a = same.find(active); if (a !== undefined) from = a; }
+    drop = same.filter(i => i === from || !active(i));
+  }
+  const id = idx >= 0 ? flights[idx].id : 'f_' + Date.now();
   const state = {...S};
   delete state.rawOFP;   // O-118: re-derived from the stored PDF (_ofpRederive)
+  if (from >= 0) { state.fcirAsap = true; state.fcirNarrative = String(flights[from].state.fcirNarrative || ''); }
   const entry = { id, fltNum:S.fltNum, date:S.date, at:new Date().toISOString(), state, aptData: JSON.parse(JSON.stringify(airportData)),
                   timeline: JSON.parse(JSON.stringify(_tl)) };   // D51: dated OUT / OFF / ETAs
-  const stableId = idx >= 0 ? flights[idx].id : entry.id;
-  if (idx >= 0) { flights[idx] = {...entry, id: stableId}; }
-  else { flights.unshift(entry); }
-  putFlights(flights);
-  // Persist PDF binary to IndexedDB (fire-and-forget — non-blocking)
-  if (pdfArrayBuffer) _pdfDb.set(stableId, pdfArrayBuffer).catch(() => {});
+  const gone = new Set(drop.map(i => flights[i].id));
+  if (idx >= 0) flights[idx] = entry;
+  else flights.unshift(entry);
+  if (!putFlights(flights.filter(f => !gone.has(f.id)))) return;   // R5: nothing saved, no PDF written or removed
+  _openFlightId = id;
+  const imported = _saveImport;
+  _saveImport = _saveMerge = false;
+  // The PDF in memory is stored with the flight (fire-and-forget — non-blocking). None in memory: an edit keeps the stored
+  // one (it may still be loading, loadFlight()); the import of pasted text removes it (R2). The removed saves' PDFs go.
+  if (pdfArrayBuffer) _pdfWrite(id, pdfArrayBuffer);
+  else if (imported) _pdfWrite(id, null);
+  gone.forEach(g => _pdfWrite(g, null));
+  if (from >= 0) {   // trap 5: shown at once, as for a flight opened with it (loadFlight())
+    S.fcirAsap = true; S.fcirNarrative = state.fcirNarrative;
+    _fcirActive = true;
+    const tog = document.getElementById('fcirToggle');
+    if (tog) tog.checked = true;
+    const lbl = document.getElementById('fcirLabel');
+    if (lbl) lbl.classList.add('active');
+    renderNote();
+  }
 }
 function deleteFlight(id) {
   // Block deletion if FCIR/ASAP is active — must be turned off first
@@ -67,7 +136,7 @@ function deleteFlight(id) {
     return;
   }
   putFlights(getFlights().filter(f => f.id !== id));
-  _pdfDb.del(id);  // remove PDF binary from IndexedDB
+  _pdfWrite(id, null);  // remove PDF binary from IndexedDB (after any write still pending)
   _clearResumeView();
   renderFlightList();
 }
@@ -87,6 +156,7 @@ function loadFlight(entry) {
   // Always start from a clean slate — prevents any residual state from a
   // previously viewed flight bleeding into the loaded one.
   resetStateForNewFlight();
+  _openFlightId = entry.id || null;   // BW03 R3: the crew's entries are saved to this flight
   // Restore state from saved entry
   Object.assign(S, entry.state || {});
   // D62: names in a flight saved before are removed, in the app and in storage.
@@ -127,7 +197,7 @@ function loadFlight(entry) {
   // (navlog, O-118) and the FlightKeys RAW views (O-107) are re-derived from it.
   const seq = ++_loadSeq;
   if (entry.id) {
-    _pdfDb.get(entry.id).then(buf => {
+    _pdfWrites.then(() => _pdfDb.get(entry.id)).then(buf => {   // BW03 trap 2: after the writes and removals still pending
       if (seq !== _loadSeq) return;   // another flight was opened meanwhile
       if (buf) {
         pdfArrayBuffer = buf;
