@@ -133,7 +133,7 @@ let _activeFlightTab = 'note';
 const _RESUME_KEY = 'rp_resume_view';
 function _saveResumeView() {
   const flights = getFlights();
-  const entry = flights.find(f => f.fltNum === S.fltNum && f.date === S.date);
+  const entry = _openFlightId ? flights.find(f => f.id === _openFlightId) : null;   // BW03 R3: the open flight's save
   if (!entry) return;
   try {
     localStorage.setItem(_RESUME_KEY, JSON.stringify({
@@ -694,6 +694,7 @@ function resetStateForNewFlight() {
   _aptAlertTextsDrop();   // D-TBD-4-6 (Q67 B)
   if (_rawTextSeq !== null) closeRawText();   // D-TBD-2b-14: also when the import is then refused and nothing is redrawn
   _fcirActive = false;
+  _openFlightId = null; _saveImport = false; _saveMerge = false;   // BW03: no saved flight is open
   _hdrCollapsed = false;
   window._flightDateISO = '';
   _tlClear();

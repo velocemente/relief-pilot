@@ -294,8 +294,7 @@ async function processRevisedPDF(file) {
     if (seq !== _loadSeq) return null;
     if (pdfPages) old = { fullText: pdfRawText, pages: pdfPages };
     else if (S.rawIndex) {
-      const open = getFlights().find(f => f.fltNum === S.fltNum && f.date === S.date);
-      const buf = open ? await _pdfDb.get(open.id).catch(() => null) : null;
+      const buf = _openFlightId ? await _pdfDb.get(_openFlightId).catch(() => null) : null;   // BW03 R3
       if (seq !== _loadSeq) return null;
       old = buf ? await read(buf).catch(() => null) : null;
       if (seq !== _loadSeq) return null;
@@ -362,7 +361,7 @@ function _ofpReviseAs(result, ask, openId, openRev) {
 // the question the crew answered Yes (processRevisedPDF), or undefined. Atomic: if anything throws, the open
 // flight is put back as it was and nothing is saved ('failed').
 // D-TBD-6-14 (amends D-TBD-6-9 for the Flight ID): the Flight ID (XXX123/DD, S.fltNum) is the flight's, so it
-// must match, exactly as saveFlight() matches it; an empty one on either side does not match. Another Flight ID
+// must be the same; an empty one on either side does not match. Another Flight ID
 // is refused before anything is read for the commit or changed ('flight-id-mismatch'). A changed callsign, date,
 // origin, destination or aircraft type is listed and never refused. D-TBD-6-15 / -16: a revision that raises a
 // question loads only once it is answered Yes ('question' otherwise, nothing changed), then as _ofpReviseAs()
@@ -374,7 +373,7 @@ function _ofpRevise(next, prev, read, answered) {
   if (ask && answered !== ask) return { ok: false, code: 'question', question: ask };
   if (!ask && (!S.fltNum || !next.fltNum || next.fltNum !== S.fltNum)) return { ok: false, code: 'flight-id-mismatch' };
   const openId = S.fltNum, openRev = S.ofpRevision, as = ask ? (r => _ofpReviseAs(r, ask, openId, openRev)) : undefined;
-  const open = getFlights().find(f => f.fltNum === S.fltNum && f.date === S.date);
+  const openSaved = _openFlightId;   // BW03 R3: the revision is saved to the open flight's save
   const undo = _ofpReviseUndo();
   try {
     // Question 1 Yes: both OFPs compared under the open Flight ID (the stored PDF may print the other form)
@@ -392,6 +391,7 @@ function _ofpRevise(next, prev, read, answered) {
     pdfArrayBuffer = read.buf; pdfRawText = read.fullText; pdfPages = read.pages;
     _saveHold = true; _parseAs = as || null;
     try { parseOFP(); } finally { _saveHold = false; _parseAs = null; }
+    _openFlightId = openSaved;
     Object.assign(S, kept);
     _fcirActive = !!S.fcirAsap;
     const tog = document.getElementById('fcirToggle');
@@ -416,7 +416,7 @@ function _ofpRevise(next, prev, read, answered) {
     S.ofpRevisionChanges = { status: !prev ? 'previous-unavailable' : rows.length ? 'changes' : 'no-changes',
       from: prev && prev.revision ? prev.revision.revision : null, to: nx.revision ? nx.revision.revision : null, rows };
     _ofpReviseRedraw();
-    saveFlight(open ? open.id : undefined);
+    saveFlight();   // BW03 R2 / R4: as an import (parseOFP() set _saveImport), under the open flight's saved id
     _saveResumeView();
   } catch (err) {
     undo();
@@ -426,11 +426,12 @@ function _ofpRevise(next, prev, read, answered) {
 }
 
 // What _ofpRevise() writes, as it was: S (in place, key order kept), airportData, the PDF and its views, the alert
-// state, the timeline, the FCIR/ASAP toggle, the flight date and the saved flights. Returns the function that puts
+// state, the timeline, the FCIR/ASAP toggle, the flight date, the open flight's saved id (BW03) and the saved flights. Returns the function that puts
 // it back. (The reset and the import replace these objects; they never change the old ones in place.)
 function _ofpReviseUndo() {
   const s = { ...S }, apt = airportData, tl = JSON.parse(JSON.stringify(_tl)), seq = _loadSeq;
   const g = { pdfArrayBuffer, pdfRawText, pdfPages, _rawViews, _ofpTexts, _ofpPills, _pdfDocProxy, _fcirActive, _hdrCollapsed,
+              _openFlightId, _saveImport, _saveMerge,
               iso: window._flightDateISO, alerts: [..._aptAlerts], cause: JSON.parse(JSON.stringify([..._aptAlertCause])), icon: _aptAlertIcon, scroll: _aptAlertScroll };
   let saved = null;
   try { saved = localStorage.getItem('rp_flights'); } catch (e) {}
@@ -438,7 +439,8 @@ function _ofpReviseUndo() {
     Object.keys(S).forEach(k => { delete S[k]; });
     Object.assign(S, s);
     airportData = apt; _tl = tl; _loadSeq = seq;
-    ({ pdfArrayBuffer, pdfRawText, pdfPages, _rawViews, _ofpTexts, _ofpPills, _pdfDocProxy, _fcirActive, _hdrCollapsed } = g);
+    ({ pdfArrayBuffer, pdfRawText, pdfPages, _rawViews, _ofpTexts, _ofpPills, _pdfDocProxy, _fcirActive, _hdrCollapsed,
+       _openFlightId, _saveImport, _saveMerge } = g);
     window._flightDateISO = g.iso;
     _aptAlerts.clear(); g.alerts.forEach(i => _aptAlerts.add(i));
     _aptAlertCause.clear(); g.cause.forEach(([i, c]) => _aptAlertCause.set(i, c));
