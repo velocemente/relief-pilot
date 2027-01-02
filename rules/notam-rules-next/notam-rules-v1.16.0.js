@@ -20,6 +20,8 @@
  *   R4 SID and obstacle departure words with GPS, missed approach words; the
  *      navaid given as a procedure's reason has no line; a NOTAM only about a
  *      departure has no line on an arrival card (issues[].departureOnly).
+ *   No sentence changes the line of another sentence (fix round 3): each
+ *      sentence is also read on its own, and keeps its own lines.
  *   evalNotams() keeps its arguments and its result shape.
  *
  * Changelog v1.15.0 (ledger P-27)
@@ -1993,7 +1995,7 @@ function _bwClauseRunway(clause) {
 
 // ── R1: another approach reported not available, suspended or out ──────────────────────
 const _BW_APCH_VERB = /^(?:,? *(?:\([^)]*\)|APCH|APPROACH|PROC(?:EDURE)?S?|IAP|IS|ARE|HAS BEEN|TEMPORARILY|TEMPO)\b *)*(?:NOT AVBL|NOT AVAILABLE|UNAVBL|UNAVAILABLE|SUSPENDED|WITHDRAWN|U\/S|UNSERVICEABLE|OTS|OUT OF (?:SVC|SERVICE)|NOT AUTH(?:ORI[ZS]ED)?|N\/?A)\b(?! *EXC)/;
-const _BW_LIST_OUT  = /\b(?:FLW|FOLLOWING) ((?:[A-Z\/]+ ){0,4})PROCEDURES? (?:ARE |IS )?(?:NOT AVBL|NOT AVAILABLE|UNAVBL|SUSPENDED|WITHDRAWN|U\/S|UNSERVICEABLE|OTS|OUT OF (?:SVC|SERVICE))\b/;
+const _BW_LIST_OUT  = /\b(?:FLW|FOLLOWING) ((?:[A-Z\/-]+ ){0,4})PROCEDURES? (?:ARE |IS )?(?:NOT AVBL|NOT AVAILABLE|UNAVBL|SUSPENDED|WITHDRAWN|U\/S|UNSERVICEABLE|OTS|OUT OF (?:SVC|SERVICE))\b/;
 
 // F-173 (fix round 1, Exec 1 Jan 2027 "Name the approach"): the approaches of a list of approaches not
 // available, suspended or out (the verb before the list, or after a list in brackets), and one approach
@@ -2007,7 +2009,7 @@ const _BW_ITEM      = new RegExp('\\b(' + _BW_APCH_NAME + '(?: OR ' + _BW_APCH_N
 const _BW_OUT_AFTER = /\bPROC(?:EDURE)?S? (?:ARE |IS )?(?:TEMPO(?:RARILY)? )?(?:NOT AVBL|NOT AVAILABLE|UNAVBL|UNAVAILABLE|SUSPENDED|WITHDRAWN|U\/S|UNSERVICEABLE|OTS|OUT OF (?:SVC|SERVICE))\b(?! *EXC)/;
 // F-175 (fix round 2): the words before PROCEDURES say what is out. Only a list of approaches as such
 // gives "<approach> RWY nn U/S"; MISSED APPROACH, CIRCLING and CAT II / CAT III lists read otherwise.
-const _BW_LIST_APCH_WORDS = /^(?:(?:INSTRUMENT|INST|APPROACH|APPROACHES|APCH|IAP|IAC|RNAV|RNP|GNSS|GPS|ILS|LOC|VOR|NDB|DME|THE|OF) ?)*$/;
+const _BW_LIST_APCH_WORDS = /^(?:(?:PRECISION|NON-PRECISION|NONPRECISION|STANDARD|INSTRUMENT|INST|APPROACH|APPROACHES|APCH|IAP|IAC|RNAV|RNP|GNSS|GPS|ILS|LOC|VOR|NDB|DME|THE|OF) ?)*$/;
 function _bwListKind(words) {
   const w = (words || '').trim();
   if (/\bMISSED\b/.test(w)) return 'MISSED';
@@ -2103,26 +2105,32 @@ function _bwListedApproaches(text) {
 
 // ── R3: the navaid itself ─────────────────────────────────────────────────────────────────
 const _BW_NAV_TYPE = '(?:DVOR\\/DME|VOR\\/DME|DVORTAC|VORTAC|DVOR|VOR|TACAN|NDB|DME)';
-const _BW_NAV_STOP = new RegExp('^(?:AND|OR|THE|OF|TO|NAV|FLW|DUE|FOR|AT|ON|IN|ILS|LOC|RWY|SID|STAR|IAP|ODP|AD|MIL|NEW|ALL|MAINT|FREQ|CH|IS|ARE|AZM|NOT|OUT|OTS|INOP|BTN|BY|VIA|WITH|FM|FROM|NM|DEG|APCH|PROC|REF|AIP|SFC|UNL|LTD|LIMITED|LIMITATION|DDM|IDENT|ID|' +
-  // F-176 (fix round 2): helping verbs; places and equipment; work and date words are never an ident.
-  'DO|DID|HAS|HAD|MAY|CAN|WAS|NOW|BE|WILL|ARE|GET|USE|ENR|APT|TWR|RNG|ANT|ARP|FIR|ACC|APP|TMA|CTR|GND|SYS|SVC|PWR|' +
-  'WIP|EST|PERM|UFN|WEF|TIL|DLY|H24|HJ|HN|MON|TUE|WED|THU|FRI|SAT|SUN|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC)$');
+const _BW_NAV_WORD = '^(?:AND|OR|THE|OF|TO|NAV|FLW|DUE|FOR|AT|ON|IN|ILS|LOC|RWY|SID|STAR|IAP|ODP|AD|MIL|NEW|ALL|MAINT|FREQ|CH|IS|ARE|AZM|NOT|OUT|OTS|INOP|BTN|BY|VIA|WITH|FM|FROM|NM|DEG|APCH|PROC|REF|AIP|SFC|UNL|LTD|LIMITED|LIMITATION|DDM|IDENT|ID)$';
+const _BW_NAV_STOP = new RegExp(_BW_NAV_WORD.slice(0, -2) + '|' +
+  // F-176 (fix round 2): helping verbs; places and equipment; work words are never an ident in b or c.
+  'DO|DID|HAS|HAD|CAN|WAS|NOW|BE|WILL|ARE|GET|USE|ENR|APT|TWR|RNG|ANT|ARP|FIR|ACC|APP|TMA|CTR|GND|SYS|SVC|PWR|' +
+  'WIP|EST|PERM|UFN|WEF|TIL|DLY|H24|HJ|HN)$');
+// F-180 (fix round 3): a day or month word is no ident only when a date number stands beside it or the next word is BE.
+const _BW_NAV_DATE = /^(?:MON|TUE|WED|THU|FRI|SAT|SUN|JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)$/;
 // F-176 (fix round 2, replaces the fix round 1 order): a. an ident in quotes or slashes, or with its frequency or
 // channel; b. the ident after the type; c. the ident before the type; d. none. At most 3 letters (or I-XXX).
 function _bwNavName(s, m) {
   const after = s.slice(m.index + m[0].length), prior = s.slice(0, m.index);
-  const ident = w => w && !_BW_NAV_STOP.test(w) && !new RegExp('^' + _BW_NAV_TYPE + '$').test(w) && !/^\d+$/.test(w) ? w : null;
-  // a. in quotes or slashes, or with its frequency or channel
+  const type = w => new RegExp('^' + _BW_NAV_TYPE + '$').test(w);
+  const date = (w, before, next) => _BW_NAV_DATE.test(w) && (/\b\d{1,2} *$/.test(before) || /^ *(?:\d{1,2}\b|(?:NOT )?BE\b)/.test(next));
+  const ident = (w, before, next) => w && !_BW_NAV_STOP.test(w) && !type(w) && !/^\d+$/.test(w) && !date(w, before, next) ? w : null;
+  // a. in quotes or slashes, or with its frequency or channel: read before the list of ordinary words (F-180)
   const q = after.match(/^ *['’‘`"]([A-Z0-9]{2,3})['’‘`"]/) || prior.match(/\/([A-Z0-9]{2,3})\/ (?:NAV )?$/);
   if (q) return q[1];
   const a = after.match(/^ +(?:IDENT? +)?\(?(I-[A-Z]{3}|[A-Z]{2,3})\)?(?=[ \/,.]|$)/);
-  const aName = a && ident(a[1]);
-  if (aName && /^ *(?:\d{3}(?:\.\d+)? ?(?:MHZ|KHZ)|CH ?\d{1,3}[XY]?\b|\d{3}(?:\.\d+)?\/CH)/.test(after.slice(a[0].length))) return aName;
+  const freq = /^ *(?:\d{3}(?:\.\d+)? ?(?:MHZ|KHZ)|CH ?\d{1,3}[XY]?\b|\d{3}(?:\.\d+)?\/CH)/;
+  if (a && freq.test(after.slice(a[0].length)) && !new RegExp(_BW_NAV_WORD).test(a[1]) && !type(a[1])) return a[1];
   // b. after the type
+  const aName = a && ident(a[1], prior + m[0] + ' ', after.slice(a[0].length));
   if (aName) return aName;
   // c. before the type
   const b = prior.match(/\b([A-Z0-9]{2,3}) NAV $/) || prior.match(/(?:^|[\s,(])(I-[A-Z]{3}|[A-Z]{2,3})\)? $/);
-  return (b && ident(b[1])) || null;   // d. none
+  return (b && ident(b[1], prior.slice(0, prior.lastIndexOf(b[1], b.index + b[0].length)), ' ' + m[0] + after)) || null;   // d. none
 }
 const _bwNavCompatible = (row, named) => row === named || named.split('/').includes(row) || row.replace(/^D/, '') === named.replace(/^D/, '') ||
   named.replace(/^D/, '').split('/').includes(row.replace(/^D/, ''));
@@ -2236,15 +2244,18 @@ const _BW_MKR_WORDS = /^(?:MARKER|OM\/LOM) U\/S\b/;
 const _BW_GPS_ROW   = / — (?:RNAV WITH GPS REQUIRED|NA, GPS NOT FILED)$/;
 const _BW_DME_ROW   = /^(?:ILS )?DME U\/S(?: RWY \S+)?$/;
 
-function _bw01Rows(rows, nu, role, gpsFiled) {
-  if (!rows.length) return rows;
+function _bw01Pass(rows, nu, role, gpsFiled, ctx) {
+  const seen = new Map();
+  if (!rows.length) return { rows, seen };
   const orig = role === 'ORIG';
   const text = _ownNotamText(nu).replace(/\s+/g, ' ').trim();
-  const subject = _bwSubject(nu);
+  const subject = ctx ? ctx.subject : _bwSubject(nu);
   const hits = _runwaySubjects(text).filter(h => !h.location);
   const apchSlot = orig ? 5 : 2, changeSlot = orig ? 5 : 3, navSlot = orig ? 5 : 2;
   const equipmentOnly = !/\b(?:AMDT|IAP|IAC)\b/.test(text);
   let out = rows.map(r => ({ ...r }));
+  for (const r of out) if (!seen.has(_bwKey(r))) seen.set(_bwKey(r), { ...r });
+  const add = r => { if (!seen.has(_bwKey(r))) seen.set(_bwKey(r), { ...r }); out.push(r); };
   const has = (rwy, label) => out.some(r => (r.rwy || null) === (rwy || null) && r.label === label);
   const mark = r => Object.assign(r, { level: 'red', followsWeather: true });
   const r1 = (rwy, label) => ({ slot: apchSlot, level: 'red', rwy, label, keyRe: NM.US_WORDS, followsWeather: true, bw: true });
@@ -2262,7 +2273,7 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
     const label = o.kind === 'ILS' ? `ILS RWY ${o.rwy} U/S` : o.kind === 'LOC' ? `LOC U/S RWY ${o.rwy}`
       : o.kind === 'GP' ? `ILS GS U/S RWY ${o.rwy} (LOC ONLY)` : `ILS DME U/S RWY ${o.rwy}`;
     if (has(o.rwy, label)) continue;
-    out.push(o.kind === 'DME' ? { slot: apchSlot, level: 'yellow', rwy: o.rwy, label, keyRe: NM.US_WORDS, bw: true } : r1(o.rwy, label));
+    add(o.kind === 'DME' ? { slot: apchSlot, level: 'yellow', rwy: o.rwy, label, keyRe: NM.US_WORDS, bw: true } : r1(o.rwy, label));
   }
 
   // R1 — CAT II/III not available and an ILS downgrade: a line of their own (today's words).
@@ -2284,17 +2295,21 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
     if (!catClauses.includes(null)) out = out.filter(r => !(/CAT II\/III N\/A$/.test(r.label || '') && named.has(r.rwy) && !catClauses.includes(r.rwy)));
   }
   if (catText !== text && !NM.CAT_DG.test(catText) && !/\bDOWNGRADED\b/.test(catText)) out = out.filter(r => !/\bDOWNGRADED\b/.test(r.label || '') || /^ARFF|RFFS/.test(r.label));
-  if (catNa && !out.some(r => /CAT II\/III N\/A$/.test(r.label || ''))) {
-    const rwy = _bwClauseRunway(clauseOf(_BW_CAT_NA)) || fallbackRwy();
+  // F-174 (fix round 3): each sentence that reports CAT II/III not available has its line, on the runway it names
+  // itself, before or after the category; a sentence that names none takes the NOTAM's runway (as before).
+  const catLine = rwy => out.some(r => /CAT II\/III N\/A$/.test(r.label || '') && (r.rwy || null) === (rwy || null));
+  if (catNa) for (const c of catText.split(/;|\.(?!\d)/).filter(c => _BW_CAT_NA.test(c))) {
+    const own = _bwClauseRunway(c), rwy = own || fallbackRwy();
+    if (own ? catLine(rwy) : out.some(r => /CAT II\/III N\/A$/.test(r.label || ''))) continue;
     const name = /\bILS\b/.test(text) ? 'ILS' : 'APCH';
     if (rwy && !NM.CAT_II_NA.test(catText)) out = out.filter(r => !(r.rwy === rwy && r.label === `${name} RWY ${rwy} PROC CHANGE`));   // F-174
-    out.push(r1(rwy, rwy ? `${name} RWY ${rwy} CAT II/III N/A` : 'APCH CAT II/III N/A'));
+    add(r1(rwy, rwy ? `${name} RWY ${rwy} CAT II/III N/A` : 'APCH CAT II/III N/A'));
   }
   if ((_BW_DOWNGRADE.test(catText) || NM.CAT_DG.test(catText) && /\bILS\b/.test(text)) && /\bDOWNGRADED\b/.test(catText) &&
       !out.some(r => /\bDOWNGRADED\b/.test(r.label || ''))) {
     const rwy = _bwClauseRunway(clauseOf(/\bDOWNGRADED\b/)) || fallbackRwy();
     if (equipmentOnly) out = out.filter(r => !(r.rwy === rwy && /^(?:ILS|APCH)\b.*PROC CHANGE$/.test(r.label || '')));
-    out.push(r1(rwy, rwy ? `ILS DOWNGRADED RWY ${rwy}` : 'ILS DOWNGRADED'));
+    add(r1(rwy, rwy ? `ILS DOWNGRADED RWY ${rwy}` : 'ILS DOWNGRADED'));
   }
   for (const r of out) if (/CAT II\/III N\/A$|\bDOWNGRADED\b/.test(r.label || '') && !/^ARFF|RFFS/.test(r.label)) mark(r);
 
@@ -2302,7 +2317,7 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
   for (const it of listed.filter(i => i.kind === 'CAT')) for (const end of it.ends) {
     out = out.filter(r => !(r.rwy === end && (/PROC CHANGE$/.test(r.label || '') || r.label === `ILS RWY ${end} U/S`)));
     out = out.filter(r => !(r.rwy === end && /CAT II\/III N\/A$/.test(r.label || '')));
-    out.push(r1(end, `ILS RWY ${end} CAT II/III N/A`));
+    add(r1(end, `ILS RWY ${end} CAT II/III N/A`));
   }
 
   // R1 — another approach reported not available, suspended or out: "<approach> RWY nn U/S".
@@ -2310,8 +2325,11 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
   const listApch = listOut && _bwListKind(listOut[1]) === 'APCH';
   const listEnd = listOut ? _bwListForward(text, listOut.index + listOut[0].length).to : 0;
   // An item number is never a runway: a row for it goes, unless the NOTAM names that runway itself.
-  const fakeRwy = new Set((listed.marks || []).filter(e => !listed.some(i => i.ends.includes(e)) &&
-    !new RegExp('\\b(?:RWY|RUNWAY|RW) ?0?' + String(parseInt(e, 10)) + '\\b').test(text)));
+  // F-178 (fix round 3): a runway is real if the text names it with the item marks blanked, in any spelling.
+  const unmarked = listOut ? (() => { const from = listOut.index + listOut[0].length, l = _bwListForward(text, from);
+    return text.slice(0, from) + l.masked + text.slice(l.to); })() : text;
+  const realEnds = new Set(_runwaySubjects(unmarked).flatMap(h => h.ends));
+  const fakeRwy = new Set((listed.marks || []).filter(e => !listed.some(i => i.ends.includes(e)) && !realEnds.has(e)));
   if (fakeRwy.size) out = out.filter(r => !fakeRwy.has(r.rwy));
   // On a runway the NOTAM names itself, an item number still gives no approach that the list does not put there.
   const onMark = e => listed.filter(i => i.ends.includes(e)).flatMap(i => [i.name, ...i.parts, ...i.halves]);
@@ -2327,7 +2345,7 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
       const label = `${h.name} RWY ${end} U/S`;
       out = out.filter(r => !(r.rwy === end && (r.label === `${h.name} RWY ${end} PROC CHANGE` || r.label === `APCH RWY ${end} PROC CHANGE` ||
         _BW_DME_ROW.test(r.label || ''))));
-      if (!has(end, label)) out.push(r1(end, label));
+      if (!has(end, label)) add(r1(end, label));
     }
   }
   // F-173: every listed approach, each half of a pair, its own line.
@@ -2336,19 +2354,19 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
     const names = [it.name, ...it.parts, ...it.halves];
     out = out.filter(r => !(r.rwy === end && (/PROC CHANGE$/.test(r.label || '') || names.some(n => r.label === `${n} RWY ${end} U/S`))));
     const label = `${it.name} RWY ${end} — MISSED APCH CHANGE`;
-    if (!has(end, label)) out.push({ slot: changeSlot, level: 'yellow', rwy: end, label, keyRe: NM.RESTR_WORDS });
+    if (!has(end, label)) add({ slot: changeSlot, level: 'yellow', rwy: end, label, keyRe: NM.RESTR_WORDS });
     out = out.filter(r => r.rwy || r.label);   // the NOTAM-text line gives way to the missed approach lines
   }
   listed = listed.filter(i => i.kind === 'APCH');
   for (const it of listed) if (it.halves.length === 1 && it.parts.length > 1) {
-    out = out.filter(r => !(it.ends.includes(r.rwy) && it.parts.some(p => r.label === `${p} RWY ${r.rwy} U/S`)));
+    out = out.filter(r => !(it.ends.includes(r.rwy) && it.parts.some(p => r.label === `${p} RWY ${r.rwy} U/S` || r.label === `${p} RWY ${r.rwy} PROC CHANGE`)));
   }
   for (const it of listed) for (const half of it.halves) for (const end of it.ends) {
     const label = `${half} RWY ${end} U/S`;
     out = out.filter(r => !(r.rwy === end && (r.label === `${half} RWY ${end} PROC CHANGE` || r.label === `APCH RWY ${end} PROC CHANGE` ||
       _BW_DME_ROW.test(r.label || ''))));
     const same = out.find(r => r.rwy === end && (r.label === label || new RegExp(' ' + half.replace(/[()\/]/g, '\\$&') + ' RWY ' + end + ' U\\/S$').test(' ' + (r.label || ''))));
-    if (same) mark(same); else out.push(r1(end, label));
+    if (same) mark(same); else add(r1(end, label));
   }
   // Rows that already read "<approach> RWY nn U/S" are the same fact.
   for (const r of out) {
@@ -2363,7 +2381,7 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
     for (const it of ma.items) {
       out = out.filter(r => !(r.rwy === it.rwy && (/\bPROC CHANGE$/.test(r.label || '') || _BW_DME_ROW.test(r.label || ''))));
       const label = `${it.name} RWY ${it.rwy} — MISSED APCH CHANGE`;
-      if (!has(it.rwy, label)) out.push({ slot: changeSlot, level: 'yellow', rwy: it.rwy, label, keyRe: NM.RESTR_WORDS });
+      if (!has(it.rwy, label)) add({ slot: changeSlot, level: 'yellow', rwy: it.rwy, label, keyRe: NM.RESTR_WORDS });
     }
   } else if (ma) {
     const maText = text.slice(text.search(_BW_MISSED));
@@ -2395,19 +2413,19 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
     if (subject === 'SID') {
       const names = _bwSidNames(text);
       for (const n of names.length ? names : ['SID']) {
-        out.push({ slot: 4, level, rwy: null, label: `${n === 'SID' ? 'SID' : n + ' DEPARTURE'}${ending}`, keyRe: NM.RESTR_WORDS, category: 'SID' });
+        add({ slot: 4, level, rwy: null, label: `${n === 'SID' ? 'SID' : n + ' DEPARTURE'}${ending}`, keyRe: NM.RESTR_WORDS, category: 'SID' });
       }
     } else {
       const sentence = text.split(/;|\.(?!\d)/).find(s => _BW_GPS_EXC.test(s)) || '';
       const ends = [...new Set(_runwaySubjects(sentence).filter(h => !h.location && !h.name).flatMap(h => h.ends))];
-      if (ends.length) for (const rwy of ends) out.push({ slot: 2, level, rwy, label: `DEPARTURE PROC RWY ${rwy}${ending}`, keyRe: NM.RESTR_WORDS });
-      else out.push({ slot: 2, level, rwy: null, label: `DEPARTURE PROC${ending}`, keyRe: NM.RESTR_WORDS });
+      if (ends.length) for (const rwy of ends) add({ slot: 2, level, rwy, label: `DEPARTURE PROC RWY ${rwy}${ending}`, keyRe: NM.RESTR_WORDS });
+      else add({ slot: 2, level, rwy: null, label: `DEPARTURE PROC${ending}`, keyRe: NM.RESTR_WORDS });
     }
   }
 
   // R4 — a procedure NOTAM: the navaid it gives as the reason has no line (below).
   const procedure = ['IAP', 'SID', 'ODP', 'STAR'].includes(subject) || listOut || /\bSEGMENTS? OF\b[^.]*\bPROCEDURES?\b/.test(text) ||
-    /^(?:INSTR(?:UMENT)? )?(?:APCH|APPROACH) PROC/.test(_bwLead(nu)) || /\bCHANGES? TO SIDS?\b|\bSIDS? CHANGED\b/.test(text) ||
+    /^(?:INSTR(?:UMENT)? )?(?:APCH|APPROACH) PROC/.test(ctx ? ctx.lead : _bwLead(nu)) || /\bCHANGES? TO SIDS?\b|\bSIDS? CHANGED\b/.test(text) ||
     (/\bDUE TO\b[^.;:]{0,40}\b(?:D?VOR|DME|NDB|TACAN|D?VORTAC)\b/.test(text) &&
      /\b(?:SIDS?|STARS?|ARRIVALS?|DEPARTURES?|APCH|APPROACH(?:ES)?|IAPS?|PROCEDURES?|PROCEDUER)\b/.test(text));
 
@@ -2419,7 +2437,7 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
     out = out.filter(r => !navRow(r) && (procedure || r.label || r.rwy || r.category) &&
       // "DVOR U/S" read as an approach out, in a NOTAM that names no approach
       !(r.label === 'APCH U/S' && !r.rwy && !/\b(?:APCH|APPROACH(?:ES)?|IAP|IAC|PROC(?:EDURES?)?)\b/.test(text)));
-    for (const n of nav.rows) out.push({ slot: navSlot, level: 'yellow', rwy: null, label: n.label, keyRe: NM.US_WORDS, navaid: true });
+    for (const n of nav.rows) add({ slot: navSlot, level: 'yellow', rwy: null, label: n.label, keyRe: NM.US_WORDS, navaid: true });
   } else {
     for (const r of out) if (navRow(r)) {
       const m = r.label.match(_BW_NAV_ROW);
@@ -2437,7 +2455,7 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
   // R3 — GPS unreliable, jammed or spoofed: "GPS/GNSS UNRELIABLE", General, yellow, every role.
   if (_BW_GPS_UNREL.test(text) && !_BW_GPS_HARD.test(text)) {
     out = out.filter(r => !/^GPS\/GNSS\b/.test(r.label || ''));
-    out.push({ slot: orig ? 5 : 3, level: 'yellow', rwy: null, label: 'GPS/GNSS UNRELIABLE', keyRe: NM.US_WORDS, bw: true });
+    add({ slot: orig ? 5 : 3, level: 'yellow', rwy: null, label: 'GPS/GNSS UNRELIABLE', keyRe: NM.US_WORDS, bw: true });
   }
   // R4 — the navaid given as the reason of a procedure NOTAM has no line.
   if (procedure && out.some(r => !r.navaid)) out = out.filter(r => !r.navaid);
@@ -2445,24 +2463,88 @@ function _bw01Rows(rows, nu, role, gpsFiled) {
   for (const rwy of removedDme) {
     if (out.some(r => r.rwy === rwy)) continue;
     const h = hits.find(x => x.name && x.ends.includes(rwy));
-    if (h) out.push({ slot: changeSlot, level: 'yellow', rwy, label: `${h.name} RWY ${rwy} PROC CHANGE`, keyRe: NM.RESTR_WORDS });
+    if (h) add({ slot: changeSlot, level: 'yellow', rwy, label: `${h.name} RWY ${rwy} PROC CHANGE`, keyRe: NM.RESTR_WORDS });
   }
   // A line of R1 takes the place of today's unlabelled line of the same NOTAM.
   if (out.some(r => r.bw)) out = out.filter(r => r.label || r.rwy || r.category);
   // No NOTAM loses its last line here (R4 on an arrival card is evalNotams' departureOnly).
-  if (!out.length) return rows;
+  if (!out.length) return { rows, seen };
   const distinct = new Map();
   for (const r of out) {
     const key = (r.rwy || r.subject || '') + ':' + r.label;
     if (!distinct.has(key) || r.level === 'red') distinct.set(key, r);
   }
-  return [...distinct.values()];
+  return { rows: [...distinct.values()], seen };
 }
 
 // v1.16.0: the v1.15.0 rows on the text as R2 reads it, then R1 to R4 (§ 7b).
+// Fix round 3: no sentence changes the line of another sentence. The steps above read the whole NOTAM; each
+// sentence is also read on its own (a list with its items is one sentence). A line the NOTAM gave, that a step
+// removed, replaced or recoloured although its own sentence keeps it as it is, comes back as that sentence gives it.
+// R1 to R4 change a sentence's own line: that sentence alone makes the same change, so nothing comes back.
+const _bwKey = r => (r.rwy || r.subject || '') + ':' + r.label;
+function _bwSentences(text) {
+  const cuts = [...text.matchAll(_BW_SENTENCE)].map(m => m.index + m[0].length);
+  const spans = [];
+  let s = 0;
+  for (const c of [...cuts, text.length]) if (c > s) { spans.push([s, c]); s = c; }
+  // a list is one sentence: from its header to its end, or from its first item to the verb after it
+  const ranges = [], listed = _bwListedApproaches(text);
+  const before = _BW_LIST_OUT.exec(text), after = _BW_OUT_AFTER.exec(text);
+  if (before) ranges.push([before.index, Math.max(listed.listTo || 0, before.index + before[0].length)]);
+  for (const it of listed) ranges.push([it.start, it.end]);
+  if (after) { const first = listed.filter(i => i.end <= after.index).map(i => i.start); if (first.length) ranges.push([Math.min(...first), after.index + after[0].length]); }
+  // a sentence that only names charts ("ILS OR LOC RWY 9L, AMDT 4B...") is the subject of the next one;
+  // a sentence that starts with its verb ("DO NOT USE") has the subject of the one before; one that starts with
+  // DUE TO is the reason of the one before
+  const title = t => /\bRWY\b/.test(t) && _bwOnlyItems(t.replace(/\.+/g, ' ').replace(/,? *(?:AMDT|ORIG)(?:[- ]?[A-Z0-9]+)?\b/g, ' '));
+  const verb = t => /^(?:DUE TO|BECAUSE OF|DO NOT USE|NOT TO BE USED|U\/S|UNSERVICEABLE|OUT OF (?:SVC|SERVICE)|OTS|CLSD|CLOSED|NOT AVBL|NOT AVAILABLE|UNAVBL|SUSPENDED|WITHDRAWN|ON TEST|UNRELIABLE|UNUSABLE)\b/.test(t.trim());
+  const out = [];
+  for (const sp of spans) {
+    const last = out[out.length - 1], prev = last && text.slice(last[0], last[1]), here = text.slice(sp[0], sp[1]);
+    const joined = last && (ranges.some(([a, b]) => a < sp[1] && b > last[0] && a < last[1] && b > sp[0]) ||
+      !/[A-Z]{2}/.test(prev) || title(prev) || verb(here));
+    if (joined) last[1] = sp[1]; else out.push([...sp]);
+  }
+  return out.map(([a, b]) => text.slice(a, b).trim()).filter(x => /[A-Z]{2}/.test(x));
+}
+const _bwStrength = r => r.level === 'red' ? (r.followsWeather ? 2 : 3) : r.level === 'yellow' ? 1 : 0;
+function _bw01Rows(rows, nu, role, gpsFiled, v15Of) {
+  const whole = _bw01Pass(rows, nu, role, gpsFiled);
+  // the sentences of the body: the header lines are no sentence (as _bwLead reads them)
+  const body = _ownNotamText(nu).split('\n').map(l => l.trim()).filter(l => l && !/^-\s/.test(l) && !_BW_SCHED.test(l) &&
+    !/^(?:SCHEDULE|CREATED):/.test(l) && !/^(?:\d{2}(?:-\d{2})?[ ,]+)+\d{4}-\d{4}/.test(l)).join(' ').replace(/\s+/g, ' ').trim();
+  const sentences = v15Of ? _bwSentences(body) : [];
+  if (sentences.length < 2) return whole.rows;
+  const ctx = { subject: _bwSubject(nu), lead: _bwLead(nu) };
+  const alone = sentences.map(t => _bw01Pass(v15Of(t), t, role, gpsFiled, ctx).rows);
+  const out = whole.rows.map(r => ({ ...r })), have = new Map(out.map(r => [_bwKey(r), r]));
+  // a line its own sentence keeps comes back; a navaid line that another sentence only names ("DME U/S" beside
+  // "ZQX DME U/S") is the same line
+  // R4 as approved: in a procedure NOTAM (IAP, SID, ODP, STAR) a navaid out is the reason and has no line
+  const reason = ['IAP', 'SID', 'ODP', 'STAR'].includes(ctx.subject);
+  const sameNamed = r => r.navaid && out.some(x => x.navaid && x.label !== r.label && (x.label || '').endsWith(' ' + r.label));
+  for (const rs of alone) for (const r of rs) {
+    const k = _bwKey(r);
+    if ((reason && r.navaid) || sameNamed(r)) continue;
+    if (!have.has(k) && whole.seen.has(k)) { const c = { ...r }; out.push(c); have.set(k, c); }
+  }
+  // a line keeps the colour its own sentence gives it
+  for (const r of out) {
+    const k = _bwKey(r), own = alone.flat().filter(x => _bwKey(x) === k);
+    if (!own.length || own.some(x => _bwStrength(x) === _bwStrength(r))) continue;
+    const first = whole.seen.get(k);
+    let back = own.find(x => first && _bwStrength(x) === _bwStrength(first)) || own.reduce((a, b) => _bwStrength(b) > _bwStrength(a) ? b : a);
+    if (first && _bwStrength(back) < _bwStrength(first)) back = first;   // never lower than the NOTAM first gave it
+    Object.assign(r, { level: back.level, followsWeather: back.followsWeather, slot: back.slot });
+  }
+  return out;
+}
+
 function _classifyRows(nu, raw, role, acftType, active, getWingspan, gpsFiled, obstacleFallback) {
   const n = _bwNormalize(nu);
-  return _bw01Rows(_classifyRowsV15(n, raw, role, acftType, active, getWingspan, gpsFiled, obstacleFallback), n, role, gpsFiled);
+  return _bw01Rows(_classifyRowsV15(n, raw, role, acftType, active, getWingspan, gpsFiled, obstacleFallback), n, role, gpsFiled,
+    t => _classifyRowsV15(t, raw, role, acftType, active, getWingspan, gpsFiled, obstacleFallback));
 }
 
 function _classifyNotamSlot(...args) {

@@ -48,6 +48,15 @@ numbers, letters and dashes do not end it, nor does a period when the next sente
 their runways; it ends at the first sentence that says something of its own. An item number is never a runway.
 The same for MISSED APPROACH, CIRCLING and CAT II/III lists. Against 3780189 the 56 packages show no difference.
 
+**Fix round 3 (S5/Bug PM, 2 Jan 2027; F-174, F-175, F-177 to F-181).** No sentence changes the line of another
+sentence: R1 to R4 change a sentence's own line; every place that removed a line by runway, label or kind is
+brought under this one rule, as each sentence is also read on its own and keeps its own lines. A list with its
+items, a chart title with its change and a sentence that starts with its verb or with DUE TO are one sentence. An item number never hides a real runway (F-178); an ILS out stays beside a missed approach list
+(F-179); a navaid out beside a list keeps its line (F-181). The runway of a CAT II/III line comes from its own
+sentence (F-174); PRECISION, NON-PRECISION and STANDARD (INSTRUMENT) approach lists are approaches (F-175); an
+unlettered pair in a list is one line (F-177); an ident with its frequency comes first, and a day or month word
+is no ident only beside a date number or before BE (F-180). Against 4df7c5e the 56 packages show no difference.
+
 On the 56 packages, each airport in its own role, 300 NOTAM-airport results differ
 from v1.15.0 with no weather given: R1 16, R2 23, R3 77, R4 184, none left over.
 No runway line is lower; 22 General rows go from red to yellow, all navaids (R3).

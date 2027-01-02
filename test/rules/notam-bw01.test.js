@@ -39,6 +39,10 @@
  *               with its expected lines at the departure, destination and an alternate, both formats, every weather
  *               (its correction: a list runs on over its own layout; an item number is never a runway)
  *   TC-199-166  the same table against v1.15.0: no line lost and no lower colour, unless R3 or R4 says so
+ *   Fix round 3 (F-174, F-175, F-177 … F-181): no sentence changes the line of another sentence
+ *   TC-199-167  each kind of list with 31 other sentences, both orders, every role and format: no line v1.15.0 shows
+ *               for the other sentence is missing or lower, except the listed R1 to R4 exceptions; the check can fail
+ *   TC-199-168  F-174, F-175, F-177 … F-181 by name with their negatives (rows added to the TC-199-165 table)
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -867,6 +871,57 @@ const TABLE = [
   ['FIX2C end', 'ILS RWY 18 CAT II/III NOT AVBL. IAC-1 (ILS Z RWY 27), IAC-2 (VOR Y RWY 09) PROCEDURES ARE SUSPENDED', undefined, ['red*|18|ILS RWY 18 CAT II/III N/A','red*|27|ILS Z RWY 27 U/S','red*|09|VOR Y RWY 09 U/S'], ['red*|18|ILS RWY 18 CAT II/III N/A','red*|27|ILS Z RWY 27 U/S','red*|09|VOR Y RWY 09 U/S'], ''],
   ['FIX2C', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 09, 27. VOR RWY 18.', undefined, ['red*|09|ILS Z RWY 09 U/S','red*|27|ILS Z RWY 27 U/S','red*|18|VOR RWY 18 U/S'], ['red*|09|ILS Z RWY 09 U/S','red*|27|ILS Z RWY 27 U/S','red*|18|VOR RWY 18 U/S'], ''],
   ['FIX2C', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 02. 2. VOR RWY 09.', undefined, ['red*|02|ILS Z RWY 02 U/S','red*|09|VOR RWY 09 U/S'], ['red*|02|ILS Z RWY 02 U/S','red*|09|VOR RWY 09 U/S'], ''],
+  // fix round 3 (F-174, F-175, F-177 … F-181): no sentence changes the line of another sentence ("neg": negative)
+  ['FIX3 F-178', "THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 27. RWY 19/01 CLSD.", undefined, ['red*|27|ILS Z RWY 27 U/S','red|01|RWY 01 CLSD','red|19|RWY 19 CLSD'], ['red*|27|ILS Z RWY 27 U/S','red|01|RWY 01 CLSD','red|19|RWY 19 CLSD'], ''],
+  ['FIX3 F-178', "THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 27. 2. VOR RWY 09. RWYS 02 AND 20 CLSD.", undefined, ['red*|09|VOR RWY 09 U/S','red*|27|ILS Z RWY 27 U/S','red|02|RWY 02 CLSD','red|20|RWY 20 CLSD'], ['red*|09|VOR RWY 09 U/S','red*|27|ILS Z RWY 27 U/S','red|02|RWY 02 CLSD','red|20|RWY 20 CLSD'], ''],
+  ['FIX3 F-178', "THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 27. 2. VOR RWY 09. ILS 02 U/S.", undefined, ['red*|02|ILS RWY 02 U/S','red*|09|VOR RWY 09 U/S','red*|27|ILS Z RWY 27 U/S'], ['red*|02|ILS RWY 02 U/S','red*|09|VOR RWY 09 U/S','red*|27|ILS Z RWY 27 U/S'], ''],
+  ['FIX3 F-178', "THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 27. ILS RWY 01 U/S.", undefined, ['red*|01|ILS RWY 01 U/S','red*|27|ILS Z RWY 27 U/S'], ['red*|01|ILS RWY 01 U/S','red*|27|ILS Z RWY 27 U/S'], ''],
+  ['FIX3 F-178', "RWY 19/01 CLSD. THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 27.", undefined, ['red*|27|ILS Z RWY 27 U/S','red|01|RWY 01 CLSD','red|19|RWY 19 CLSD'], ['red*|27|ILS Z RWY 27 U/S','red|01|RWY 01 CLSD','red|19|RWY 19 CLSD'], ''],
+  ['FIX3 F-178 neg', "THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 27. 2. VOR RWY 09. RWY 18 CLSD.", undefined, ['red*|09|VOR RWY 09 U/S','red*|27|ILS Z RWY 27 U/S','red|18|RWY 18 CLSD'], ['red*|09|VOR RWY 09 U/S','red*|27|ILS Z RWY 27 U/S','red|18|RWY 18 CLSD'], ''],
+  ['FIX3 F-179', "ILS RWY 27 U/S. THE FOLLOWING MISSED APPROACH PROCEDURES NOT AVAILABLE: ILS RWY 27.", undefined, ['red*|27|ILS RWY 27 U/S','yellow|27|ILS RWY 27 — MISSED APCH CHANGE'], ['red*|27|ILS RWY 27 U/S','yellow|27|ILS RWY 27 — MISSED APCH CHANGE'], ''],
+  ['FIX3 F-179', "ILS RWY 27 U/S. THE FOLLOWING MISSED APPROACH PROCEDURES NOT AVAILABLE: ILS RWY 27. FUEL NOT AVBL.", undefined, ['red*|27|ILS RWY 27 U/S','yellow|27|ILS RWY 27 — MISSED APCH CHANGE'], ['red*|27|ILS RWY 27 U/S','yellow|27|ILS RWY 27 — MISSED APCH CHANGE'], ''],
+  ['FIX3 F-179', "THE FOLLOWING MISSED APPROACH PROCEDURES NOT AVAILABLE: ILS RWY 27. ILS RWY 27 U/S.", undefined, ['red*|27|ILS RWY 27 U/S','yellow|27|ILS RWY 27 — MISSED APCH CHANGE'], ['red*|27|ILS RWY 27 U/S','yellow|27|ILS RWY 27 — MISSED APCH CHANGE'], ''],
+  ['FIX3 F-179 neg', "THE FOLLOWING MISSED APPROACH PROCEDURES NOT AVAILABLE: ILS RWY 27, VOR RWY 09.", undefined, ['yellow|09|VOR RWY 09 — MISSED APCH CHANGE','yellow|27|ILS RWY 27 — MISSED APCH CHANGE'], ['yellow|09|VOR RWY 09 — MISSED APCH CHANGE','yellow|27|ILS RWY 27 — MISSED APCH CHANGE'], ''],
+  ['FIX3 F-181', "THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27. ZQX VOR U/S.", undefined, ['red*|27|ILS Z RWY 27 U/S','yellow|GENERAL|ZQX VOR U/S'], ['red*|27|ILS Z RWY 27 U/S','yellow|GENERAL|ZQX VOR U/S'], ''],
+  ['FIX3 F-181', "ZQX NDB U/S. THE FOLLOWING CIRCLING PROCEDURES NOT AVAILABLE: VOR RWY 09.", undefined, ['yellow|09|VOR RWY 09 PROC CHANGE','yellow|GENERAL|ZQX NDB U/S'], ['yellow|09|VOR RWY 09 PROC CHANGE','yellow|GENERAL|ZQX NDB U/S'], ''],
+  ['FIX3 F-181', "THE FOLLOWING MISSED APPROACH PROCEDURES NOT AVAILABLE: ILS RWY 27. ZQX DME U/S.", undefined, ['yellow|27|ILS RWY 27 — MISSED APCH CHANGE','yellow|GENERAL|ZQX DME U/S'], ['yellow|27|ILS RWY 27 — MISSED APCH CHANGE','yellow|GENERAL|ZQX DME U/S'], ''],
+  ['FIX3 F-181', "THE FOLLOWING CAT II PROCEDURES NOT AVAILABLE: ILS RWY 27. ZQX VORTAC U/S.", undefined, ['red*|27|ILS RWY 27 CAT II/III N/A','yellow|GENERAL|ZQX VORTAC U/S'], ['red*|27|ILS RWY 27 CAT II/III N/A','yellow|GENERAL|ZQX VORTAC U/S'], ''],
+  ['FIX3 F-181', "ZQX VOR U/S. THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 27. 2. VOR RWY 09.", undefined, ['red*|09|VOR RWY 09 U/S','red*|27|ILS Z RWY 27 U/S','yellow|GENERAL|ZQX VOR U/S'], ['red*|09|VOR RWY 09 U/S','red*|27|ILS Z RWY 27 U/S','yellow|GENERAL|ZQX VOR U/S'], ''],
+  ['FIX3 F-181 neg', "IAP QZZQ INTL. ILS RWY 27, AMDT 2... DME REQUIRED, ZQX VOR U/S.", undefined, ['yellow|27|ILS RWY 27 PROC CHANGE'], ['yellow|27|ILS RWY 27 PROC CHANGE'], ''],
+  ['FIX3 F-181 neg', "IAP QZZQ INTL. NDB RWY 27, AMDT 1B... FIX MINIMUMS NA. ZQX DME OTS.", undefined, ['yellow|27|NDB RWY 27 PROC CHANGE'], ['yellow|27|NDB RWY 27 PROC CHANGE'], ''],
+  ['FIX3 F-181 neg', "THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27 DUE TO ZQX VOR U/S.", undefined, ['red*|27|ILS Z RWY 27 U/S'], ['red*|27|ILS Z RWY 27 U/S'], ''],
+  ['FIX3 F-174', "ILS CAT II X RWY 27 SUSPENDED. CAT III UNSERVICEABLE RWY 09.", undefined, ['red*|09|ILS RWY 09 CAT II/III N/A','red*|27|ILS CAT II X RWY 27 U/S'], ['red*|09|ILS RWY 09 CAT II/III N/A','red*|27|ILS CAT II X RWY 27 U/S'], ''],
+  ['FIX3 F-174', "ILS RWY 27 CAT II/III NOT AVBL. CAT III UNSERVICEABLE RWY 09.", undefined, ['red*|09|ILS RWY 09 CAT II/III N/A','red*|27|ILS RWY 27 CAT II/III N/A'], ['red*|09|ILS RWY 09 CAT II/III N/A','red*|27|ILS RWY 27 CAT II/III N/A'], ''],
+  ['FIX3 F-174', "RWY 09 CAT II/III NOT AVBL. RWY 27 CAT III NOT AVBL.", undefined, ['red*|09|APCH RWY 09 CAT II/III N/A','red*|27|APCH RWY 27 CAT II/III N/A'], ['red*|09|APCH RWY 09 CAT II/III N/A','red*|27|APCH RWY 27 CAT II/III N/A'], ''],
+  ['FIX3 F-174 neg', "ILS CAT II X RWY 27 SUSPENDED.", undefined, ['red*|27|ILS CAT II X RWY 27 U/S'], ['red*|27|ILS CAT II X RWY 27 U/S'], ''],
+  ['FIX3 F-175', "THE FOLLOWING PRECISION APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27.", undefined, ['red*|27|ILS Z RWY 27 U/S'], ['red*|27|ILS Z RWY 27 U/S'], ''],
+  ['FIX3 F-175', "THE FOLLOWING NON-PRECISION APPROACH PROCEDURES NOT AVAILABLE: VOR RWY 09, RNP RWY 27.", undefined, ['red*|09|VOR RWY 09 U/S','red*|27|RNP RWY 27 U/S'], ['red*|09|VOR RWY 09 U/S','red*|27|RNP RWY 27 U/S'], ''],
+  ['FIX3 F-175', "THE FOLLOWING STANDARD APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27.", undefined, ['red*|27|ILS Z RWY 27 U/S'], ['red*|27|ILS Z RWY 27 U/S'], ''],
+  ['FIX3 F-175', "THE FOLLOWING STANDARD INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27.", undefined, ['red*|27|ILS Z RWY 27 U/S'], ['red*|27|ILS Z RWY 27 U/S'], ''],
+  ['FIX3 F-175 neg', "THE FOLLOWING STANDARD ARRIVAL PROCEDURES NOT AVAILABLE: QZAXO1A.", undefined, ['yellow|GENERAL|null'], ['yellow|GENERAL|null'], ''],
+  ['FIX3 F-177', "THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS CAT II OR LOC RWY 27.", undefined, ['red*|27|ILS CAT II OR LOC RWY 27 U/S'], ['red*|27|ILS CAT II OR LOC RWY 27 U/S'], ''],
+  ['FIX3 F-177', "THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS CAT II OR LOC RWY 27, VOR RWY 09.", undefined, ['red*|09|VOR RWY 09 U/S','red*|27|ILS CAT II OR LOC RWY 27 U/S'], ['red*|09|VOR RWY 09 U/S','red*|27|ILS CAT II OR LOC RWY 27 U/S'], ''],
+  ['FIX3 F-177 neg', "THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z CAT II OR LOC Z RWY 27.", undefined, ['red*|27|ILS Z CAT II RWY 27 U/S','red*|27|LOC Z RWY 27 U/S'], ['red*|27|ILS Z CAT II RWY 27 U/S','red*|27|LOC Z RWY 27 U/S'], ''],
+  ['FIX3 F-180', "VORTAC SUN 115.0MHZ U/S", undefined, ['yellow|GENERAL|SUN VORTAC U/S'], ['yellow|GENERAL|SUN VORTAC U/S'], ''],
+  ['FIX3 F-180', "SUN VOR/DME U/S", undefined, ['yellow|GENERAL|SUN VOR/DME U/S'], ['yellow|GENERAL|SUN VOR/DME U/S'], ''],
+  ['FIX3 F-180', "VORTAC HAS 113.5MHZ U/S", undefined, ['yellow|GENERAL|HAS VORTAC U/S'], ['yellow|GENERAL|HAS VORTAC U/S'], ''],
+  ['FIX3 F-180', "VORTAC 'TWR' 113.5MHZ U/S", undefined, ['yellow|GENERAL|TWR VORTAC U/S'], ['yellow|GENERAL|TWR VORTAC U/S'], ''],
+  ['FIX3 F-180', "NDB MAR 350KHZ U/S", undefined, ['yellow|GENERAL|MAR NDB U/S'], ['yellow|GENERAL|MAR NDB U/S'], ''],
+  ['FIX3 F-180', "MAR NDB U/S", undefined, ['yellow|GENERAL|MAR NDB U/S'], ['yellow|GENERAL|MAR NDB U/S'], 'R3'],
+  ['FIX3 F-180 neg', "VOR/DME MAY BE U/S", undefined, ['yellow|GENERAL|VOR/DME U/S'], ['yellow|GENERAL|VOR/DME U/S'], ''],
+  ['FIX3 F-180 neg', "ZQX VOR U/S SUN 12 MAY", undefined, ['yellow|GENERAL|ZQX VOR U/S'], ['yellow|GENERAL|ZQX VOR U/S'], 'R3'],
+  ['FIX3 F-180 neg', "MON 12 VOR U/S", undefined, ['yellow|GENERAL|VOR U/S'], ['yellow|GENERAL|VOR U/S'], 'R3'],
+  ['FIX3 rule', "IAP QZZQ INTL. ILS OR LOC RWY 09, AMDT 2... ILS RWY 09 (CAT II AND III), AMDT 2... MISSED APCH: CLIMB TO 3000 ON HEADING 090.", undefined, ['yellow|09|ILS OR LOC RWY 09 — MISSED APCH CHANGE','yellow|09|ILS RWY 09 — MISSED APCH CHANGE'], ['yellow|09|ILS OR LOC RWY 09 — MISSED APCH CHANGE','yellow|09|ILS RWY 09 — MISSED APCH CHANGE'], ''],
+  ['FIX3 rule', "ZQX DVORTAC 116.20MHZ ON MAINT. DO NOT USE, FALSE INDICATION POSS.", undefined, ['yellow|GENERAL|ZQX DVORTAC DO NOT USE'], ['yellow|GENERAL|ZQX DVORTAC DO NOT USE'], 'R3'],
+  ['FIX3 rule', "ZQX VOR/DME LIMITATION AS FLW: 1.VOR U/S BEYOND 30NM ON RADIAL 027. 2.DME U/S BEYOND 20NM ON RADIAL 027.", undefined, ['yellow|GENERAL|ZQX DME U/S','yellow|GENERAL|ZQX VOR U/S'], ['yellow|GENERAL|ZQX DME U/S','yellow|GENERAL|ZQX VOR U/S','yellow|GENERAL|ZQX VOR/DME U/S'], 'R3'],
+  ['FIX3 rule', "RWY 09 CLSD. ILS RWY 27 U/S.", undefined, ['red*|27|ILS RWY 27 U/S','red|09|RWY 09 CLSD'], ['red*|27|ILS RWY 27 U/S','red|09|RWY 09 CLSD'], ''],
+  ['FIX3 rule', "ILS RWY 27 U/S. RWY 27 CLSD.", undefined, ['red*|27|ILS RWY 27 U/S','red|27|RWY 27 CLSD'], ['red*|27|ILS RWY 27 U/S','red|27|RWY 27 CLSD'], ''],
+  // fix round 3, its own code review: a reason in a sentence of its own; numbered statements; a date beside NAV
+  ['FIX3 review neg', "RNAV RWY 09 APCH NOT AVBL. DUE TO ZQX VOR U/S.", undefined, ['red*|09|RNAV RWY 09 U/S'], ['red*|09|RNAV RWY 09 U/S'], ''],
+  ['FIX3 review neg', "THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27. DUE TO ZQX VOR U/S.", undefined, ['red*|27|ILS Z RWY 27 U/S'], ['red*|27|ILS Z RWY 27 U/S'], ''],
+  ['FIX3 review', "AD OPS: 1. RNAV RWY 09 APCH NOT AVBL DUE TO ZQX VOR U/S. 2. QXW NDB U/S.", undefined, ['red*|09|RNAV RWY 09 U/S','yellow|GENERAL|QXW NDB U/S'], ['red*|09|RNAV RWY 09 U/S','yellow|GENERAL|QXW NDB U/S'], ''],
+  ['FIX3 review neg', "12 SUN NAV VOR U/S", undefined, ['yellow|GENERAL|VOR U/S'], ['yellow|GENERAL|VOR U/S'], 'R3'],
+  ['FIX3 review', "SUN NAV VOR U/S", undefined, ['yellow|GENERAL|SUN VOR U/S'], ['yellow|GENERAL|SUN VOR U/S'], 'R3'],
 ];
 const tableLines = (body, role, o) => lines(run(body, role, o)).map(x => x[0] === 'HIDDEN' ? 'HIDDEN' : `${x[0]}${x[3] ? '*' : ''}|${x[1]}|${x[2]}`);
 
@@ -924,4 +979,161 @@ test('TC-199-166 SYNTHETIC fix round 2: the table against v1.15.0, no line lost 
     if (hasLine(a) && !hasLine(b)) assert.equal(why, 'R4', `a line lost (only a departure-only NOTAM on an arrival card, R4): ${src} ${role}: ${body}`);
   });
   assert.ok(lower > 0, 'the check can fail');
+});
+
+// ══ TC-199-167 … 168 fix round 3: no sentence changes the line of another sentence ════════════════════════
+const F3_LISTS = [
+  ['plain', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27, VOR RWY 09.'],
+  ['numbered', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 27. 2. VOR RWY 09.'],
+  ['lettered pair', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z OR LOC Z RWY 27.'],
+  ['unlettered pair', 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS OR LOC RWY 27.'],
+  ['MISSED', 'THE FOLLOWING MISSED APPROACH PROCEDURES NOT AVAILABLE: ILS RWY 27, VOR RWY 09.'],
+  ['CIRCLING', 'THE FOLLOWING CIRCLING PROCEDURES NOT AVAILABLE: VOR RWY 09.'],
+  ['CAT II', 'THE FOLLOWING CAT II PROCEDURES NOT AVAILABLE: ILS RWY 27.'],
+  ['one approach SUSPENDED', 'RNP Z RWY 27 SUSPENDED.'],
+  ['bracket list', 'IAC-1 (ILS Z RWY 27), IAC-2 (VOR Y RWY 09) PROCEDURES ARE SUSPENDED.'],
+];
+// runway closures in every spelling (and runways 01 and 02 beside item numbers 1. and 2.), ILS, LOC, GP, navaids,
+// GPS, PAPI, lights, threshold, distances, fuel, aerodrome, taxiway, rescue, tower
+const F3_OTHER = ['RWY 09/27 CLSD.', 'RWY 19/01 CLSD.', 'RWYS 02 AND 20 CLSD.', 'RUNWAY 09 CLOSED.', 'RWY 09L/27R CLSD.', 'RWY 02-CLSD.',
+  'RWY 01 CLSD TO ALL TRAFFIC.', 'ILS RWY 01 U/S.', 'ILS 02 U/S.', 'LOC RWY 09 U/S.', 'GP RWY 09 U/S.', 'ILS RWY 09 CAT II/III NOT AVBL.',
+  'ZQX VOR U/S.', 'QXW NDB U/S.', 'ZQQ DME U/S.', 'QZX VORTAC U/S.', 'XQZ VOR/DME ON TEST, DO NOT USE.', 'GPS UNRELIABLE.', 'PAPI RWY 09 U/S.',
+  'RWY 09 EDGE LGT U/S.', 'APCH LGT RWY 01 U/S.', 'RWY 09 THR DISPLACED 300M.', 'RWY 09 TORA 2500M.', 'RWY 02 LDA 2400M.', 'FUEL NOT AVBL.',
+  'JET A1 NOT AVBL.', 'AD CLSD.', 'TWY A CLSD.', 'RFFS CAT REDUCED TO CAT 6.', 'TWR CLSD.', 'ATIS U/S.'];
+// Every exception: a line v1.15.0 shows for a sentence that the sentence changes itself, alone, as R1 to R4 ask
+// [sentence, the v1.15.0 line, the sentence's own line now ('none': replaced by its own new line), rule].
+const F3_EXCEPTIONS = [
+  ['THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27, VOR RWY 09.', 'yellow|27|ILS Z RWY 27 PROC CHANGE', 'none', 'R1'],
+  ['THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27, VOR RWY 09.', 'yellow|09|VOR RWY 09 PROC CHANGE', 'none', 'R1'],
+  ['THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 27. 2. VOR RWY 09.', 'yellow|27|ILS Z RWY 27 PROC CHANGE', 'none', 'R1'],
+  ['THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: 1. ILS Z RWY 27. 2. VOR RWY 09.', 'yellow|09|VOR RWY 09 PROC CHANGE', 'none', 'R1'],
+  ['THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z OR LOC Z RWY 27.', 'yellow|27|ILS Z RWY 27 PROC CHANGE', 'none', 'R1'],
+  ['THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS Z OR LOC Z RWY 27.', 'yellow|27|LOC Z RWY 27 PROC CHANGE', 'none', 'R1'],
+  ['THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ILS OR LOC RWY 27.', 'yellow|27|ILS OR LOC RWY 27 PROC CHANGE', 'none', 'R1'],
+  ['THE FOLLOWING CAT II PROCEDURES NOT AVAILABLE: ILS RWY 27.', 'red|27|ILS RWY 27 CAT II/III N/A', 'red*|27|ILS RWY 27 CAT II/III N/A', 'R1'],
+  ['RNP Z RWY 27 SUSPENDED.', 'red|27|RNP Z RWY 27 U/S', 'red*|27|RNP Z RWY 27 U/S', 'R1'],
+  ['IAC-1 (ILS Z RWY 27), IAC-2 (VOR Y RWY 09) PROCEDURES ARE SUSPENDED.', 'red|27|ILS Z RWY 27 U/S', 'red*|27|ILS Z RWY 27 U/S', 'R1'],
+  ['IAC-1 (ILS Z RWY 27), IAC-2 (VOR Y RWY 09) PROCEDURES ARE SUSPENDED.', 'red|09|VOR Y RWY 09 U/S', 'red*|09|VOR Y RWY 09 U/S', 'R1'],
+  ['RWY 02-CLSD.', 'yellow|GENERAL|null', 'none', 'R2'],
+  ['THE FOLLOWING MISSED APPROACH PROCEDURES NOT AVAILABLE: ILS RWY 27, VOR RWY 09.', 'yellow|GENERAL|null', 'none', 'R4'],
+  ['ILS RWY 01 U/S.', 'red|01|ILS RWY 01 U/S', 'red*|01|ILS RWY 01 U/S', 'R1'],
+  ['ILS 02 U/S.', 'red|02|ILS RWY 02 U/S', 'red*|02|ILS RWY 02 U/S', 'R1'],
+  ['LOC RWY 09 U/S.', 'red|09|LOC RWY 09 U/S', 'red*|09|LOC RWY 09 U/S', 'R1'],
+  ['GP RWY 09 U/S.', 'yellow|GENERAL|null', 'none', 'R1'],
+  ['ILS RWY 09 CAT II/III NOT AVBL.', 'red|09|ILS RWY 09 CAT II/III N/A', 'red*|09|ILS RWY 09 CAT II/III N/A', 'R1'],
+  ['XQZ VOR/DME ON TEST, DO NOT USE.', 'yellow|GENERAL|null', 'none', 'R3'],
+  ['GPS UNRELIABLE.', 'yellow|GENERAL|null', 'none', 'R3'],
+  ['XQZ VOR/DME ON TEST, DO NOT USE.', 'red|GENERAL|VOR DO NOT USE', 'none', 'R3'],
+];
+const f3Line = x => `${x[0]}${x[3] ? '*' : ''}|${x[1]}|${x[2]}`, f3Key = x => x[1] + '|' + x[2];
+const f3Strength = x => x[0] === 'red' ? (x[3] ? 2 : 3) : x[0] === 'yellow' ? 1 : 0;
+// For each list, other sentence, order, role and format: every line v1.15.0 shows for one of the two sentences
+// in the whole NOTAM is still there, in a colour no lower, unless that sentence alone changes it (an exception).
+function f3Check(mod) {
+  const cache = new Map(), problems = [], exceptions = new Set();
+  const alone = (m, t, role, fk) => { const k = [m === V15, t, role, fk].join('|');
+    if (!cache.has(k)) cache.set(k, lines(m.evalNotams([notice(t, fk)], role, 690, null, '2034-05-11', 420, undefined, undefined)).filter(x => x[0] !== 'HIDDEN'));
+    return cache.get(k); };
+  let n = 0;
+  for (const fk of [false, true]) for (const role of ROLES) for (const o of F3_OTHER) for (const [, l] of F3_LISTS) for (const body of [l + ' ' + o, o + ' ' + l]) {
+    n++;
+    const base = alone(V15, body, role, fk), all = lines(mod.evalNotams([notice(body, fk)], role, 690, null, '2034-05-11', 420, undefined, undefined));
+    for (const b of base) for (const t of [o, l]) {
+      if (!alone(V15, t, role, fk).some(x => f3Key(x) === f3Key(b))) continue;
+      const g = all.find(x => x[0] !== 'HIDDEN' && f3Key(x) === f3Key(b));
+      if (g && f3Strength(g) >= f3Strength(b)) continue;
+      const own = alone(M, t, role, fk).find(x => f3Key(x) === f3Key(b));
+      if (!own || f3Strength(own) < f3Strength(b)) { exceptions.add([t, f3Line(b), own ? f3Line(own) : 'none'].join('\t')); continue; }
+      problems.push(`${fk ? 'FK' : 'NB'} ${role}: ${body} :: ${f3Line(b)} -> ${g ? f3Line(g) : 'missing'}`);
+    }
+  }
+  return { n, problems, exceptions };
+}
+
+test('TC-199-167 SYNTHETIC fix round 3: every kind of list with 31 other sentences, both orders, every role and format: no line of the other sentence lost or lower', () => {
+  const { n, problems, exceptions } = f3Check(M);
+  assert.equal(n, F3_LISTS.length * F3_OTHER.length * 2 * ROLES.length * 2);
+  assert.ok(F3_OTHER.length >= 25);
+  assert.deepEqual(problems, []);
+  // each exception is listed, with its rule
+  assert.deepEqual([...exceptions].sort(), F3_EXCEPTIONS.map(e => e.slice(0, 3).join('\t')).sort());
+  for (const e of F3_EXCEPTIONS) assert.ok(['R1', 'R2', 'R3', 'R4'].includes(e[3]));
+  // NEGATIVE: the check fails when a line of one sentence goes (a module that drops runway 01 and 02 lines)
+  const broken = { evalNotams: (...a) => { const r = M.evalNotams(...a);
+    return { ...r, issues: r.issues.map(i => ({ ...i, rows: i.rows.filter(x => x.rwy !== '01' && x.rwy !== '02') })) }; } };
+  assert.ok(f3Check(broken).problems.length > 0, 'the check can fail');
+});
+
+test('TC-199-168 SYNTHETIC fix round 3: F-174, F-175, F-177 to F-181 by name, with their negatives (rows of the TC-199-165 table)', () => {
+  const at = w => { const r = TABLE.find(x => x[1] === w); assert.ok(r, 'in the table: ' + w); return r; };
+  const L = 'THE FOLLOWING INSTRUMENT APPROACH PROCEDURES NOT AVAILABLE: ', MA = 'THE FOLLOWING MISSED APPROACH PROCEDURES NOT AVAILABLE: ';
+  const has = (w, line, role = 4) => assert.ok(at(w)[role].includes(line), `${line} in ${w}`);
+  const hasNot = (w, line, role = 4) => assert.ok(!at(w)[role].includes(line), `no ${line} in ${w}`);
+  for (const role of [3, 4]) {
+    // F-178: an item number never hides a line of a real runway
+    has(L + '1. ILS Z RWY 27. RWY 19/01 CLSD.', 'red|01|RWY 01 CLSD', role);
+    has('RWY 19/01 CLSD. ' + L + '1. ILS Z RWY 27.', 'red|01|RWY 01 CLSD', role);
+    has(L + '1. ILS Z RWY 27. 2. VOR RWY 09. RWYS 02 AND 20 CLSD.', 'red|02|RWY 02 CLSD', role);
+    has(L + '1. ILS Z RWY 27. 2. VOR RWY 09. ILS 02 U/S.', 'red*|02|ILS RWY 02 U/S', role);
+    has(L + '1. ILS Z RWY 27. ILS RWY 01 U/S.', 'red*|01|ILS RWY 01 U/S', role);
+    // NEGATIVE: an item number alone is still no runway
+    assert.ok(!at(L + '1. ILS Z RWY 27. 2. VOR RWY 09. RWY 18 CLSD.')[role].some(x => /\|0[12]\|/.test(x)));
+    assert.ok(!at(L + '1. ILS Z RWY 25, 2. VOR RWY 07.')[role].some(x => /\|0[12]\|/.test(x)));
+    // F-179: the ILS out reported on its own stays beside a missed approach list; both lines show
+    for (const w of ['ILS RWY 27 U/S. ' + MA + 'ILS RWY 27.', MA + 'ILS RWY 27. ILS RWY 27 U/S.', 'ILS RWY 27 U/S. ' + MA + 'ILS RWY 27. FUEL NOT AVBL.']) {
+      has(w, 'red*|27|ILS RWY 27 U/S', role); has(w, 'yellow|27|ILS RWY 27 — MISSED APCH CHANGE', role);
+    }
+    // NEGATIVE: the missed approach list alone gives no ILS out line, and its own lines take the NOTAM-text line's place (R4)
+    assert.deepEqual(at(MA + 'ILS RWY 27, VOR RWY 09.')[role].slice().sort(), ['yellow|09|VOR RWY 09 — MISSED APCH CHANGE', 'yellow|27|ILS RWY 27 — MISSED APCH CHANGE']);
+    // F-181: a navaid outage beside a list keeps its line (VOR, NDB, DME, VORTAC)
+    has(L + 'ILS Z RWY 27. ZQX VOR U/S.', 'yellow|GENERAL|ZQX VOR U/S', role);
+    has('ZQX VOR U/S. ' + L + '1. ILS Z RWY 27. 2. VOR RWY 09.', 'yellow|GENERAL|ZQX VOR U/S', role);
+    has('ZQX NDB U/S. THE FOLLOWING CIRCLING PROCEDURES NOT AVAILABLE: VOR RWY 09.', 'yellow|GENERAL|ZQX NDB U/S', role);
+    has(MA + 'ILS RWY 27. ZQX DME U/S.', 'yellow|GENERAL|ZQX DME U/S', role);
+    has('THE FOLLOWING CAT II PROCEDURES NOT AVAILABLE: ILS RWY 27. ZQX VORTAC U/S.', 'yellow|GENERAL|ZQX VORTAC U/S', role);
+    // NEGATIVE: the navaid given as the reason (its own sentence's "DUE TO", or a procedure NOTAM) has no line (R4)
+    for (const w of [L + 'ILS Z RWY 27 DUE TO ZQX VOR U/S.', 'IAP QZZQ INTL. ILS RWY 27, AMDT 2... DME REQUIRED, ZQX VOR U/S.',
+                     'IAP QZZQ INTL. NDB RWY 27, AMDT 1B... FIX MINIMUMS NA. ZQX DME OTS.'])
+      assert.ok(!at(w)[role].some(x => /^yellow\|GENERAL\|ZQX /.test(x)), 'reason: ' + w);
+    // a reason in a sentence of its own is still the reason; numbered statements are sentences of their own
+    for (const w of ['RNAV RWY 09 APCH NOT AVBL. DUE TO ZQX VOR U/S.', L + 'ILS Z RWY 27. DUE TO ZQX VOR U/S.'])
+      assert.ok(!at(w)[role].some(x => /^yellow\|GENERAL\|ZQX /.test(x)), 'reason: ' + w);
+    has('AD OPS: 1. RNAV RWY 09 APCH NOT AVBL DUE TO ZQX VOR U/S. 2. QXW NDB U/S.', 'yellow|GENERAL|QXW NDB U/S', role);
+    hasNot('AD OPS: 1. RNAV RWY 09 APCH NOT AVBL DUE TO ZQX VOR U/S. 2. QXW NDB U/S.', 'yellow|GENERAL|ZQX VOR U/S', role);
+    // F-174: the runway of a CAT II/III line comes from its own sentence, before or after the category
+    assert.deepEqual(at('ILS CAT II X RWY 27 SUSPENDED. CAT III UNSERVICEABLE RWY 09.')[role].slice().sort(),
+      ['red*|09|ILS RWY 09 CAT II/III N/A', 'red*|27|ILS CAT II X RWY 27 U/S']);
+    has('ILS RWY 27 CAT II/III NOT AVBL. CAT III UNSERVICEABLE RWY 09.', 'red*|09|ILS RWY 09 CAT II/III N/A', role);
+    has('ILS RWY 27 CAT II/III NOT AVBL. CAT III UNSERVICEABLE RWY 09.', 'red*|27|ILS RWY 27 CAT II/III N/A', role);
+    // NEGATIVE: a listed approach's own category reports no CAT II/III line
+    assert.deepEqual(at('ILS CAT II X RWY 27 SUSPENDED.')[role], ['red*|27|ILS CAT II X RWY 27 U/S']);
+    // F-175: precision, non-precision, standard (instrument) approach procedures are approaches: each one U/S
+    for (const w of ['PRECISION', 'STANDARD', 'STANDARD INSTRUMENT'])
+      assert.deepEqual(at(`THE FOLLOWING ${w} APPROACH PROCEDURES NOT AVAILABLE: ILS Z RWY 27.`)[role], ['red*|27|ILS Z RWY 27 U/S']);
+    assert.deepEqual(at('THE FOLLOWING NON-PRECISION APPROACH PROCEDURES NOT AVAILABLE: VOR RWY 09, RNP RWY 27.')[role].slice().sort(),
+      ['red*|09|VOR RWY 09 U/S', 'red*|27|RNP RWY 27 U/S']);
+    // NEGATIVE: standard arrival procedures are no approaches (as v1.15.0)
+    assert.deepEqual(at('THE FOLLOWING STANDARD ARRIVAL PROCEDURES NOT AVAILABLE: QZAXO1A.')[role], ['yellow|GENERAL|null']);
+    // F-177: in a list, an unlettered pair with one category is one line with its full name
+    assert.deepEqual(at(L + 'ILS CAT II OR LOC RWY 27.')[role], ['red*|27|ILS CAT II OR LOC RWY 27 U/S']);
+    hasNot(L + 'ILS CAT II OR LOC RWY 27, VOR RWY 09.', 'yellow|27|ILS CAT II RWY 27 PROC CHANGE', role);
+    // NEGATIVE: a lettered pair is two charts, two lines
+    assert.deepEqual(at(L + 'ILS Z CAT II OR LOC Z RWY 27.')[role].slice().sort(), ['red*|27|ILS Z CAT II RWY 27 U/S', 'red*|27|LOC Z RWY 27 U/S']);
+    // F-180: an ident with its frequency or channel, or in quotes, is read first; a day or month word is an ident
+    // unless a date number stands beside it or the next word is BE
+    for (const [w, line] of [['VORTAC SUN 115.0MHZ U/S', 'yellow|GENERAL|SUN VORTAC U/S'], ['SUN VOR/DME U/S', 'yellow|GENERAL|SUN VOR/DME U/S'],
+      ['VORTAC HAS 113.5MHZ U/S', 'yellow|GENERAL|HAS VORTAC U/S'], ["VORTAC 'TWR' 113.5MHZ U/S", 'yellow|GENERAL|TWR VORTAC U/S'],
+      ['NDB MAR 350KHZ U/S', 'yellow|GENERAL|MAR NDB U/S'], ['MAR NDB U/S', 'yellow|GENERAL|MAR NDB U/S'], ['SUN NAV VOR U/S', 'yellow|GENERAL|SUN VOR U/S'],
+      // NEGATIVE: beside a date number or before BE, a day or month word is no ident
+      ['VOR/DME MAY BE U/S', 'yellow|GENERAL|VOR/DME U/S'], ['ZQX VOR U/S SUN 12 MAY', 'yellow|GENERAL|ZQX VOR U/S'], ['MON 12 VOR U/S', 'yellow|GENERAL|VOR U/S'], ['12 SUN NAV VOR U/S', 'yellow|GENERAL|VOR U/S']])
+      assert.deepEqual(at(w)[role], [line], w);
+    // the sentences of one statement: a chart title and its change; a sentence that starts with its verb; numbered items
+    assert.ok(!at('IAP QZZQ INTL. ILS OR LOC RWY 09, AMDT 2... ILS RWY 09 (CAT II AND III), AMDT 2... MISSED APCH: CLIMB TO 3000 ON HEADING 090.')[role]
+      .some(x => /PROC CHANGE$/.test(x)), 'a chart title is the subject of its change');
+    assert.deepEqual(at('ZQX DVORTAC 116.20MHZ ON MAINT. DO NOT USE, FALSE INDICATION POSS.')[role], ['yellow|GENERAL|ZQX DVORTAC DO NOT USE']);
+    assert.ok(!at('ZQX VOR/DME LIMITATION AS FLW: 1.VOR U/S BEYOND 30NM ON RADIAL 027. 2.DME U/S BEYOND 20NM ON RADIAL 027.')[role]
+      .includes('yellow|GENERAL|DME U/S'), 'a numbered item keeps the name of its list');
+    // two sentences, two lines (positive of the rule)
+    assert.deepEqual(at('RWY 09 CLSD. ILS RWY 27 U/S.')[role].slice().sort(), ['red*|27|ILS RWY 27 U/S', 'red|09|RWY 09 CLSD']);
+  }
 });
