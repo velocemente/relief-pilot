@@ -2537,6 +2537,10 @@ const _BW_CLOSURE = /^(?:RWY \S+ CLSD|AD CLSD|ALL RWYS? CLSD)$/;
 const _BW_ILS_SHARED = new RegExp('\\b(?:(?:RWY|RUNWAY) ?(' + _BW_END + ') )?(ILS|LOC(?:ALI[SZ]ER)?|LLZ|GP|GS|G\\/S|G\\/P|GLIDE ?(?:PATH|SLOPE))' +
   '(?: (?:FOR )?(?:RWY|RUNWAY) ?(' + _BW_END + '))? AND ((?:[A-Z\\/]+ ){0,2}?[A-Z\\/]+)(?: (?:FOR )?(?:RWY|RUNWAY) ?(' + _BW_END + '))? (?:IS |ARE )?(' + _BW_VERBS + ')\\b', 'g');
 
+// the equipment of an approach that shares the state of an ILS part before it (design § 3)
+const _BW_ILS_KIN = /^(?:(?:APCH|APPROACH|RWY|RUNWAY|TDZ|CL|EDGE|THR|SEQUENCED FLASHING) )?(?:ALS|MALSR?|ALSF?[-\d]*|SSALR?|ODALS|PAPI|VASIS?|RVR|TDZL?|RCLL?|HIRL|REIL|LGTS?|LIGHTS?|LIGHTING|DME|IM|MM|OM|LOM|MKR|MARKERS?)(?: (?:LGTS?|LIGHTS?|LIGHTING|SYSTEM))?$/;
+// the words after a state that make it a part of the coverage, not the ILS out (R2, as _bwIlsOutages reads them)
+const _BW_PARTIAL = /^ *(?:WHEN|IF|WHILE|EXC|EXCEPT|DA|DH|MDA|BLW|BELOW|ABOVE|BEYOND|INSIDE|OUTSIDE|BTN|\d+ ?(?:NM|FT|DEG)\b|\d{3}-\d{3})\b/;
 const _BW_PROC_WORD = /\b(?:PROC(?:EDURES?)?|APCH|APPROACH|IAP|AMDT|CHANGED?)\b/;
 
 // ── Detectors, each used on one statement ─────────────────────────────────────────────────
@@ -2775,7 +2779,10 @@ function _bwIlsShared(text) {
   const out = [];
   for (const m of text.matchAll(_BW_ILS_SHARED)) {
     const rwy = m[1] || m[3] || m[5];
-    if (!rwy || /^(?:ILS|LOC|LOCALI[SZ]ER|LLZ|GP|GS|RWY|RUNWAY|OR|SID|STAR|TWY|IAP)$/.test(m[4].split(' ')[0])) continue;
+    // (the other subject is equipment of the approach: its lights, RVR, DME or a marker)
+    if (!rwy || !_BW_ILS_KIN.test(m[4])) continue;
+    // (a part of the coverage, "U/S BEYOND 20NM", "UNUSABLE BELOW 500FT", is not the ILS out: R2)
+    if (_BW_PARTIAL.test(text.slice(m.index + m[0].length))) continue;
     const prior = text.slice(0, m.index);
     if (/\b(?:ILS|OR|AND|CAT I{1,3}|[A-Z]) $/.test(prior) && m[2] !== 'ILS') continue;   // a part of an approach title
     const part = _bwPart(m[2]);

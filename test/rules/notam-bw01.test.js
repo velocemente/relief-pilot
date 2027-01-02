@@ -1180,6 +1180,10 @@ test('TC-199-192 SYNTHETIC correction 2: a line covers another only inside one s
     assert.deepEqual(L('ILS RWY 27 AND RVR U/S.', role, { fk }), [['red', '27', 'ILS RWY 27 U/S', true]]);
     // NEGATIVE: another subject with a line of its own keeps it beside the BW01 line
     assert.deepEqual(labels('ILS AND ALS RWY 27 U/S.', role, { fk }).sort(), ['ALS U/S RWY 27', 'ILS RWY 27 U/S']);
+    // NEGATIVE of the shared words (design § 3): a part of the coverage is not the ILS out (R2); a service that is no
+    // equipment of the approach does not share its state with the ILS
+    for (const w of ['ILS AND DME RWY 27 U/S BEYOND 20NM.', 'RWY 27 GP AND PAPI UNUSABLE BELOW 500FT.', 'ILS RWY 27 AND ATIS U/S.'])
+      assert.ok(!labels(w, role, { fk }).some(l => /^(?:ILS RWY 27 U\/S|ILS GS U\/S RWY 27|LOC U\/S RWY 27)/.test(l || '')), w);
   } });
 });
 
